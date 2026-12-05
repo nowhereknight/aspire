@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Critical station / section mark (owner, 2026-12-03): orange gear with a red "!" badge.
+       Drawn for ASPIRE (no outside artwork). The gear is drawn twice: first with its dark
+       outline, then again without it on top, so only the outer edge shows. -->
+  <defs>
+    <g id="gear">
+      <rect x="-5" y="-27" width="10" height="13" rx="2"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(45)"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(90)"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(135)"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(180)"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(225)"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(270)"/>
+      <rect x="-5" y="-27" width="10" height="13" rx="2" transform="rotate(315)"/>
+      <circle r="19"/>
+    </g>
+  </defs>
+  <g transform="translate(29 29)">
+    <use href="#gear" fill="#f59e0b" stroke="#a85d00" stroke-width="3"/>
+    <use href="#gear" fill="#f8b133"/>
+    <circle r="8" fill="#ffffff" stroke="#a85d00" stroke-width="2.5"/>
+  </g>
+  <circle cx="44.5" cy="44.5" r="17.5" fill="#d32f2f" stroke="#ffffff" stroke-width="3"/>
+  <rect x="41.6" y="31" width="5.8" height="15.5" rx="2.9" fill="#ffffff"/>
+  <circle cx="44.5" cy="53.2" r="3.3" fill="#ffffff"/>
+</svg>

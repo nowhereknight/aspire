@@ -1,0 +1,193 @@
+<%-- ADMIN editor of a layout picture (owner, 2026-12-01). Set "lay" (LayoutService.Layout)
+     before including. Line picture (lay.line set): a box per station. Area picture (lay.area
+     set): a box per line (lines of every area using the picture). To mark: press "Mark"
+     next to the station (or line), then drag a box over it on the picture and press
+     "Save box" (js/layout-map.js). --%>
+<c:set var="layArea" value="${empty lay.line}"/>
+<c:set var="layOwnerName" value="${layArea ? 'area' : 'line'}"/>
+<c:set var="layOwnerId" value="${layArea ? lay.area.areaId : lay.line.lineId}"/>
+<section class="layout-editor" id="layout">
+    <h2><c:out value="${layArea ? t['layout.areaTitle'] : t['layout.title']}"/></h2>
+    <p class="hint"><c:out value="${layArea ? t['layout.areaHelp'] : t['layout.lineHelp']}"/></p>
+
+    <%-- Line picture: a line with no picture of its own can use another line's (owner,
+         2026-12-02: lines sharing one floor space). Its stations are then marked on that
+         picture, from the other line's page; here it is shown read only. --%>
+    <c:set var="layShared" value="${not layArea and not empty lay.sharedFromLine}"/>
+    <c:if test="${not layArea and (layShared or (empty lay.image and not empty pictureSources))}">
+        <form method="post" action="<c:url value='/admin/layout'/>" class="form filters">
+            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+            <input type="hidden" name="action" value="share">
+            <input type="hidden" name="line" value="<c:out value='${lay.line.lineId}'/>">
+            <div>
+                <label for="layout-from"><c:out value="${t['layout.shareLabel']}"/></label>
+                <select id="layout-from" name="from">
+                    <option value=""><c:out value="${t['layout.ownPicture']}"/></option>
+                    <c:forEach items="${pictureSources}" var="src">
+                        <c:if test="${src.lineId != lay.line.lineId}">
+                            <option value="<c:out value='${src.lineId}'/>" ${layShared and lay.sharedFromLine.lineId == src.lineId ? 'selected' : ''}>
+                                <c:out value="${ui:fmt1(t, 'layout.sameAs', src.name)}"/></option>
+                        </c:if>
+                    </c:forEach>
+                </select>
+            </div>
+            <button type="submit" class="button secondary"><c:out value="${t['common.save']}"/></button>
+        </form>
+        <p class="hint"><c:out value="${t['layout.lineShareHelp']}"/></p>
+    </c:if>
+    <c:if test="${not layArea and not empty lay.sharedWithLines}">
+        <c:set var="shareNames" value=""/>
+        <c:forEach items="${lay.sharedWithLines}" var="sw" varStatus="st"><c:set var="shareNames" value="${shareNames}${st.first ? '' : ', '}${sw.name}"/></c:forEach>
+        <p class="notice"><c:out value="${ui:fmt1(t, 'layout.lineAlsoUsedBy', shareNames)}"/></p>
+    </c:if>
+
+    <c:if test="${layShared}">
+        <p class="notice"><c:out value="${ui:fmt1(t, 'layout.lineUsesPictureOf', lay.sharedFromLine.name)}"/>
+            <a href="<c:url value='/admin/line'><c:param name='id' value='${lay.sharedFromLine.lineId}'/></c:url>#layout"><c:out value="${ui:fmt1(t, 'layout.editOf', lay.sharedFromLine.name)}"/></a></p>
+    </c:if>
+
+    <%-- The editor. On a line using another line's picture it lists only this line's
+         stations (the other lines' boxes are greyed out and cannot be moved from here);
+         the boxes are saved on the shared picture (LayoutService.pictureLineOf). --%>
+    <c:if test="${not empty lay.image}">
+        <c:set var="layEdit" value="${true}"/>
+        <c:set var="layRoster" value="${null}"/>
+        <%@ include file="/WEB-INF/jspf/layout-map.jspf" %>
+
+        <%-- Shown while drawing: what is being marked, then Save / Cancel. --%>
+        <form method="post" action="<c:url value='/admin/layout'/>" class="layout-drawbar" id="spot-form" hidden>
+            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+            <input type="hidden" name="action" value="spot">
+            <input type="hidden" name="${layOwnerName}" value="<c:out value='${layOwnerId}'/>">
+            <input type="hidden" name="${layArea ? 'target' : 'station'}" value="" data-draw-id>
+            <input type="hidden" name="x" value=""><input type="hidden" name="y" value="">
+            <input type="hidden" name="w" value=""><input type="hidden" name="h" value="">
+            <input type="hidden" name="points" value="">
+            <span data-draw-text data-template="<c:out value="${t['layout.dragOver']}"/>"
+                  data-template-shape="<c:out value="${t['layout.tapCorners']}"/>"></span>
+            <%-- Rectangle (drag) or shape (tap each corner: L-shaped lines; owner 2026-12-01). --%>
+            <span class="segmented" role="group">
+                <button type="button" class="button small" data-draw-mode="rect" aria-pressed="true"><c:out value="${t['layout.modeRect']}"/></button>
+                <button type="button" class="button small secondary" data-draw-mode="shape" aria-pressed="false"><c:out value="${t['layout.modeShape']}"/></button>
+            </span>
+            <button type="button" class="button secondary small" data-draw-undo hidden><c:out value="${t['layout.undoCorner']}"/></button>
+            <button type="button" class="button secondary small" data-draw-finish hidden disabled><c:out value="${t['layout.finishShape']}"/></button>
+            <button type="submit" class="button small" disabled data-draw-save><c:out value="${t['layout.saveBox']}"/></button>
+            <button type="button" class="button secondary small" data-draw-cancel><c:out value="${t['common.cancel']}"/></button>
+        </form>
+
+        <%-- Shown while drawing an autoloader (line pictures; owner 2026-12-02): drag a
+             rectangle over it, choose which way the IN arrow points, Save (js/layout-marker.js). --%>
+        <c:if test="${not layArea}">
+            <form method="post" action="<c:url value='/admin/layout'/>" class="layout-drawbar" id="marker-form" hidden>
+                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                <input type="hidden" name="action" value="marker">
+                <input type="hidden" name="line" value="<c:out value='${lay.line.lineId}'/>">
+                <input type="hidden" name="direction" value="R">
+                <input type="hidden" name="x" value=""><input type="hidden" name="y" value="">
+                <input type="hidden" name="w" value=""><input type="hidden" name="h" value="">
+                <span><c:out value="${t['layout.placeMarker']}"/></span>
+                <span class="segmented marker-dirs" role="group" aria-label="<c:out value="${t['layout.arrowWay']}"/>">
+                    <c:forTokens items="R,L,U,D" delims="," var="dir">
+                        <button type="button" class="button small ${dir == 'R' ? '' : 'secondary'}" data-marker-dir="${dir}" aria-pressed="${dir == 'R'}"
+                                aria-label="<c:out value="${t['layout.arrow.'.concat(dir)]}"/>" title="<c:out value="${t['layout.arrow.'.concat(dir)]}"/>">
+                            <c:set var="mkDir" value="${dir}"/><c:set var="mkClass" value="inline"/><c:set var="mkAttrs" value=""/>
+                            <%@ include file="/WEB-INF/jspf/autoloader-symbol.jspf" %></button>
+                    </c:forTokens>
+                </span>
+                <button type="submit" class="button small" disabled data-marker-save><c:out value="${t['layout.saveMarker']}"/></button>
+                <button type="button" class="button secondary small" data-marker-cancel><c:out value="${t['common.cancel']}"/></button>
+            </form>
+        </c:if>
+
+        <%-- What can be marked, and whether it is. --%>
+        <div class="table-wrap">
+        <table class="data layout-targets">
+            <tbody>
+            <c:choose>
+                <c:when test="${layArea}">
+                    <c:if test="${empty lay.lines}"><tr><td><c:out value="${t['layout.noLinesInArea']}"/></td></tr></c:if>
+                    <c:forEach items="${lay.lines}" var="ln">
+                        <c:set var="lsp" value="${lay.spotOf[ln.lineId]}"/>
+                        <tr>
+                            <td class="${empty ln.parentLineId ? '' : 'indent'}"><c:out value="${ln.name}"/></td>
+                            <c:set var="layTargetId" value="${ln.lineId}"/><c:set var="layTargetName" value="${ln.name}"/>
+                            <%@ include file="/WEB-INF/jspf/layout-target.jspf" %>
+                        </tr>
+                    </c:forEach>
+                </c:when>
+                <c:otherwise>
+                    <c:forEach items="${lay.legendSections}" var="ls">
+                        <%-- Sections of another line using this picture carry its name. --%>
+                        <c:set var="lsName" value="${ls.lineId == lay.line.lineId ? ls.name : lay.lineNames[ls.lineId].concat(': ').concat(ls.name)}"/>
+                        <tr class="group"><th colspan="3"><c:out value="${lsName}"/></th></tr>
+                        <c:forEach items="${lay.stations[ls.sectionId]}" var="lst">
+                            <c:set var="lsp" value="${lay.spotOf[lst.stationId]}"/>
+                            <tr>
+                                <td class="indent"><c:out value="${lst.name}"/></td>
+                                <c:set var="layTargetId" value="${lst.stationId}"/><c:set var="layTargetName" value="${lsName}: ${lst.name}"/>
+                                <%@ include file="/WEB-INF/jspf/layout-target.jspf" %>
+                            </tr>
+                        </c:forEach>
+                    </c:forEach>
+                </c:otherwise>
+            </c:choose>
+            </tbody>
+        </table>
+        </div>
+
+        <%-- Autoloaders (owner, 2026-12-02): where pallets go in and out of the line (one
+             place for both). Only informative; a line can have several, or none. --%>
+        <c:if test="${not layArea}">
+            <h3><c:out value="${t['layout.autoloaders']}"/></h3>
+            <p class="hint"><c:out value="${t['layout.autoloadersHelp']}"/></p>
+            <c:if test="${not empty lay.markers}">
+                <ul class="plain marker-list">
+                    <c:forEach items="${lay.markers}" var="mk" varStatus="mks">
+                        <li>
+                            <c:set var="mkDir" value="${mk.direction}"/><c:set var="mkClass" value="inline"/><c:set var="mkAttrs" value=""/>
+                            <%@ include file="/WEB-INF/jspf/autoloader-symbol.jspf" %>
+                            <c:out value="${t['layout.marker']}"/> <c:out value="${mks.count}"/> &middot; <c:out value="${t['layout.arrow.'.concat(mk.direction)]}"/>
+                            <form method="post" action="<c:url value='/admin/layout'/>" class="inline">
+                                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                <input type="hidden" name="action" value="removeMarker">
+                                <input type="hidden" name="line" value="<c:out value='${lay.line.lineId}'/>">
+                                <input type="hidden" name="marker" value="<c:out value='${mk.markerId}'/>">
+                                <button type="submit" class="button small secondary"><c:out value="${t['layout.removeMarker']}"/></button>
+                            </form>
+                        </li>
+                    </c:forEach>
+                </ul>
+            </c:if>
+            <p class="button-row">
+                <button type="button" class="button small secondary" data-marker-add>
+                    <c:set var="mkDir" value="L"/><c:set var="mkClass" value="inline"/><c:set var="mkAttrs" value=""/>
+                    <%@ include file="/WEB-INF/jspf/autoloader-symbol.jspf" %><c:out value="${t['layout.addMarker']}"/></button>
+            </p>
+            <script src="<c:url value='/js/layout-marker.js'/>" defer></script>
+        </c:if>
+    </c:if>
+
+    <%-- Upload (or replace) the picture; remove it. Not for a line using another's. --%>
+    <c:if test="${not layShared}">
+    <form method="post" action="<c:url value='/admin/layout'/>" enctype="multipart/form-data" class="form layout-upload">
+        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+        <input type="hidden" name="action" value="upload">
+        <input type="hidden" name="${layOwnerName}" value="<c:out value='${layOwnerId}'/>">
+        <label for="layout-file"><c:out value="${empty lay.image ? t['layout.upload'] : t['layout.replace']}"/></label>
+        <input id="layout-file" name="file" type="file" accept="image/png,image/jpeg" required>
+        <p class="hint"><c:out value="${t['layout.uploadHelp']}"/></p>
+        <button type="submit" class="button small"><c:out value="${empty lay.image ? t['layout.upload'] : t['layout.replace']}"/></button>
+    </form>
+    <c:if test="${not empty lay.image}">
+        <form method="post" action="<c:url value='/admin/layout'/>" class="inline">
+            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+            <input type="hidden" name="action" value="removePicture">
+            <input type="hidden" name="${layOwnerName}" value="<c:out value='${layOwnerId}'/>">
+            <button type="submit" class="button secondary small" data-confirm="<c:out value="${t['layout.removeConfirm']}"/>"><c:out value="${t['layout.removePicture']}"/></button>
+        </form>
+        <script src="<c:url value='/js/confirm-submit.js'/>" defer></script>
+    </c:if>
+    </c:if>
+</section>
+<script src="<c:url value='/js/layout-map.js'/>" defer></script>

@@ -1,0 +1,33 @@
+<%-- Clock-ins of the date + shift shown (Phase 5, owner 2026-12-01). Set before including:
+     clockIns = a RosterService.ClockInView. GREY flag: operators who clocked in but are on
+     no roster that date + shift, so a TL can place them. Before the clock-in report for the
+     shift has been imported, a short note says attendance is marked by hand. --%>
+<c:if test="${not empty clockIns}">
+    <c:choose>
+        <c:when test="${clockIns.clockedIn == 0}">
+            <p class="hint clockin-none"><ic:icon name="file-clock"/><c:out value="${t['clockin.none']}"/></p>
+        </c:when>
+        <c:otherwise>
+            <details class="clockin-box${empty clockIns.notPlaced ? '' : ' has-grey'}">
+                <summary>
+                    <span class="badge grey"><ic:icon name="clock"/><c:out value="${ui:fmt2(t, 'clockin.summary', clockIns.clockedIn, fn:length(clockIns.notPlaced))}"/></span>
+                </summary>
+                <c:choose>
+                    <c:when test="${empty clockIns.notPlaced}">
+                        <p class="hint"><c:out value="${t['clockin.allPlaced']}"/></p>
+                    </c:when>
+                    <c:otherwise>
+                        <p class="hint"><c:out value="${t['clockin.notPlacedHelp']}"/></p>
+                        <ul class="plain clockin-list">
+                            <c:forEach items="${clockIns.notPlaced}" var="np">
+                                <li><span class="badge grey"><c:out value="${ui:ampm(t, np.clockIn)}"/></span>
+                                    <a href="<c:url value='/certs/worker'><c:param name='id' value='${np.employeeId}'/></c:url>"><c:out value="${np.associateId}"/> &middot; <c:out value="${np.name}"/></a>
+                                    <c:if test="${not empty np.department}"><span class="hint inline"><c:out value="${np.department}"/></span></c:if></li>
+                            </c:forEach>
+                        </ul>
+                    </c:otherwise>
+                </c:choose>
+            </details>
+        </c:otherwise>
+    </c:choose>
+</c:if>

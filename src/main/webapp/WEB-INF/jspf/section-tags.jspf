@@ -1,0 +1,10 @@
+<%-- A section's tags (owner, 2026-12-01): each comes from its ACTIVE stations, one
+     station is enough. Set "tagSection" (a SectionRow) before including. Critical is
+     left out where the page shows it its own way (set tagNoCritical = true). --%>
+<c:if test="${tagSection.critical and not tagNoCritical}"><span class="badge critical"><c:out value="${t['structure.critical']}"/></span></c:if>
+<c:if test="${tagSection.welding}"><span class="badge tag-welding"><c:out value="${t['structure.tag.welding']}"/></span></c:if>
+<c:if test="${tagSection.buffing}"><span class="badge tag-buffing"><c:out value="${t['structure.tag.buffing']}"/></span></c:if>
+<c:if test="${tagSection.taping}"><span class="badge tag-taping"><c:out value="${t['structure.tag.taping']}"/></span></c:if>
+<%-- Optional (owner, 2026-12-04): may be left empty on a roster. --%>
+<c:if test="${tagSection.optional}"><span class="badge grey"><c:out value="${t['structure.optionalBadge']}"/></span></c:if>
+<c:if test="${tagSection.co2}"><span class="badge tag-co2"><c:out value="${t['structure.tag.co2']}"/></span></c:if>

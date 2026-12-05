@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ASPIRE's own small JSP functions (see com.ajinusa.aspire.web.ElFunctions).
+  Use in a JSP with:  <%@ taglib prefix="ui" uri="http://ajinusa.com/aspire/ui" %>
+-->
+<taglib xmlns="http://java.sun.com/xml/ns/javaee"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/web-jsptaglibrary_2_1.xsd"
+        version="2.1">
+    <tlib-version>1.0</tlib-version>
+    <short-name>ui</short-name>
+    <uri>http://ajinusa.com/aspire/ui</uri>
+
+    <function>
+        <name>msg</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String msg(com.ajinusa.aspire.web.Messages, java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <name>msgTitle</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String msgTitle(com.ajinusa.aspire.web.Messages, java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <name>msgKey</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String msgKey(java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <name>local</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String local(com.ajinusa.aspire.web.Messages, com.ajinusa.aspire.util.LocalText)</function-signature>
+    </function>
+    <function>
+        <name>fmt1</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String fmt1(com.ajinusa.aspire.web.Messages, java.lang.String, java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <name>fmt2</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String fmt2(com.ajinusa.aspire.web.Messages, java.lang.String, java.lang.Object, java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <name>longDate</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String longDate(com.ajinusa.aspire.web.Messages, java.lang.String)</function-signature>
+    </function>
+    <function>
+        <name>ampm</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String ampm(com.ajinusa.aspire.web.Messages, java.lang.String)</function-signature>
+    </function>
+    <function>
+        <name>fmt3</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String fmt3(com.ajinusa.aspire.web.Messages, java.lang.String, java.lang.Object, java.lang.Object, java.lang.Object)</function-signature>
+    </function>
+</taglib>

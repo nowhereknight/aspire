@@ -1,0 +1,181 @@
+<%-- A layout picture with its boxes (owner, 2026-12-01). Set before including:
+       lay       a LayoutService.Layout with a picture (lay.image not empty)
+       layEdit   true = ADMIN editor (boxes are buttons, js/layout-map.js lets ADMIN drag new ones)
+       layRoster optional: section_id -> RosterSection (station cards list who is on the section)
+       layDate, layShift  optional (area picture): the roster date/shift a line's box opens
+     Line picture: a box per station. Pointing at (or tapping) a section name below the
+     picture lights up its stations; pointing at (or tapping) a station shows its card.
+     Area picture (the building): a box per line; tapping it opens that line's roster.
+     Lines of the other area sharing the picture (or, on the home page, not mine) are greyed.
+     Box positions are percentages; js/layout-map.js places them (no inline styles: CSP). --%>
+<c:set var="layArea" value="${empty lay.line}"/>
+<div class="layout-map ${layArea ? 'area' : 'line'}" data-layout-map${layEdit ? ' data-edit' : ''}>
+    <div class="layout-stage">
+        <img class="layout-img" src="<c:url value='/layout/image'><c:param name='id' value='${lay.image.imageId}'/><c:param name='v' value='${lay.image.version}'/></c:url>"
+             width="<c:out value='${lay.image.width}'/>" height="<c:out value='${lay.image.height}'/>"
+             alt="<c:out value="${layArea ? lay.area.name : lay.line.name}"/>" draggable="false">
+        <c:forEach items="${lay.spots}" var="sp">
+            <%-- A polygon (L shape, owner 2026-12-01) is drawn inside its outer box; only the
+                 shape itself lights up and answers taps. --%>
+            <c:set var="spShape"><c:if test="${sp.shape}"><svg class="spot-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${sp.shapePoints}"/></svg></c:if></c:set>
+            <c:choose>
+                <c:when test="${layArea and not layEdit and not empty layStatus}">
+                    <%-- Roster list: the box shows a card with the roster status (hover or tap).
+                         A line whose roster is confirmed is green (owner, 2026-12-01). --%>
+                    <c:set var="spRs" value="${layStatus[sp.rosterLineId]}"/>
+                    <c:set var="spOk" value="${not empty spRs and not empty spRs.day and spRs.day.confirmed}"/>
+                    <%-- Paused, "won't start now" (owner, 2026-12-04): super light green box. --%>
+                    <c:set var="spPaused" value="${not empty spRs and not empty spRs.day and spRs.day.notRunning}"/>
+                    <button type="button" class="layout-spot line-spot${sp.dim ? ' dim' : ''}${sp.shape ? ' shape' : ''}${spOk ? ' confirmed' : ''}${spPaused ? ' paused' : ''}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
+                            data-card="area-card-${sp.spotId}" aria-label="<c:out value='${sp.line.name}'/>">${spShape}<span class="spot-label"><c:out value="${sp.line.name}"/></span>
+                        <%-- Corner mark (owner, 2026-12-01): green tick = roster confirmed;
+                             red alert = not confirmed yet (draft or not started). --%>
+                        <c:if test="${not empty spRs}">
+                            <c:choose>
+                                <%-- Not running that day (Phase 7): light green pause mark, no alarm (owner, 2026-12-04). --%>
+                                <c:when test="${not empty spRs.day and spRs.day.notRunning}"><span class="spot-status off"><ic:icon name="circle-pause"/></span></c:when>
+                                <c:when test="${spOk}"><span class="spot-status ok"><ic:icon name="check"/></span></c:when>
+                                <c:otherwise><span class="spot-status warn"><ic:icon name="triangle-alert"/></span></c:otherwise>
+                            </c:choose>
+                        </c:if></button>
+                </c:when>
+                <c:when test="${layArea and not layEdit}">
+                    <a class="layout-spot line-spot${sp.dim ? ' dim' : ''}${sp.shape ? ' shape' : ''}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
+                       href="<c:url value='/roster/line'><c:param name='line' value='${sp.rosterLineId}'/><c:if test="${not empty layDate}"><c:param name='date' value='${layDate}'/></c:if><c:if test="${not empty layShift}"><c:param name='shift' value='${layShift}'/></c:if></c:url>"
+                       title="<c:out value='${sp.line.name}'/>">${spShape}<span class="spot-label"><c:out value="${sp.line.name}"/></span></a>
+                </c:when>
+                <c:when test="${layArea}">
+                    <button type="button" class="layout-spot line-spot${sp.shape ? ' shape' : ''}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
+                            data-target="${sp.lineId}" title="<c:out value='${sp.line.name}'/>">${spShape}<span class="spot-label"><c:out value="${sp.line.name}"/></span></button>
+                </c:when>
+                <c:otherwise>
+                    <%-- Stations of another line sharing the picture are greyed out (dim).
+                         On the roster (owner, 2026-12-04): green = someone on its section is marked
+                         present; light yellow + alert mark = nobody present and someone marked
+                         absent, or an empty spot (RosterSection.mapState). --%>
+                    <c:set var="spState" value="${(not empty layRoster and not sp.dim and not empty layRoster[sp.section.sectionId]) ? layRoster[sp.section.sectionId].mapState : ''}"/>
+                    <button type="button" class="layout-spot${sp.station.critical ? ' critical' : ''}${sp.shape ? ' shape' : ''}${sp.dim ? ' dim' : ''}${empty spState ? '' : ' state-'.concat(spState)}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
+                            data-section="${sp.section.sectionId}" data-station="${sp.stationId}" data-card="spot-card-${sp.spotId}"
+                            title="<c:out value='${sp.station.name}'/>" aria-label="<c:out value='${sp.station.name}'/>">${spShape}<span class="spot-label"><c:out value="${sp.station.name}"/></span><c:if test="${spState == 'alert'}"><span class="spot-status warn"><ic:icon name="triangle-alert"/></span></c:if></button>
+                </c:otherwise>
+            </c:choose>
+        </c:forEach>
+        <%-- Autoloaders (owner, 2026-12-02; line pictures, for information only): where
+             pallets go in and out (same place): a rectangle with the IN and OUT arrows
+             inside. Not tappable. --%>
+        <c:if test="${not layArea}">
+            <c:forEach items="${lay.markers}" var="mk">
+                <span class="layout-autoloader" data-x="${mk.x}" data-y="${mk.y}" data-w="${mk.w}" data-h="${mk.h}">
+                    <c:set var="mkDir" value="${mk.direction}"/><c:set var="mkClass" value="in-box"/><c:set var="mkAttrs" value=""/>
+                    <%@ include file="/WEB-INF/jspf/autoloader-symbol.jspf" %></span>
+            </c:forEach>
+            <%-- The rectangle being drawn (editor). --%>
+            <c:if test="${layEdit}">
+                <span class="layout-autoloader preview" hidden data-marker-preview>
+                    <c:set var="mkDir" value="R"/><c:set var="mkClass" value="in-box"/><c:set var="mkAttrs" value=""/>
+                    <%@ include file="/WEB-INF/jspf/autoloader-symbol.jspf" %></span>
+            </c:if>
+        </c:if>
+        <%-- The box being drawn (editor). --%>
+        <c:if test="${layEdit}"><div class="layout-draw" hidden></div>
+            <%-- The shape being drawn corner by corner (editor). --%>
+            <svg class="layout-draw-shape" viewBox="0 0 100 100" preserveAspectRatio="none" hidden aria-hidden="true"><polygon points=""/></svg></c:if>
+    </div>
+
+    <c:if test="${layArea and not layEdit and not empty layStatus}">
+        <%-- One card per line box (roster list, owner 2026-12-01): its roster status for the
+             date and shift chosen, as in the table below, and "Open roster". --%>
+        <c:forEach items="${lay.spots}" var="sp">
+            <c:set var="rs" value="${layStatus[sp.rosterLineId]}"/>
+            <div class="layout-card" id="area-card-${sp.spotId}" hidden>
+                <button type="button" class="layout-card-close" aria-label="<c:out value="${t['layout.close']}"/>">&times;</button>
+                <strong><c:out value="${sp.line.name}"/></strong>
+                <c:if test="${not empty sp.line.parentLineId and not empty rs}">
+                    <p class="hint"><c:out value="${ui:fmt1(t, 'layout.rosterOf', rs.line.name)}"/></p>
+                </c:if>
+                <c:choose>
+                    <c:when test="${empty rs}">
+                        <p class="hint"><c:out value="${t['layout.lineInactive']}"/></p>
+                    </c:when>
+                    <c:otherwise>
+                        <p class="section-tags"><%@ include file="/WEB-INF/jspf/roster-status.jspf" %></p>
+                        <c:if test="${not empty rs.day}">
+                            <p><ic:icon name="users"/> <c:out value="${t['roster.people']}"/>: <c:out value="${rs.headcount}"/></p>
+                        </c:if>
+                        <%-- Greyed-out lines (the other area, or not mine on the home page):
+                             status only, no "Open roster" (owner, 2026-12-01). --%>
+                        <c:if test="${not sp.dim}">
+                            <a class="button small" href="<c:url value='/roster/line'><c:param name='line' value='${sp.rosterLineId}'/><c:if test="${not empty layDate}"><c:param name='date' value='${layDate}'/></c:if><c:if test="${not empty layShift}"><c:param name='shift' value='${layShift}'/></c:if></c:url>"><c:out value="${t['layout.openRoster']}"/></a>
+                        </c:if>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+        </c:forEach>
+    </c:if>
+
+    <c:if test="${not layArea}">
+        <%-- Section names: point at one (or tap it) to light up its stations. --%>
+        <ul class="chips layout-legend">
+            <c:forEach items="${lay.legendSections}" var="ls">
+                <c:set var="lsMarked" value="${false}"/>
+                <c:forEach items="${lay.stations[ls.sectionId]}" var="lst">
+                    <c:if test="${not empty lay.spotOf[lst.stationId]}"><c:set var="lsMarked" value="${true}"/></c:if>
+                </c:forEach>
+                <c:if test="${lsMarked}">
+                    <li><button type="button" class="chip-button${ls.critical ? ' critical' : ''}" data-highlight-section="${ls.sectionId}"><c:out value="${ls.name}"/></button></li>
+                </c:if>
+            </c:forEach>
+        </ul>
+
+        <%-- One card per station box: what the station is, and who is on its section now. --%>
+        <c:forEach items="${lay.spots}" var="sp">
+            <div class="layout-card" id="spot-card-${sp.spotId}" hidden>
+                <button type="button" class="layout-card-close" aria-label="<c:out value="${t['layout.close']}"/>">&times;</button>
+                <strong><c:out value="${sp.station.name}"/></strong>
+                <p class="hint"><c:out value="${sp.section.name}"/><c:if test="${not empty sp.line.parentLineId or sp.line.lineId != lay.line.lineId}"> &middot; <c:out value="${sp.line.name}"/></c:if></p>
+                <c:if test="${not empty sp.station.descriptor}"><p><c:out value="${sp.station.descriptor}"/></p></c:if>
+                <p class="section-tags">
+                    <c:if test="${sp.station.critical}"><span class="badge critical"><c:out value="${t['structure.critical']}"/><c:if test="${not empty sp.station.criticalReason}">: <c:out value="${sp.station.criticalReason}"/></c:if></span></c:if>
+                    <c:if test="${sp.station.welding}"><span class="badge tag-welding"><c:out value="${t['structure.tag.welding']}"/></span></c:if>
+                    <c:if test="${sp.station.buffing}"><span class="badge tag-buffing"><c:out value="${t['structure.tag.buffing']}"/></span></c:if>
+                    <c:if test="${sp.station.taping}"><span class="badge tag-taping"><c:out value="${t['structure.tag.taping']}"/></span></c:if>
+                    <c:if test="${sp.station.co2}"><span class="badge tag-co2"><c:out value="${t['structure.tag.co2']}"/></span></c:if>
+                </p>
+                <%-- Who is on it: only for this roster's stations (not greyed-out ones of another line). --%>
+                <c:if test="${not empty layRoster and not sp.dim}">
+                    <c:set var="lrs" value="${layRoster[sp.section.sectionId]}"/>
+                    <p class="layout-card-who"><c:out value="${t['layout.onSection']}"/></p>
+                    <c:choose>
+                        <c:when test="${empty lrs or (empty lrs.entries and empty lrs.covers)}">
+                            <p><span class="badge red"><c:out value="${t['roster.emptyAt']}"/></span></p>
+                        </c:when>
+                        <c:otherwise>
+                            <ul class="plain">
+                                <c:forEach items="${lrs.entries}" var="who">
+                                    <li><c:out value="${who.name}"/>
+                                        <c:choose>
+                                            <c:when test="${who.qualified}"><span class="badge green"><c:out value="${who.levelCode}"/></span></c:when>
+                                            <c:when test="${who.needsSupervision}"><span class="badge">L</span></c:when>
+                                            <c:when test="${who.assessmentPending}"><span class="badge pending-approval"><c:out value="${t['roster.certPendingApproval']}"/></span></c:when>
+                                            <c:otherwise><span class="badge"><c:out value="${t['roster.notCertified']}"/></span></c:otherwise>
+                                        </c:choose>
+                                        <c:choose>
+                                            <c:when test="${who.present}"><span class="badge green"><c:out value="${t['attendance.PRESENT']}"/></span></c:when>
+                                            <c:when test="${who.notMarked}"><span class="badge grey"><c:out value="${t['attendance.NOT_MARKED']}"/></span></c:when>
+                                            <c:otherwise><span class="badge red"><c:out value="${t['attendance.ABSENT']}"/></span></c:otherwise>
+                                        </c:choose>
+                                        <c:if test="${not who.wholeShift}"><span class="hint inline"><c:out value="${ui:ampm(t, who.fromText).concat('–').concat(ui:ampm(t, who.toText))}"/></span></c:if>
+                                    </li>
+                                </c:forEach>
+                                <c:forEach items="${lrs.covers}" var="who">
+                                    <li><c:out value="${who.name}"/> <span class="badge blue"><c:out value="${t['layout.cover']}"/></span>
+                                        <span class="hint inline"><c:out value="${ui:ampm(t, who.fromText).concat('–').concat(ui:ampm(t, who.toText))}"/></span></li>
+                                </c:forEach>
+                            </ul>
+                        </c:otherwise>
+                    </c:choose>
+                </c:if>
+            </div>
+        </c:forEach>
+    </c:if>
+</div>

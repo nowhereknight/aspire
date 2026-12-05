@@ -1,0 +1,18 @@
+<%-- Language switch: English / Español / 한국어. The current language is shown
+     but not a link. Set by RequestSetupFilter: langLinks. The including page
+     declares the "c" taglib. Each name is written in its own language.
+     (Copied from the uniform app.) --%>
+<c:if test="${not empty langLinks}">
+    <span class="lang-switch-group">
+        <c:forEach items="${langLinks}" var="l">
+            <c:choose>
+                <c:when test="${l.current}">
+                    <span class="lang-switch current" lang="<c:out value='${l.code}'/>" aria-current="true"><c:out value="${t['lang.'.concat(l.code)]}"/></span>
+                </c:when>
+                <c:otherwise>
+                    <a class="lang-switch" href="<c:out value='${l.url}'/>" lang="<c:out value='${l.code}'/>"><c:out value="${t['lang.'.concat(l.code)]}"/></a>
+                </c:otherwise>
+            </c:choose>
+        </c:forEach>
+    </span>
+</c:if>

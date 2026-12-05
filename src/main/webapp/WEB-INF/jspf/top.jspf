@@ -1,0 +1,183 @@
+<%-- Start of every signed-in page: <head>, white top bar (AJIN USA logo + ASPIRE,
+     menu, language, name, change password, sign out; same style as the uniform app),
+     one-time messages, and the opening <main>. The including page declares the
+     c, fn and ui taglibs and sets pageTitle. user and csrfToken come from AuthFilter;
+     t (screen text) and langLinks from RequestSetupFilter; flash / flashError from
+     BaseServlet.render(). Close with bottom.jspf. Each person only sees the menu
+     entries their role allows (the server checks again on every page anyway). --%>
+<%@ taglib prefix="ic" tagdir="/WEB-INF/tags" %>
+<c:set var="navPath" value="${requestScope['javax.servlet.forward.servlet_path']}"/>
+<!DOCTYPE html>
+<html lang="<c:out value='${lang}'/>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><c:out value="${pageTitle}"/> - <c:out value="${t['app.name']}"/></title>
+    <link rel="stylesheet" href="<c:url value='/css/app.css'/>">
+    <script src="<c:url value='/js/nav-menu.js'/>" defer></script>
+    <script src="<c:url value='/js/time-bar.js'/>" defer></script>
+</head>
+<%-- bodyClass (optional, set by the page): "fit-screen" = the page fits one screen
+     (owner, 2026-12-03: home and roster list; no page scrolling on a big enough screen,
+     the panels inside scroll instead). --%>
+<body class="<c:out value='${bodyClass}'/>">
+<header class="topbar">
+    <%-- One row (owner, 2026-12-03, to save height): logo (= home), menu, language, me. --%>
+    <a class="brand" href="<c:url value='/home'/>" title="<c:out value="${t['nav.home']}"/>">
+        <img class="brand-logo" src="<c:url value='/img/brand/ajin-usa-logo.svg'/>" alt="AJIN USA">
+        <span class="brand-name"><c:out value="${t['app.name']}"/></span>
+    </a>
+    <nav class="nav" aria-label="<c:out value="${t['nav.label']}"/>">
+        <%-- Drop-down groups (owner, 2026-11-30): Daily roster (everyone), Plant structure
+             and Users (ADMIN). <details> opens and closes without script; js/nav-menu.js
+             closes the others when one opens and all of them on a tap elsewhere. --%>
+        <%-- Home first, each heading with its icon (owner, 2026-12-04); the page you are on = light blue pill. --%>
+        <a class="nav-home ${navPath == '/home' or empty navPath ? 'current' : ''}" href="<c:url value='/home'/>" title="<c:out value="${t['nav.home']}"/>"><ic:icon name="house"/><span class="nav-text"><c:out value="${t['nav.home']}"/></span></a>
+        <c:set var="inFloor" value="${fn:startsWith(navPath, '/roster') or fn:startsWith(navPath, '/certs')
+                or fn:startsWith(navPath, '/coverage')}"/>
+        <details class="nav-group ${inFloor ? 'current' : ''}">
+            <summary title="<c:out value="${t['nav.roster']}"/>"><ic:icon name="calendar-days"/><span class="nav-text"><c:out value="${t['nav.roster']}"/></span></summary>
+            <div class="nav-menu">
+                <%-- Each entry has an icon in a light square (owner, 2026-12-02). --%>
+                <a href="<c:url value='/roster'/>" class="${fn:startsWith(navPath, '/roster') and navPath != '/roster/attendance' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="calendar-days"/></span><c:out value="${t['nav.roster']}"/></a>
+                <%-- Attendance list (owner, 2026-12-05): TL, SV, ADMIN. --%>
+                <c:if test="${user.tl or user.sv or user.admin}">
+                    <a href="<c:url value='/roster/attendance'/>" class="${navPath == '/roster/attendance' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-check"/></span><c:out value="${t['attendance.title']}"/></a>
+                </c:if>
+                <a href="<c:url value='/certs'/>" class="${fn:startsWith(navPath, '/certs') and navPath != '/certs/approvals' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="award"/></span><c:out value="${t['nav.certs']}"/></a>
+                <a href="<c:url value='/certs/approvals'/>" class="${navPath == '/certs/approvals' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="clipboard-check"/></span><c:out value="${t['nav.approvals']}"/></a>
+                <a href="<c:url value='/coverage'/>" class="${navPath == '/coverage' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-search"/></span><c:out value="${t['nav.coverage']}"/></a>
+                <a href="<c:url value='/coverage/risks'/>" class="${navPath == '/coverage/risks' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="shield-alert"/></span><c:out value="${t['nav.risks']}"/></a>
+            </div>
+        </details>
+        <%-- Reports (Phase 6; everyone): line training matrix, expiring certifications. --%>
+        <details class="nav-group ${fn:startsWith(navPath, '/reports') ? 'current' : ''}">
+            <summary title="<c:out value="${t['nav.reports']}"/>"><ic:icon name="chart-column"/><span class="nav-text"><c:out value="${t['nav.reports']}"/></span></summary>
+            <div class="nav-menu">
+                <a href="<c:url value='/reports/matrix'/>" class="${navPath == '/reports/matrix' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="grid"/></span><c:out value="${t['report.matrix']}"/></a>
+                <a href="<c:url value='/reports/versatility'/>" class="${navPath == '/reports/versatility' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="award"/></span><c:out value="${t['versatility.title']}"/></a>
+                <a href="<c:url value='/reports/expiring'/>" class="${navPath == '/reports/expiring' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="calendar-clock"/></span><c:out value="${t['report.expiring']}"/></a>
+                <%-- TL/SV due diligence (Phase 9): ADMIN, SV and TL only. --%>
+                <c:if test="${user.admin or user.sv or user.tl}"><a href="<c:url value='/reports/diligence'/>" class="${fn:startsWith(navPath, '/reports/diligence') ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-check"/></span><c:out value="${t['diligence.title']}"/></a></c:if>
+            </div>
+        </details>
+        <c:if test="${user.admin}">
+            <c:set var="inPlant" value="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section'
+                    or navPath == '/admin/structure/import' or navPath == '/admin/leaders' or navPath == '/admin/drivers' or navPath == '/admin/areas'
+                    or navPath == '/admin/shifts' or navPath == '/admin/area-map'}"/>
+            <c:set var="inUsers" value="${fn:startsWith(navPath, '/admin/user') or navPath == '/admin/import'
+                    or navPath == '/admin/punch-import' or navPath == '/admin/settings'}"/>
+            <details class="nav-group ${inPlant ? 'current' : ''}">
+                <summary title="<c:out value="${t['nav.structure']}"/>"><ic:icon name="factory"/><span class="nav-text"><c:out value="${t['nav.structure']}"/></span></summary>
+                <div class="nav-menu">
+                    <a href="<c:url value='/admin/structure'/>" class="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="network"/></span><c:out value="${t['nav.structure']}"/></a>
+                    <a href="<c:url value='/admin/structure/import'/>" class="${navPath == '/admin/structure/import' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="file-import"/></span><c:out value="${t['nav.structureImport']}"/></a>
+                    <a href="<c:url value='/admin/leaders'/>" class="${navPath == '/admin/leaders' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-check"/></span><c:out value="${t['nav.leaders']}"/></a>
+                    <a href="<c:url value='/admin/drivers'/>" class="${navPath == '/admin/drivers' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="truck"/></span><c:out value="${t['nav.drivers']}"/></a>
+                    <a href="<c:url value='/admin/areas'/>" class="${navPath == '/admin/areas' or navPath == '/admin/area-map' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="layout-grid"/></span><c:out value="${t['nav.areas']}"/></a>
+                    <a href="<c:url value='/admin/shifts'/>" class="${navPath == '/admin/shifts' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="circle-pause"/></span><c:out value="${t['nav.shifts']}"/></a>
+                </div>
+            </details>
+            <details class="nav-group ${inUsers ? 'current' : ''}">
+                <summary title="<c:out value="${t['nav.users']}"/>"><ic:icon name="users"/><span class="nav-text"><c:out value="${t['nav.users']}"/></span></summary>
+                <div class="nav-menu">
+                    <a href="<c:url value='/admin/users'/>" class="${fn:startsWith(navPath, '/admin/user') ? 'current' : ''}"><span class="nav-icon"><ic:icon name="users"/></span><c:out value="${t['nav.users']}"/></a>
+                    <a href="<c:url value='/admin/import'/>" class="${navPath == '/admin/import' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="sheet"/></span><c:out value="${t['nav.adpImport']}"/></a>
+                    <a href="<c:url value='/admin/punch-import'/>" class="${navPath == '/admin/punch-import' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="file-clock"/></span><c:out value="${t['nav.punchImport']}"/></a>
+                    <a href="<c:url value='/admin/settings'/>" class="${navPath == '/admin/settings' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="settings"/></span><c:out value="${t['nav.settings']}"/></a>
+                </div>
+            </details>
+        </c:if>
+    </nav>
+    <%-- Time bar (owner, 2026-11-30): now, the running shift and how far into it we are.
+         On a development server (aspire/devClock) a tester can move the time with the
+         slider; only their own session sees the moved time (AppClock). Read-only elsewhere. --%>
+    <%-- Owner's design, 2026-12-04: shift + date | start, a track showing how far into the
+         shift we are, end | clock + time | "Test time" drop-down (development servers only).
+         How far in and when rosters are due: tooltip on the track. --%>
+    <c:if test="${not empty moment}">
+        <div class="timebar ${clockMoved ? 'moved' : ''}">
+            <div class="timebar-shift">
+                <strong><c:out value="${empty moment.shift ? t['time.noShift'] : ui:local(t, moment.shift.name)}"/></strong>
+                <span><c:out value="${ui:longDate(t, empty moment.shift ? moment.dateText : moment.workDateText)}"/></span>
+            </div>
+            <c:if test="${not empty moment.shift}">
+                <c:set var="trackTip" value="${ui:fmt2(t, 'time.shiftInPercent', moment.elapsedText, moment.percent)} | ${ui:fmt1(t, 'time.confirmBy', ui:ampm(t, moment.confirmByText))}"/>
+                <div class="timebar-track" title="<c:out value='${trackTip}'/>">
+                    <span><c:out value="${ui:ampm(t, moment.startText)}"/></span>
+                    <%-- Read only: shows the shift's progress as a track with a dot (not a control). --%>
+                    <input class="timebar-progress" type="range" min="0" max="100" value="${moment.percent}" tabindex="-1" aria-hidden="true">
+                    <span class="visually-hidden"><c:out value="${trackTip}"/></span>
+                    <span><c:out value="${ui:ampm(t, moment.endText)}"/></span>
+                </div>
+            </c:if>
+            <div class="timebar-now"><ic:icon name="clock"/><strong><c:out value="${ui:ampm(t, moment.timeText)}"/></strong></div>
+            <c:if test="${devClock}">
+                <c:set var="backPath" value="${fn:substringAfter(requestScope['javax.servlet.forward.request_uri'], pageContext.request.contextPath)}"/>
+                <c:set var="backQuery" value="${requestScope['javax.servlet.forward.query_string']}"/>
+                <details class="nav-group menu-right timebar-test">
+                <summary><c:out value="${clockMoved ? t['time.moved'] : t['time.dev']}"/></summary>
+                <form method="post" action="<c:url value='/dev/clock'/>" class="nav-menu timebar-dev">
+                    <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                    <input type="hidden" name="back" value="<c:out value="${backPath}${empty backQuery ? '' : '?'.concat(backQuery)}"/>">
+                    <label class="visually-hidden" for="dev-date"><c:out value="${t['roster.date']}"/></label>
+                    <input id="dev-date" name="date" type="date" value="<c:out value='${moment.dateText}'/>">
+                    <label class="visually-hidden" for="dev-minute"><c:out value="${t['time.dev']}"/></label>
+                    <input id="dev-minute" name="minute" type="range" min="0" max="1439" step="5" value="${moment.minuteOfDay}">
+                    <output for="dev-minute" class="timebar-slider-text" data-clock="<c:out value="${t['time.clock']}"/>"
+                            data-am="<c:out value="${t['time.am']}"/>" data-pm="<c:out value="${t['time.pm']}"/>"><c:out value="${ui:ampm(t, moment.timeText)}"/></output>
+                    <button type="submit" name="action" value="set" class="button small"><c:out value="${t['time.set']}"/></button>
+                    <c:if test="${clockMoved}"><button type="submit" name="action" value="real" class="button secondary small"><c:out value="${t['time.real']}"/></button></c:if>
+                </form>
+                </details>
+            </c:if>
+        </div>
+    </c:if>
+    <%-- Language and "me" menus (owner, 2026-12-03): drop-downs like the menu groups
+         (js/nav-menu.js closes them the same way). --%>
+    <div class="who">
+        <c:if test="${not empty langLinks}">
+            <details class="nav-group menu-right lang-menu">
+                <c:forEach items="${langLinks}" var="l"><c:if test="${l.current}"><c:set var="langNow" value="${l.code}"/></c:if></c:forEach>
+                <summary aria-label="<c:out value="${t['nav.language']}"/>"><ic:icon name="globe"/><c:out value="${fn:toUpperCase(langNow)}"/></summary>
+                <div class="nav-menu">
+                    <c:forEach items="${langLinks}" var="l">
+                        <c:choose>
+                            <c:when test="${l.current}"><span class="menu-item current" lang="<c:out value='${l.code}'/>" aria-current="true"><c:out value="${t['lang.'.concat(l.code)]}"/></span></c:when>
+                            <c:otherwise><a class="menu-item" href="<c:out value='${l.url}'/>" lang="<c:out value='${l.code}'/>"><c:out value="${t['lang.'.concat(l.code)]}"/></a></c:otherwise>
+                        </c:choose>
+                    </c:forEach>
+                </div>
+            </details>
+        </c:if>
+        <details class="nav-group menu-right user-menu">
+            <summary title="<c:out value="${user.displayName}"/>"><ic:icon name="user"/><span class="nav-text"><c:out value="${user.displayName}"/></span></summary>
+            <div class="nav-menu">
+                <span class="menu-item menu-note"><c:out value="${t['role.'.concat(user.role)]}"/></span>
+                <a class="menu-item" href="<c:url value='/account/password'/>"><span class="nav-icon"><ic:icon name="lock"/></span><c:out value="${t['nav.changePassword']}"/></a>
+                <form method="post" action="<c:url value='/signout'/>">
+                    <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                    <button type="submit" class="menu-item"><span class="nav-icon"><ic:icon name="sign-out"/></span><c:out value="${t['common.signOut']}"/></button>
+                </form>
+            </div>
+        </details>
+    </div>
+</header>
+<main class="page">
+<c:if test="${not empty flash}">
+    <%-- One-time message (owner's design, 2026-12-04): icon, bold title (when "<key>.title"
+         exists), the message under it. Green with a tick; "Roster started" blue with a play mark. --%>
+    <c:set var="flashTitle" value="${ui:msgTitle(t, flash)}"/>
+    <c:set var="flashStart" value="${fn:startsWith(ui:msgKey(flash), 'roster.started')}"/>
+    <div class="flash-box ${flashStart ? 'info' : 'ok'}" role="status">
+        <span class="flash-icon"><ic:icon name="${flashStart ? 'circle-play' : 'circle-check'}"/></span>
+        <div class="flash-text">
+            <c:if test="${not empty flashTitle}"><strong class="flash-title"><c:out value="${flashTitle}"/></strong></c:if>
+            <span><c:out value="${ui:msg(t, flash)}"/></span>
+        </div>
+    </div>
+</c:if>
+<c:if test="${not empty flashError}">
+    <p class="error" role="alert"><c:out value="${ui:msg(t, flashError)}"/></p>
+</c:if>
+<%@ include file="/WEB-INF/jspf/needs-attention.jspf" %>

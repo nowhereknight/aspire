@@ -1,0 +1,25 @@
+<%-- A roster's status, the same on the roster list table and the area picture cards
+     (owner, 2026-12-01). Set before including: rs = a RosterService.OverviewRow.
+     Look (owner's picture, 2026-12-04: as little red as possible): status pill, then an orange
+     clock "Overdue · Due at 7:00 AM"; under it "Empty spots: 4 | Absent: 0" with the icons on a
+     yellow highlight, a zero in grey.
+     Round 2 (owner, 2026-12-04): smaller, each count a chip of its own shade of yellow. --%>
+<span class="rs-line">
+<c:choose>
+    <c:when test="${empty rs.day}"><span class="badge grey"><c:out value="${t['roster.notStarted']}"/></span></c:when>
+    <c:when test="${rs.day.notRunning}"><span class="badge paused"><ic:icon name="circle-pause"/><c:out value="${t['rosterStatus.NOT_RUN']}"/></span></c:when>
+    <c:when test="${rs.day.confirmed}"><span class="badge confirmed"><ic:icon name="circle-check"/><c:out value="${t['rosterStatus.CONFIRMED']}"/></span></c:when>
+    <c:otherwise><span class="badge draft"><ic:icon name="file-pen"/><c:out value="${t['rosterStatus.DRAFT']}"/></span></c:otherwise>
+</c:choose>
+<%-- Past the confirmation deadline (shift start + ROSTER_CONFIRM_MINUTES) and not confirmed. --%>
+<c:if test="${rs.late}"><span class="rs-due"><ic:icon name="clock"/><c:out value="${ui:fmt1(t, 'roster.overdueAt', ui:ampm(t, rs.dueText))}"/></span></c:if>
+</span>
+<%-- Empty spots and absences (owner, 2026-11-30). --%>
+<c:if test="${rs.alert}">
+    <span class="rs-counts">
+        <span class="rs-count empty"><span class="rs-mark"><ic:icon name="square-dashed"/></span><c:out value="${t['roster.emptyLabel']}"/>
+            <strong class="${rs.emptyCount == 0 ? 'zero' : ''}"><c:out value="${rs.emptyCount}"/></strong></span>
+        <span class="rs-count absent"><span class="rs-mark"><ic:icon name="user-minus"/></span><c:out value="${t['roster.absentLabel']}"/>
+            <strong class="${rs.absentCount == 0 ? 'zero' : ''}"><c:out value="${rs.absentCount}"/></strong></span>
+    </span>
+</c:if>

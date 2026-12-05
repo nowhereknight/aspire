@@ -1,0 +1,23 @@
+<%-- "This line does not run" / "Runs after all" (Phase 7, owner 2026-12-03). Set before
+     including: runForm = 'notRunning' or 'runs'; v = the RosterView. Marking "not running"
+     takes everyone off that day's roster, so it asks "are you sure?" when people are on it
+     (js/confirm-submit.js); the server checks who may do it. --%>
+<form method="post" action="<c:url value='/roster/line'/>" class="roster-clear"
+      <c:if test="${runForm == 'notRunning' and not empty v.day and v.headcount > 0}">data-confirm="<c:out value="${t['roster.notRunningAsk']}"/>"</c:if>>
+    <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+    <input type="hidden" name="action" value="<c:out value='${runForm}'/>">
+    <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+    <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+    <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+    <c:if test="${not empty v.day}"><input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>"></c:if>
+    <c:choose>
+        <c:when test="${runForm == 'runs'}">
+            <button type="submit" class="button"><ic:icon name="play"/><c:out value="${t['roster.runsButton']}"/></button>
+            <p class="hint"><c:out value="${t['roster.runsHelp']}"/></p>
+        </c:when>
+        <c:otherwise>
+            <button type="submit" class="button secondary small"><ic:icon name="circle-pause"/><c:out value="${t['roster.notRunningButton']}"/></button>
+        </c:otherwise>
+    </c:choose>
+</form>
+<script src="<c:url value='/js/confirm-submit.js'/>" defer></script>

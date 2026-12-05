@@ -1,0 +1,7 @@
+<%-- Autoloader symbol (owner, 2026-12-02): an IN arrow and an OUT arrow pointing opposite
+     ways (pallets go in and out at the same place). Set before including:
+       mkDir    R, L, U or D = the way the IN arrow points
+       mkClass  extra classes ("inline" outside the picture, "preview" while placing, ...)
+       mkAttrs  optional extra attributes (already escaped), e.g. data-x / data-y
+     Arrow shapes and directions are pure CSS (.layout-marker.dir-*), no inline styles. --%>
+<span class="layout-marker dir-${mkDir} ${mkClass}" ${mkAttrs} role="img" aria-label="<c:out value="${t['layout.marker']}"/>" title="<c:out value="${t['layout.marker']}"/>"><span class="mk-arrow mk-in"><span class="mk-head"></span><span class="mk-body"><c:out value="${t['layout.markerInShort']}"/></span></span><span class="mk-arrow mk-out"><span class="mk-body"><c:out value="${t['layout.markerOutShort']}"/></span><span class="mk-head"></span></span></span>

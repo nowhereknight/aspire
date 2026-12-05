@@ -1,0 +1,9 @@
+Associate ID,Payroll Name,Position Status,Hire Date,Birth Date,Home Department Description,Tax ID (SSN),Worker Category
+1001,"Test, Alpha",Active,03/11/2019,01/15/1990,AM Assembly,1111,Floor
+1002,"Test, Bravo",Active,07/26/2021,11/22/1985,PM Assembly,2222,Floor
+1003,"Prueba, José Luis",Active,11/02/2026,04/03/1999,Maintenance,3333,Floor
+1004,"Test, Delta",Retired,01/08/2018,12/01/1960,PM Assembly,4444,Floor
+1005,"테스트, 민수",Active,05/18/2020,06/09/1994,Quality,5555,Floor
+57,"Test, Short Id",Active,7/4/2026,,AM Assembly,,Floor
+9003,"Lider, José",Active,02/01/2022,,AM Assembly,,Floor
+1008,"Bad Name Without Comma",Active,02/16/2015,08/17/1970,Quality,8888,Floor

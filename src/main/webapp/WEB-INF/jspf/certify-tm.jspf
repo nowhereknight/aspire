@@ -1,0 +1,29 @@
+<%-- "Certify T/M" (owner, 2026-12-03): on a critical section's card, a button that opens a
+     pop-up to look up a team member and record an assessment on this section (the normal
+     form at /certs/assess, then back to the roster). TL/SV only; the certification counts
+     once an SV approves it (an SV certifying from the roster approves at once, owner
+     2026-12-04). Uses "b" (the RosterSection) and "rosterPath". --%>
+<c:if test="${b.section.critical and (user.tl or user.sv)}">
+    <button type="button" class="button secondary small certify-tm" data-open-dialog="certify-tm-${b.section.sectionId}"><ic:icon name="badge-check"/><c:out value="${t['roster.certifyTm']}"/></button>
+    <dialog class="popup" id="certify-tm-${b.section.sectionId}" aria-labelledby="certify-tm-title-${b.section.sectionId}">
+        <h2 id="certify-tm-title-${b.section.sectionId}"><c:out value="${t['roster.certifyTm']}"/></h2>
+        <p class="hint"><c:out value="${t['certs.section']}"/>: <strong><c:out value="${b.label}"/></strong><c:if test="${not empty b.section.stationNames}"> (<c:out value="${b.section.stationNames}"/>)</c:if></p>
+        <form method="get" action="<c:url value='/certs/assess'/>" class="form">
+            <input type="hidden" name="section" value="${b.section.sectionId}">
+            <input type="hidden" name="back" value="<c:out value='${rosterPath}'/>">
+            <c:if test="${not empty v.day}"><input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>"></c:if>
+            <input type="hidden" name="employee" id="certify-pick-${b.section.sectionId}" value="">
+            <label for="certify-who-${b.section.sectionId}"><c:out value="${t['roster.certifyWho']}"/></label>
+            <input id="certify-who-${b.section.sectionId}" name="who" type="text" maxlength="120" autocomplete="off"
+                   placeholder="<c:out value="${t['roster.addId']}"/>" data-standalone
+                   data-picker-url="<c:url value='/roster/people'><c:param name='shift' value='${v.shift}'/></c:url>"
+                   data-pick-field="certify-pick-${b.section.sectionId}"
+                   data-empty-text="<c:out value="${t['roster.noMatch']}"/>">
+            <p class="hint"><c:out value="${t['roster.certifyTmHint']}"/></p>
+            <div class="certify-actions">
+                <button type="submit" class="button"><c:out value="${t['roster.certifyTmGo']}"/></button>
+                <button type="submit" class="button secondary" formmethod="dialog" formnovalidate><c:out value="${t['common.cancel']}"/></button>
+            </div>
+        </form>
+    </dialog>
+</c:if>

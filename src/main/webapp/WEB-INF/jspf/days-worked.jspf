@@ -1,0 +1,30 @@
+<%-- Days worked per section in the last 12 months (Phase 6 worker record): confirmed rosters,
+     marked present, any slot that day. Set "daysWorked" (ReportDao.DaysWorked list). --%>
+<h2><c:out value="${t['report.daysWorked']}"/></h2>
+<c:choose>
+    <c:when test="${empty daysWorked}"><p class="hint"><c:out value="${t['report.noDaysWorked']}"/></p></c:when>
+    <c:otherwise>
+        <div class="table-wrap">
+        <table class="data">
+            <thead>
+                <tr>
+                    <th><c:out value="${t['structure.col.name']}"/></th>
+                    <th><c:out value="${t['report.section']}"/></th>
+                    <th><c:out value="${t['report.days']}"/></th>
+                    <th><c:out value="${t['report.lastDay']}"/></th>
+                </tr>
+            </thead>
+            <tbody>
+                <c:forEach items="${daysWorked}" var="dw">
+                    <tr>
+                        <td><c:out value="${dw.lineName}"/></td>
+                        <td><c:out value="${dw.sectionName}"/></td>
+                        <td><strong><c:out value="${dw.days}"/></strong></td>
+                        <td><c:out value="${dw.lastDayText}"/></td>
+                    </tr>
+                </c:forEach>
+            </tbody>
+        </table>
+        </div>
+    </c:otherwise>
+</c:choose>

@@ -1,0 +1,128 @@
+<%-- Forklift drivers (owner, 2026-12-04): one card per line of the roster that has a driver
+     (set on the Forklift drivers screen). The assigned driver is placed when the roster
+     starts, attendance pending like everyone. Checked like a section: nobody PRESENT at some
+     time = red; nobody placed = the roster cannot be confirmed. An absent driver is replaced
+     by a spare from a time (default now), on every line that driver serves. Uses "v". --%>
+<c:if test="${not empty v.drivers}">
+<div id="drivers" class="driver-cards">
+<c:forEach items="${v.drivers}" var="ds">
+    <%-- Folds by itself once every driver row is present and no driver is missing now
+         (owner, 2026-12-04); attendance shown in the head, seen even when folded. --%>
+    <c:set var="driverGap" value="${ds.shiftRunning ? not empty ds.nowGap : ds.emptySpot}"/>
+    <c:set var="allPresent" value="${not empty ds.rows and not driverGap}"/>
+    <c:forEach items="${ds.rows}" var="r"><c:if test="${not r.present and not r.markedAbsent}"><c:set var="allPresent" value="${false}"/></c:if></c:forEach>
+    <section class="roster-section driver-card ${driverGap ? 'red' : ''}" id="driver-card-${ds.lineId}" ${allPresent ? 'data-all-present' : ''}>
+        <div class="section-head">
+            <h2><ic:icon name="truck"/><c:out value="${t['drivers.cardTitle']}"/>
+                <c:if test="${fn:length(v.drivers) > 1}"><span class="stations">(<c:out value="${ds.lineName}"/>)</span></c:if></h2>
+            <span class="section-status">
+                <c:forEach items="${ds.rows}" var="r">
+                    <c:set var="who" value="${fn:length(ds.rows) > 1 ? r.name.concat(': ') : ''}"/>
+                    <c:choose>
+                        <c:when test="${r.present}"><span class="badge green"><ic:icon name="circle-check"/><c:out value="${who}${t['attendance.PRESENT']}"/></span></c:when>
+                        <c:when test="${r.noClockIn}"><span class="badge red"><c:out value="${who}${t['attendance.NO_CLOCK_IN']}"/></span></c:when>
+                        <c:when test="${r.notMarked}"><span class="badge red"><c:out value="${who}${t['attendance.NOT_MARKED']}"/></span></c:when>
+                        <c:otherwise><span class="badge red"><c:out value="${who}${t['attendance.ABSENT']}"/></span></c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </span>
+            <button type="button" class="section-fold" data-section-fold="driver-${ds.lineId}"
+                    aria-expanded="true" title="<c:out value="${t['roster.foldSection']}"/>"><ic:icon name="chevron-down"/></button>
+        </div>
+        <div class="section-body">
+            <%-- Focus on the present (owner, 2026-12-04): not every gap of the shift. While the
+                 shift runs: "No driver present now", else "No driver from <time>" for the next
+                 gap (past gaps are not shown). Another day's roster: "No driver present". --%>
+            <c:choose>
+                <c:when test="${ds.shiftRunning and not empty ds.nowGap}">
+                    <p class="section-tags"><span class="badge yellow"><ic:icon name="triangle-alert"/><c:out value="${t['drivers.noDriverNow']}"/></span></p>
+                </c:when>
+                <c:when test="${ds.shiftRunning and not empty ds.nextGap}">
+                    <p class="section-tags"><span class="hint inline"><c:out value="${ui:fmt1(t, 'drivers.noDriverFrom', ui:ampm(t, ds.nextGap.fromText))}"/></span></p>
+                </c:when>
+                <c:when test="${not ds.shiftRunning and ds.emptySpot}">
+                    <p class="section-tags"><span class="badge yellow"><ic:icon name="triangle-alert"/><c:out value="${t['drivers.noDriverAt']}"/></span></p>
+                </c:when>
+            </c:choose>
+            <c:if test="${empty ds.rows}"><p class="hint"><c:out value="${t['drivers.nobodyPlaced']}"/></p></c:if>
+            <c:if test="${not empty ds.rows}">
+                <table class="roster-rows">
+                    <tbody>
+                    <c:forEach items="${ds.rows}" var="r">
+                        <tr class="${r.markedAbsent ? 'absent' : ''}">
+                            <%-- No employee ID and no "Whole shift" (owner, 2026-12-04): times only for part of the shift. --%>
+                            <td class="who-cell"><c:out value="${r.name}"/>
+                                <c:if test="${r.spare}"><br><span class="badge blue"><c:out value="${t['drivers.spare']}"/></span></c:if></td>
+                            <td class="slot"><c:if test="${not (r.slotStart == 0 and r.toText == v.shiftTo)}"><c:out value="${ui:ampm(t, r.fromText).concat('–').concat(ui:ampm(t, r.toText))}"/></c:if></td>
+                            <c:if test="${ds.editable}">
+                                <td class="roster-actions">
+                                    <div class="att-buttons">
+                                    <c:forEach items="${['PRESENT', 'ABSENT']}" var="a">
+                                        <c:if test="${r.attendance != a or (a == 'ABSENT' and r.notMarked)}">
+                                            <form method="post" action="<c:url value='/roster/driver'/>" class="inline">
+                                                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                                <input type="hidden" name="action" value="attendance">
+                                                <input type="hidden" name="row" value="<c:out value='${r.rowId}'/>">
+                                                <input type="hidden" name="value" value="${a}">
+                                                <input type="hidden" name="back" value="<c:out value='${rosterPath}'/>">
+                                                <button type="submit" class="button small ${a == 'ABSENT' ? 'secondary' : ''}"><c:out value="${t['roster.mark.'.concat(a)]}"/></button>
+                                            </form>
+                                        </c:if>
+                                    </c:forEach>
+                                    </div>
+                                    <details class="nav-group menu-right row-menu">
+                                        <summary aria-label="<c:out value="${t['roster.moreActions']}"/>"><ic:icon name="ellipsis"/></summary>
+                                        <div class="nav-menu driver-menu">
+                                            <%-- Replace with a spare from a time (default now). --%>
+                                            <c:choose>
+                                                <c:when test="${empty v.spares}"><p class="hint"><c:out value="${t['drivers.noSpares']}"/></p></c:when>
+                                                <c:otherwise>
+                                                    <form method="post" action="<c:url value='/roster/driver'/>" class="form driver-replace">
+                                                        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                                        <input type="hidden" name="action" value="replace">
+                                                        <input type="hidden" name="row" value="<c:out value='${r.rowId}'/>">
+                                                        <input type="hidden" name="back" value="<c:out value='${rosterPath}'/>">
+                                                        <label for="spare-${r.rowId}"><c:out value="${t['drivers.spareWho']}"/></label>
+                                                        <select id="spare-${r.rowId}" name="spare" required>
+                                                            <c:forEach items="${v.spares}" var="sp">
+                                                                <option value="<c:out value='${sp.employeeId}'/>"><c:out value="${sp.name}"/></option>
+                                                            </c:forEach>
+                                                        </select>
+                                                        <label for="spare-at-${r.rowId}"><c:out value="${t['drivers.from']}"/></label>
+                                                        <input id="spare-at-${r.rowId}" name="at" type="time" required value="<c:out value='${r.slotStart > 0 ? r.fromText : v.nowText}'/>">
+                                                        <button type="submit" class="button small"><ic:icon name="arrow-right"/><c:out value="${t['drivers.replace']}"/></button>
+                                                    </form>
+                                                </c:otherwise>
+                                            </c:choose>
+                                            <form method="post" action="<c:url value='/roster/driver'/>" class="inline" data-confirm="<c:out value="${t['drivers.removeConfirm']}"/>">
+                                                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                                <input type="hidden" name="action" value="remove">
+                                                <input type="hidden" name="row" value="<c:out value='${r.rowId}'/>">
+                                                <input type="hidden" name="back" value="<c:out value='${rosterPath}'/>">
+                                                <button type="submit" class="menu-item"><c:out value="${t['drivers.remove']}"/></button>
+                                            </form>
+                                        </div>
+                                    </details>
+                                </td>
+                            </c:if>
+                        </tr>
+                    </c:forEach>
+                    </tbody>
+                </table>
+            </c:if>
+            <%-- The line's driver is not on the roster (assigned after it started, or removed). --%>
+            <c:if test="${ds.editable and ds.assignedMissing}">
+                <form method="post" action="<c:url value='/roster/driver'/>" class="inline">
+                    <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                    <input type="hidden" name="action" value="place">
+                    <input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>">
+                    <input type="hidden" name="line" value="<c:out value='${ds.lineId}'/>">
+                    <input type="hidden" name="back" value="<c:out value='${rosterPath}'/>">
+                    <button type="submit" class="button small"><ic:icon name="user-plus"/><c:out value="${ui:fmt1(t, 'drivers.placeAssigned', ds.assignedName)}"/></button>
+                </form>
+            </c:if>
+        </div>
+    </section>
+</c:forEach>
+</div>
+</c:if>

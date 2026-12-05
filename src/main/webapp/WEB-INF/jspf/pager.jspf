@@ -1,0 +1,46 @@
+<%-- Pager under a list shown in batches (model.Page in request attribute "pg"):
+     "Showing 21-40 of 132", Previous / page numbers / Next, and 10 / 20 / 50 per page.
+     The including page declares the c and ui taglibs. (Adapted from the uniform app.) --%>
+<c:if test="${pg.total > 0}">
+    <div class="pager">
+        <p class="pager-count"><c:out value="${ui:fmt3(t, 'pager.showing', pg.from, pg.to, pg.total)}"/></p>
+
+        <c:if test="${pg.pageCount > 1}">
+            <nav class="pager-pages" aria-label="<c:out value="${t['pager.label']}"/>">
+                <c:choose>
+                    <c:when test="${pg.hasPrevious}">
+                        <a class="pager-link" href="<c:out value='${pg.url(pg.page - 1)}'/>"><c:out value="${t['pager.previous']}"/></a>
+                    </c:when>
+                    <c:otherwise>
+                        <span class="pager-link disabled"><c:out value="${t['pager.previous']}"/></span>
+                    </c:otherwise>
+                </c:choose>
+                <c:forEach items="${pg.pageLinks}" var="n">
+                    <c:choose>
+                        <c:when test="${n == 0}"><span class="pager-gap" aria-hidden="true">&hellip;</span></c:when>
+                        <c:when test="${n == pg.page}"><span class="pager-link current" aria-current="page"><c:out value="${n}"/></span></c:when>
+                        <c:otherwise><a class="pager-link" href="<c:out value='${pg.url(n)}'/>" aria-label="<c:out value="${ui:fmt1(t, 'pager.page', n)}"/>"><c:out value="${n}"/></a></c:otherwise>
+                    </c:choose>
+                </c:forEach>
+                <c:choose>
+                    <c:when test="${pg.hasNext}">
+                        <a class="pager-link" href="<c:out value='${pg.url(pg.page + 1)}'/>"><c:out value="${t['pager.next']}"/></a>
+                    </c:when>
+                    <c:otherwise>
+                        <span class="pager-link disabled"><c:out value="${t['pager.next']}"/></span>
+                    </c:otherwise>
+                </c:choose>
+            </nav>
+        </c:if>
+
+        <p class="pager-sizes">
+            <span><c:out value="${t['pager.perPage']}"/></span>
+            <c:forEach items="${pg.sizes}" var="s">
+                <c:choose>
+                    <c:when test="${s == pg.size}"><span class="pager-link current" aria-current="true"><c:out value="${s}"/></span></c:when>
+                    <c:otherwise><a class="pager-link" href="<c:out value='${pg.sizeUrl(s)}'/>"><c:out value="${s}"/></a></c:otherwise>
+                </c:choose>
+            </c:forEach>
+        </p>
+    </div>
+</c:if>

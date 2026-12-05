@@ -1,0 +1,11 @@
+<%-- Status badge of the certification in variable "c" (model.CertRow):
+     Pending (blue), Active (green), Expiring soon (yellow), Expired (red),
+     Superseded / Rejected / Voided (grey). Expired is not a stored status:
+     an ACTIVE certification past its expiry date. --%>
+<c:choose>
+    <c:when test="${c.expired}"><span class="badge red"><c:out value="${t['certs.expired']}"/></span></c:when>
+    <c:when test="${c.expiringSoon}"><span class="badge"><c:out value="${t['certs.expiringSoon']}"/></span></c:when>
+    <c:when test="${c.active}"><span class="badge green"><c:out value="${t['certStatus.ACTIVE']}"/></span></c:when>
+    <c:when test="${c.pending}"><span class="badge blue"><c:out value="${t['certStatus.PENDING']}"/></span></c:when>
+    <c:otherwise><span class="badge grey"><c:out value="${t['certStatus.'.concat(c.status)]}"/></span></c:otherwise>
+</c:choose>

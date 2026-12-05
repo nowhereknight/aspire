@@ -1,0 +1,2274 @@
+/* ASPIRE styles. Served locally; no CDNs.
+   Visual style taken from the Ajin Gear uniform app (same colours, buttons, top
+   bar, tiles and sign-in page) so both AJIN USA apps look like one family.
+   Large touch targets (at least 40-48px): floor tablets are used with fingers.
+
+   Colours: navy #1d4e89 (buttons, links), blue #1546a8 (highlights),
+   dark navy #0d1f45 / #0b2a6b (sign-in), logo yellow #fbc707. */
+
+body {
+    margin: 0;
+    /* Korean letters: Malgun Gothic (Windows) / Apple SD Gothic Neo (Mac), both built in. */
+    font-family: "Segoe UI", Arial, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    font-size: 18px;
+    line-height: 1.4;
+    color: #1f2933;
+    background: #f5f7fa;
+}
+
+/* Anything the page or a script marks hidden stays hidden, whatever its other styles say
+   (owner, 2026-12-03: "No line matches" showed although hidden). */
+[hidden] { display: none !important; }
+
+h1 { color: #0d1f45; }
+h2 { margin-top: 32px; color: #0d1f45; }
+a { color: #1546a8; }
+
+.page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+    box-sizing: border-box;
+}
+
+.page.narrow { max-width: 640px; }
+
+.lead { margin-top: 0; color: #52606d; }
+
+.muted,
+.hint { color: #616e7c; }
+
+.hint { display: block; font-size: 15px; }
+
+.hint-list { padding-left: 1.2em; color: #52606d; font-size: 16px; }
+
+/* ---------- Buttons (links and real buttons look the same) ---------- */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    text-align: center;
+    vertical-align: middle;
+    min-height: 48px;
+    padding: 12px 24px;
+    border: 0;
+    border-radius: 6px;
+    background: #1d4e89;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.button:hover,
+.button:focus { background: #163d6b; }
+
+.button.secondary { background: #52606d; }
+.button.secondary:hover,
+.button.secondary:focus { background: #3e4c59; }
+
+.button.small { min-height: 40px; padding: 8px 16px; }
+
+form.inline { display: inline; margin: 0; }
+
+/* Line icons next to button text (WEB-INF/tags/icon.tag): same colour and size as the text. */
+.icon {
+    width: 1.15em;
+    height: 1.15em;
+    margin-right: 0.4em;
+    vertical-align: -0.2em;
+    flex: none;
+}
+
+/* "Back to ..." links: a rounded light-blue pill with a left arrow; the arrow nudges left on hover. */
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 40px;
+    padding: 8px 18px 8px 12px;
+    box-sizing: border-box;
+    border: 1px solid #c9d8ee;
+    border-radius: 999px;
+    background: #eef4fb;
+    color: #1546a8;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+
+.back-link:hover,
+.back-link:focus { border-color: #1546a8; background: #dde9f8; }
+.back-link .icon { transition: transform 0.15s ease-in-out; }
+.back-link:hover .icon,
+.back-link:focus .icon { transform: translateX(-3px); }
+
+/* ---------- Top bar (white, logo left, menu, who + sign out right) ---------- */
+
+.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #d9e2ec;
+}
+
+.brand {
+    order: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: #0d1f45;
+    text-decoration: none;
+}
+
+.brand-logo { display: block; width: 130px; height: auto; }
+
+.brand-name {
+    padding-left: 12px;
+    border-left: 2px solid #fbc707;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: 0.08em;
+}
+
+/* One row (owner, 2026-12-03): logo, menu, then language and "me" on the right.
+   On a narrow screen the menu wraps under the logo. */
+.nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    order: 2;
+    flex: 1 1 auto;
+}
+
+.nav a {
+    display: inline-block;
+    padding: 12px 4px;
+    color: #1d4e89;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.nav a:hover,
+.nav a:focus { text-decoration: underline; }
+
+/* The section you are in: a blue line under its name. */
+.nav > a.current { box-shadow: inset 0 -3px 0 #1546a8; }
+
+/* Time bar: its own row at the bottom of the top bar (now, shift, how far in). */
+.timebar {
+    order: 4;
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: center;
+    margin: 0 -16px -8px;
+    padding: 6px 16px;
+    background: #f4f7fb;
+    border-top: 1px solid #e4e9f0;
+    color: #3e4c59;
+    font-size: 15px;
+}
+.timebar.moved { background: #fff4e5; }
+.timebar-now strong { color: #0d1f45; }
+.timebar-progress { width: 140px; height: 10px; accent-color: #1546a8; }
+.timebar-due { color: #52606d; }
+.timebar-dev { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.timebar-dev input[type="date"] { min-height: 36px; padding: 2px 6px; font: inherit; }
+.timebar-dev input[type="range"] { width: 220px; max-width: 50vw; }
+.timebar-slider-text { min-width: 3.2em; font-weight: 700; color: #0d1f45; }
+
+/* Drop-down groups (Daily roster, Plant structure, Users): each heading is a
+   button with an arrow; tap it to open the list, tap again (or elsewhere) to close. */
+.nav-group {
+    position: relative;
+    margin: 6px 0;
+}
+
+.nav-group > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 14px 8px 16px;
+    color: #1d4e89;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    list-style: none;
+    background: #ffffff;
+    border: 1px solid #c5d3e3;
+    border-radius: 8px;
+    user-select: none;
+}
+
+.nav-group > summary::-webkit-details-marker { display: none; }
+
+/* Arrow (chevron) after the name; turns to point up while the list is open. */
+.nav-group > summary::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease-in-out, margin 0.15s ease-in-out;
+}
+
+.nav-group[open] > summary::after {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+}
+
+.nav-group > summary:hover,
+.nav-group > summary:focus-visible {
+    background: #eef4fb;
+    border-color: #1546a8;
+}
+
+.nav-group[open] > summary {
+    background: #eef4fb;
+    border-color: #1546a8;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+/* The group of the page you are on: a blue line under its button. */
+.nav-group.current > summary { box-shadow: inset 0 -3px 0 #1546a8; }
+
+.nav-menu {
+    position: absolute;
+    top: calc(100% - 1px);
+    left: 0;
+    z-index: 20;
+    min-width: 230px;
+    max-width: calc(100vw - 32px);
+    padding: 6px 0;
+    background: #ffffff;
+    border: 1px solid #1546a8;
+    border-radius: 0 8px 8px 8px;
+    box-shadow: 0 8px 24px rgba(13, 31, 69, 0.15);
+}
+
+/* Large touch targets (floor tablets). */
+.nav-menu a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+}
+
+.nav-menu a.current {
+    background: #eef4fb;
+    box-shadow: inset 3px 0 0 #1546a8;
+}
+
+/* Icon in a light rounded square before each menu entry (owner, 2026-12-02). */
+.nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #eef4fb;
+    color: #1d4e89;
+}
+.nav-icon .icon { width: 20px; height: 20px; margin: 0; }
+.nav-menu a.current .nav-icon { background: #ffffff; }
+
+.who {
+    order: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-left: auto;
+}
+
+/* Language and "me" menus: open to the left so they stay on screen. */
+.nav-group.menu-right .nav-menu { left: auto; right: 0; border-radius: 8px 0 8px 8px; min-width: 200px; }
+.who .nav-group { margin: 0; }
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 0;
+    background: none;
+    color: #1d4e89;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+a.menu-item:hover, a.menu-item:focus, button.menu-item:hover, button.menu-item:focus { background: #eef4fb; }
+.menu-item.current { background: #eef4fb; box-shadow: inset 3px 0 0 #1546a8; color: #0d1f45; cursor: default; }
+.menu-item.menu-note { color: #52606d; font-weight: 400; font-size: 15px; cursor: default; }
+.nav-menu form { margin: 0; }
+
+/* ---------- Messages ---------- */
+
+.error {
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: #fde8e8;
+    color: #8a1c1c;
+    font-weight: 600;
+}
+
+.notice {
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: #e3f2e6;
+    color: #1d5b2c;
+}
+
+.warning {
+    padding: 12px 16px;
+    border-radius: 6px;
+    background: #fff3c4;
+    color: #8d2b0b;
+}
+
+/* ---------- Forms: one field per line, large enough to tap ---------- */
+
+.form { margin: 12px 0 24px; }
+.form.narrow { max-width: 480px; }
+
+.form label {
+    display: block;
+    margin: 16px 0 6px;
+    font-weight: 600;
+}
+
+.form input[type="text"],
+.form input[type="password"],
+.form input[type="number"],
+.form input[type="search"],
+.form select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 1px solid #9aa5b1;
+    border-radius: 6px;
+    background: #ffffff;
+    font: inherit;
+}
+
+.form input[type="file"] { min-height: 48px; font: inherit; }
+
+.form input:focus,
+.form select:focus { border-color: #1546a8; outline: 3px solid #b9cdf5; }
+
+.form .button { margin-top: 24px; }
+
+.form label.check,
+label.check {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-height: 44px;
+    margin: 8px 0;
+    font-weight: 400;
+}
+
+label.check input { width: 22px; height: 22px; flex: none; }
+
+/* Short forms on one line (e.g. the line's "active" switch). */
+.inline-form { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.inline-form .button { margin-top: 0; }
+
+/* Filter bar above a list. */
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: flex-end;
+    margin: 16px 0;
+}
+
+.filters label { margin: 0 0 6px; }
+.filters > div { min-width: 200px; }
+.filters .button { margin-top: 0; }
+.filters label.check { margin: 0; }
+
+fieldset {
+    margin: 20px 0 0;
+    padding: 8px 16px 12px;
+    border: 1px solid #d9e2ec;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+legend { padding: 0 6px; font-weight: 600; }
+
+.checklist { max-height: 360px; overflow-y: auto; }
+
+/* ---------- Tables ---------- */
+
+.table-wrap { overflow-x: auto; }
+
+table.data {
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+    font-size: 16px;
+}
+
+table.data th,
+table.data td {
+    padding: 10px 10px;
+    border-bottom: 1px solid #e4e7eb;
+    text-align: left;
+    vertical-align: middle;
+}
+
+table.data thead th { background: #f0f4f8; }
+table.data .num { text-align: right; }
+
+/* Inactive lines / sections / stations / terminated people: greyed. */
+table.data tr.inactive td { color: #7b8794; background: #f7f7f7; }
+/* Shown only because a subline under it matches the filter. */
+table.data tr.context td { opacity: 0.55; }
+
+/* Sortable headings (sorted on the server). */
+.sort-link { color: inherit; text-decoration: none; }
+.sort-link::after { content: " \2195"; color: #9aa5b1; font-size: 0.9em; }
+th[aria-sort="ascending"] .sort-link::after { content: " \25B2"; color: #1546a8; }
+th[aria-sort="descending"] .sort-link::after { content: " \25BC"; color: #1546a8; }
+.sort-link:hover,
+.sort-link:focus { color: #1546a8; text-decoration: underline; }
+
+/* Sublines indented under their line. */
+.depth-1 { padding-left: 36px !important; }
+.depth-2 { padding-left: 60px !important; }
+.depth-3 { padding-left: 84px !important; }
+.depth-1::before,
+.depth-2::before,
+.depth-3::before { content: "\21B3\00a0"; color: #9aa5b1; }
+
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #fff3c4;
+    color: #8d2b0b;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.badge.red { background: #fde8e8; color: #8a1c1c; }
+.badge.green { background: #e3f2e6; color: #1e5b2b; }
+.badge.blue { background: #e6eef8; color: #1d4e89; }
+.badge.grey { background: #eef0f2; color: #52606d; }
+/* Critical station / section (owner, 2026-12-03): orange, with the gear + "!" mark
+   (img/critical.svg) in front. Red stays for alarms (short of qualified people, absent). */
+.badge.critical { background: #fff1de; color: #8a4500; border: 1px solid #f5b46a; }
+/* Roster: a critical section short of qualified people at some time = alarm, red. */
+.badge.critical.short { background: #fde8e8; color: #8a1c1c; border-color: #e7a3a3; }
+.badge.critical::before, .critical-mark {
+    content: ""; display: inline-block; width: 18px; height: 18px; margin: 0 4px 0 -2px;
+    vertical-align: -4px; background: url("../img/critical.svg") no-repeat center / contain;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+
+/* ---------- Certifications ---------- */
+
+/* Note boxes. */
+.form textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 96px;
+    padding: 10px 12px;
+    border: 1px solid #9aa5b1;
+    border-radius: 6px;
+    font: inherit;
+}
+.form textarea:focus { border-color: #1546a8; outline: 3px solid #b9cdf5; }
+
+/* Big tappable choices (sections to assess on a floor tablet). */
+.choices { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 20px; }
+.choices .button { margin: 0; }
+
+/* Station checks on a certification: passed / not passed. */
+.checks { padding: 0; list-style: none; }
+.checks li { padding: 4px 0; }
+.checks .yes { color: #1e5b2b; font-weight: 700; }
+.checks .no { color: #8a1c1c; font-weight: 700; }
+
+/* A separate action box (approve, reject, void). */
+.action-box { margin: 24px 0; padding: 4px 20px 16px; border: 1px solid #d9e2ec; border-radius: 8px; background: #ffffff; }
+.action-box.danger { border-color: #f5b5b5; }
+.button.danger { background: #b42318; }
+.button.danger:focus { background: #8a1c1c; }
+
+/* ---------- Daily roster ---------- */
+
+/* Read by screen readers, not shown (labels of the small "add" boxes). */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.hint.inline { display: inline; }
+
+.roster-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+.roster-date { font-size: 22px; color: #0d1f45; }
+.roster-shifts { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
+
+.roster-summary { display: flex; flex-wrap: wrap; gap: 12px; padding: 0; list-style: none; }
+.roster-summary li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid #d9e2ec; border-radius: 8px; background: #ffffff; }
+.roster-summary .icon { width: 20px; height: 20px; flex: none; }
+.roster-clear { margin: 0 0 12px; }
+
+/* The one "Add all" of the roster: stays at the bottom of the screen while scrolling. */
+.add-all-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    justify-content: flex-end;
+    margin: 16px -16px 0;
+    padding: 12px 16px;
+    background: rgba(255, 255, 255, 0.95);
+    border-top: 1px solid #d9e2ec;
+}
+.add-all-bar[hidden] { display: none; }
+
+/* Section tags from its stations (owner, 2026-12-01). */
+.section-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.section-tags:empty { display: none; }
+.badge.tag-welding { background: #fff1e0; color: #8a4b00; border-color: #f3c58b; }
+.badge.tag-buffing { background: #eef0ff; color: #3b3f9a; border-color: #c3c7f3; }
+.badge.tag-taping { background: #e9f7f3; color: #0f6b56; border-color: #a9dccd; }
+.badge.tag-co2 { background: #e8f4fb; color: #0b5a80; border-color: #a8d3ea; }
+
+/* Station settings: tick boxes, descriptor and Save on one row (wraps on tablets). */
+.station-form { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.station-form label[for] { margin: 0; }
+.station-form .critical-reason { display: inline-flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.station-form .critical-reason[hidden] { display: none; }
+.station-form input[type="text"] { min-width: 220px; min-height: 40px; padding: 6px 10px; font: inherit;
+    border: 1px solid #9aa5b1; border-radius: 6px; }
+.roster-summary li.red { border-color: #f5b5b5; background: #fde8e8; color: #8a1c1c; }
+.roster-summary li.yellow { border-color: #f0d77a; background: #fff3c4; color: #8d2b0b; }
+
+/* One block per section; red edge when a critical section is short of qualified people. */
+.roster-section {
+    margin: 16px 0;
+    padding: 4px 16px 12px;
+    border: 1px solid #d9e2ec;
+    border-left: 6px solid #d9e2ec;
+    border-radius: 8px;
+    background: #ffffff;
+}
+.roster-section.red { border-color: #f3dc9c; border-left-color: #e0a800; }
+.roster-section h2 { margin: 12px 0 8px; font-size: 20px; }
+.roster-table { margin: 8px 0; }
+.roster-table tr.absent td { background: #fdf2f2; }
+.roster-actions { white-space: nowrap; }
+.roster-actions .button { margin: 2px 0; }
+.roster-add { margin: 8px 0 4px; }
+/* Bottom row of a roster section (owner, 2026-12-04): add box, then the section's tags beside it. */
+.section-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.section-foot .roster-add { margin: 6px 0 2px; flex: 0 1 300px; min-width: 200px; }
+.section-foot .roster-add input[type="text"] { width: 100%; max-width: none; }
+.section-foot .section-tags { margin: 4px 0; }
+.section-foot .section-taken { margin: 4px 0; }
+.section-foot:empty { display: none; }
+.roster-stops { margin: 4px 0 8px; }
+
+/* A section's stations, listed after its name wherever a section is shown. */
+.stations { margin-left: 6px; color: #52606d; font-size: 0.85em; font-weight: 400; }
+.button .stations { color: inherit; opacity: 0.85; }
+
+/* Times a critical section is short of qualified people. */
+.shortage { margin: 4px 0; padding: 6px 10px; border-radius: 6px; background: #fde8e8; color: #8a1c1c; font-weight: 600; }
+
+/* Break windows (lunch): does the line stop or run with cover. */
+.roster-breaks { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.roster-break {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 14px;
+    border: 1px solid #c9d8ee;
+    border-radius: 8px;
+    background: #eef4fb;
+}
+.roster-break .button { margin: 0; }
+.cover-title { margin: 12px 0 0; font-weight: 700; color: #1d4e89; }
+
+/* Shared crew roster: one tab per line (owner, 2026-12-03). Big touch targets. */
+.crew-tabs { display: flex; flex-wrap: wrap; gap: 0; margin: 20px 0 12px; border-bottom: 3px solid #1d4e89; }
+.crew-tab {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 18px;
+    border: 1px solid #c9d3df; border-bottom: none; border-radius: 10px 10px 0 0; margin-right: 4px;
+    background: #f3f6fa; color: #1d4e89; font-weight: 700; text-decoration: none;
+}
+.crew-tab:hover { background: #e6eef8; }
+.crew-tab.current { background: #1d4e89; border-color: #1d4e89; color: #ffffff; }
+.crew-tab .badge { font-weight: 600; }
+.crew-switch { margin: 8px 0 4px; }
+.crew-planned { margin-top: 8px; }
+.crew-planned-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid #edf1f5; }
+table.roster-table.cover td { background: #f5f9fe; }
+td.slot { white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.data tr.unfilled td { background: #fdf2f2; }
+
+.time-pair { display: flex; flex-wrap: wrap; gap: 16px; }
+
+/* Management matrix: which TL manages each line on each shift. */
+table.leaders select { min-width: 220px; min-height: 44px; font: inherit; }
+table.leaders td.inherited select { color: #52606d; font-style: italic; }
+table.leaders td.nobody { background: #fff3c4; }
+
+/* End-of-shift questionnaire: Good / OK / Needs work side by side (big for touch). */
+.rating-choices { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+
+/* Break windows of a shift (ADMIN). */
+.break-form { margin: 12px 0; padding-bottom: 12px; border-bottom: 1px solid #e4e7eb; }
+.break-form.inactive { opacity: 0.6; }
+.break-fields { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.break-fields > div { min-width: 140px; }
+.break-fields input[type="text"] { min-width: 160px; }
+.form input[type="time"] {
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 1px solid #9aa5b1;
+    border-radius: 6px;
+    font: inherit;
+}
+/* "Type ahead" list under the add box (js/person-picker.js). Large rows for touch. */
+.picker { position: relative; display: inline-block; }
+.picker-list {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    left: 0;
+    box-sizing: border-box;
+    min-width: 100%;
+    width: max-content;
+    max-width: 92vw;
+    max-height: 340px;
+    overflow-y: auto;
+    margin: 4px 0 0;
+    padding: 4px 0;
+    list-style: none;
+    border: 1px solid #9aa5b1;
+    border-radius: 6px;
+    background: #ffffff;
+    box-shadow: 0 6px 18px rgba(13, 31, 69, 0.18);
+}
+.picker-list li { padding: 12px 16px; cursor: pointer; }
+.picker-list li.active,
+.picker-list li[role="option"]:hover { background: #eef4fb; color: #1546a8; }
+.picker-list li.picker-empty { color: #7b8794; cursor: default; }
+/* Already on a roster (or picked in another box): greyed out, not pickable (owner, 2026-12-03). */
+.picker-list li.busy,
+.picker-list li.busy:hover { color: #9aa5b1; background: #f5f6f8; cursor: not-allowed; }
+.picker-list .picker-busy { display: block; font-size: 0.85em; color: #7b8794; }
+.picker-list .picker-also { display: block; font-size: 0.85em; color: #8a6100; }
+
+/* Keep a short value (a date) on one line in tables. */
+.nowrap { white-space: nowrap; }
+
+/* "Certify now or later" pop-up after Add all (js/cert-popup.js). */
+.popup {
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 64px);
+    overflow: auto;
+    padding: 20px 24px;
+    border: 1px solid #1546a8;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(13, 31, 69, 0.3);
+}
+.popup::backdrop { background: rgba(13, 31, 69, 0.45); }
+.popup-small { width: min(420px, calc(100vw - 32px)); }
+.min-qualified-line { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+/* "+ Add second person" (owner, 2026-12-03): rare, so a quiet text link. */
+.second-person { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: -4px 0 12px; font-size: .9rem; }
+.link-button { background: none; border: 0; padding: 0; color: #1546a8; text-decoration: underline; cursor: pointer; font: inherit; }
+.link-button:hover { color: #1d4e89; }
+.popup h2 { margin-top: 0; }
+.certify-list { margin: 12px 0 20px; padding: 0; list-style: none; }
+.certify-list li {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #e4e9f0;
+}
+
+/* One person per page in the pop-up, with the pager under it:  < 1 2 3 ... 10 >  2 of 10 */
+.certify-panel h3 { margin: 16px 0 4px; }
+.certify-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+/* Critical section with nobody certified free (owner, 2026-12-03), and its "Certify T/M" button. */
+.no-certified { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0; font-size: 0.9rem; }
+.no-certified .icon { flex: none; color: #b42318; margin-top: 2px; }
+.button.certify-tm { margin-top: 6px; min-height: 36px; padding: 6px 12px; font-size: 0.9rem; }
+.popup .picker { display: block; }
+.pager-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 20px 0 12px;
+    padding-top: 16px;
+    border-top: 1px solid #e4e9f0;
+}
+.pager-pills .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    border: 2px solid #e6e6e6;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #33363d;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.pager-pills .pill:hover:not(:disabled) { border-color: #1546a8; }
+.pager-pills .pill.current { background: #3d97fb; border-color: #3d97fb; color: #ffffff; }
+.pager-pills .pill.done:not(.current) { border-color: #9fd3ac; color: #1e7b34; }
+.pager-pills .pill.done::after { content: "\2713"; margin-left: 2px; font-size: 13px; }
+.pager-pills .pill.arrow { font-size: 24px; }
+.pager-pills .pill:disabled { color: #b0b0b0; cursor: default; }
+.pager-pills .pill.dots { border-color: transparent; cursor: default; }
+.pager-count { margin-left: 8px; color: #52606d; font-weight: 600; }
+.certify-close { margin-top: 4px; }
+
+/* A box shown again because its person could not be added (until it is changed). */
+.roster-add input[type="text"].retry { border: 2px solid #c0392b; background: #fdf2f1; }
+
+.roster-add input[type="text"] {
+    box-sizing: border-box;
+    width: 300px;
+    max-width: 70vw;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #9aa5b1;
+    border-radius: 6px;
+    font: inherit;
+}
+.form input[type="date"] {
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 1px solid #9aa5b1;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
+.chips li { padding: 6px 14px; border: 1px solid #c9d8ee; border-radius: 999px; background: #eef4fb; }
+.chips li.inactive { background: #f7f7f7; color: #7b8794; border-color: #e4e7eb; }
+
+/* Home "my lines": tappable chips that open the daily roster. Main lines dark blue,
+   sublines light blue. The whole chip is the link (big touch target). */
+.line-chips li { padding: 0; border: 0; background: none; }
+.line-chips a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 18px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.line-chips .main-line a { background: #1d4e89; border: 1px solid #1d4e89; color: #ffffff; }
+.line-chips .subline a { background: #dde9f8; border: 1px solid #b7cdea; color: #1d4e89; }
+.line-chips .main-line a:hover,
+.line-chips .main-line a:focus { background: #1546a8; }
+.line-chips .subline a:hover,
+.line-chips .subline a:focus { background: #c9dbf3; }
+
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.facts dt { color: #52606d; font-weight: 600; }
+.facts dd { margin: 0; }
+
+/* ---------- Home tiles (big tappable cards with a picture) ---------- */
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.tile {
+    display: block;
+    padding: 20px;
+    border: 1px solid #d9e2ec;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1f2933;
+    text-decoration: none;
+}
+
+.tile:hover,
+.tile:focus { border-color: #1d4e89; }
+
+.tile strong { display: block; color: #1d4e89; }
+
+.tile span { display: block; margin-top: 6px; font-size: 15px; color: #52606d; }
+
+/* Picture at the top of a tile. Same height for all; width follows each picture's shape. */
+.tile-icon {
+    display: block;
+    width: auto;
+    height: 130px;
+    max-width: 100%;
+    margin: 0 auto 12px;
+    object-fit: contain;
+    transition: transform 0.15s ease-in-out;
+}
+
+/* A tile without a picture: a big line icon in a light circle, same height. */
+.tile .tile-icon-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 130px;
+    margin-top: 0;
+    border-radius: 50%;
+    background: #e6eef8;
+    color: #1546a8;
+}
+
+.tile .tile-icon-placeholder .icon { width: 64px; height: 64px; margin: 0; }
+
+.tile:hover .tile-icon,
+.tile:focus .tile-icon { transform: scale(1.05); }
+
+/* ---------- Import result ---------- */
+
+.result { margin: 16px 0; padding: 4px 20px 12px; border-radius: 8px; border: 1px solid #d9e2ec; }
+.result.ok { background: #e3f2e6; }
+.result.warn { background: #fff3c4; }
+.result.bad { background: #fde8e8; }
+.problems { max-height: 320px; overflow-y: auto; font-family: Consolas, "Courier New", monospace; font-size: 14px; }
+
+/* ---------- Pager under lists shown in batches (WEB-INF/jspf/pager.jspf) ---------- */
+
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0;
+}
+
+.pager-count,
+.pager-sizes { margin: 0; color: #52606d; }
+
+.pager-pages,
+.pager-sizes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.pager-sizes > span:first-child { margin-right: 4px; }
+
+.pager-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 1px solid #c9d8ee;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1546a8;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+a.pager-link:hover,
+a.pager-link:focus { border-color: #1546a8; background: #eef4fb; }
+.pager-link.current { border-color: #1546a8; background: #1546a8; color: #ffffff; }
+.pager-link.disabled { color: #9aa5b1; border-color: #e4e7eb; }
+.pager-gap { padding: 0 4px; color: #7b8794; }
+
+/* ---------- Language switch (English / Español / 한국어) ---------- */
+
+.lang-switch-group { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+.lang-switch {
+    display: inline-block;
+    padding: 8px 12px;
+    border: 1px solid #1d4e89;
+    border-radius: 6px;
+    color: #1d4e89;
+    font-weight: 600;
+    font-size: 15px;
+    text-decoration: none;
+}
+
+a.lang-switch:hover,
+a.lang-switch:focus { background: #e6eef8; }
+
+/* The language currently shown: filled, not clickable. */
+.lang-switch.current { background: #1d4e89; color: #ffffff; }
+
+/* ---------- Sign-in page (design approved 2026-11-20) ----------
+   Left: form on white with the AJIN USA logo. Right: navy panel with a slanted
+   left edge, language switch, white ASPIRE logo and the sign-in picture.
+   Colours, inputs and the yellow button follow the uniform app. */
+
+body.signin { background: #ffffff; }
+
+.signin-split {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    min-height: 100vh;
+}
+
+/* Right: navy panel. The slanted edge is cut with clip-path; the extra left
+   padding keeps the content clear of it. */
+.signin-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 40px 32px 15%;
+    background: #0b2a6b;
+    color: #ffffff;
+    clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);
+    overflow: hidden;
+}
+
+.panel-logo { display: block; width: 100%; max-width: 580px; height: auto; margin-top: 28px; }
+
+/* The picture fills the panel's width, reaching into the right padding and, as
+   the slanted edge moves left lower down, into the left padding too; centred in
+   the space under the logo. The height limit keeps it on short screens. */
+.panel-hero {
+    display: block;
+    width: calc(100% + 40px + 10%);
+    max-width: 1000px;
+    height: auto;
+    max-height: 70vh;
+    object-fit: contain;
+    margin: auto -40px auto -10%;
+    padding-top: 16px;
+}
+
+/* Language switch on the navy panel: white words split by thin lines,
+   the current language in a yellow pill. */
+.signin-lang { align-self: flex-end; }
+.signin .lang-switch-group { gap: 0; align-items: center; }
+.signin .lang-switch {
+    padding: 8px 18px;
+    border: 0;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 17px;
+}
+.signin .lang-switch + .lang-switch { box-shadow: -1px 0 0 rgba(255, 255, 255, 0.55); border-radius: 0 999px 999px 0; }
+.signin a.lang-switch:hover,
+.signin a.lang-switch:focus { background: rgba(255, 255, 255, 0.12); }
+.signin .lang-switch.current { background: #fbc707; color: #0d1f45; border-radius: 999px; box-shadow: none; }
+
+/* Left: form. */
+.signin-main { display: flex; flex-direction: column; padding: 48px 56px; }
+
+.signin-box { width: 100%; max-width: 600px; margin: auto; padding: 24px 0; }
+
+.form-logo { display: block; width: 100%; max-width: 520px; height: auto; }
+
+.signin h1 { margin: 56px 0 8px; color: #0d1f45; font-size: 52px; font-weight: 800; line-height: 1.15; }
+
+.signin .form { max-width: none; }
+.signin .form label { margin-top: 24px; color: #0d1f45; font-weight: 700; }
+
+.signin .form input[type="text"],
+.signin .form input[type="password"] { min-height: 56px; border: 1px solid #c7ced6; border-radius: 8px; }
+
+/* Password field with the eye button inside its right edge (js/password-toggle.js). */
+.password-field { position: relative; display: block; }
+.password-field input[type="password"],
+.password-field input[type="text"] { padding-right: 60px; }
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin-top: -22px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #52606d;
+    cursor: pointer;
+}
+
+.password-toggle[hidden] { display: none; }
+.password-toggle:hover,
+.password-toggle:focus { background: #eef4fb; color: #1546a8; }
+.password-toggle .icon { width: 24px; height: 24px; margin: 0; }
+.password-toggle .when-shown,
+.password-toggle.is-shown .when-hidden { display: none; }
+.password-toggle.is-shown .when-shown,
+.password-toggle .when-hidden { display: inline-flex; }
+
+/* Live check under a new password box (js/password-check.js): green when right, red when not. */
+.pw-status { min-height: 1.4em; margin: 4px 0 0; font-size: 15px; }
+.pw-status.ok { color: #1e7b34; }
+.pw-status.ok::before { content: "\2713  "; }
+.pw-status.bad { color: #b42318; }
+
+/* Yellow full-width Sign in button (logo yellow, navy text). */
+.signin .button.signin-cta {
+    width: 100%;
+    min-height: 60px;
+    margin-top: 36px;
+    border-radius: 8px;
+    background: #fbc707;
+    color: #0d1f45;
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.signin .button.signin-cta:hover,
+.signin .button.signin-cta:focus { background: #e5b400; }
+
+.signin-note { margin-top: 20px; color: #616e7c; font-size: 16px; }
+
+/* Tablets: tighter spacing. Phones AND tablets held upright (portrait, e.g.
+   any iPad): the navy panel becomes a short strip on top (languages + ASPIRE
+   logo), no slanted edge and no picture. */
+@media (max-width: 1100px) {
+    .signin-main { padding: 32px 32px; }
+    .signin h1 { margin-top: 36px; font-size: 44px; }
+    .signin-panel { padding-right: 24px; }
+}
+
+@media (max-width: 820px), (orientation: portrait) and (max-width: 1100px) {
+    .signin-split { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .signin-panel { order: -1; padding: 12px 16px 20px; clip-path: none; }
+    .panel-logo { max-width: 340px; margin-top: 8px; }
+    .panel-hero { display: none; }
+    .signin .lang-switch { padding: 8px 14px; font-size: 15px; }
+    .signin-main { padding: 16px; }
+    .signin-box { padding: 8px 0 24px; }
+    .form-logo { max-width: 260px; }
+    .signin h1 { margin-top: 20px; font-size: 34px; }
+}
+
+/* ---------- Layout pictures (owner, 2026-12-01; jspf/layout-map.jspf, js/layout-map.js) ---------- */
+
+.layout-block { margin: 12px 0 20px; }
+.layout-block > summary { cursor: pointer; font-weight: 600; color: #1d4e89; display: flex; gap: 8px; align-items: center; padding: 8px 0; }
+.layout-map { position: relative; margin: 8px 0 16px; }
+/* The picture is centred (owner, 2026-12-01); names sit above the boxes, so the frame
+   leaves room on top and does not cut them off. */
+.layout-stage { position: relative; display: block; width: fit-content; max-width: 100%; margin: 22px auto 0; line-height: 0;
+    border: 1px solid #d9e2ec; border-radius: 6px; overflow: visible; background: #ffffff; touch-action: manipulation; }
+.layout-legend { justify-content: center; }
+.layout-img { display: block; max-width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+/* Line pictures stay compact (owner, 2026-12-01): at most 1100 x 640 px on screen; the
+   area pictures use the full width. */
+.layout-map.line .layout-img { max-width: min(100%, 1100px); max-height: 640px; width: auto; border-radius: 6px; }
+/* A box over a station (or a line on an area picture); left/top/width/height set by the script.
+   Fairly solid (owner, 2026-12-01) so it stands out on busy drawings. */
+.layout-spot { position: absolute; margin: 0; padding: 0; min-width: 0; min-height: 0; border: 2px solid #1546a8;
+    background: rgba(21, 70, 168, 0.35); border-radius: 3px; cursor: pointer; line-height: 1.2; }
+.layout-spot.critical { border-color: #e8730c; background: rgba(232, 115, 12, 0.32); }
+.layout-spot:hover, .layout-spot:focus-visible { background: rgba(251, 199, 7, 0.65); border-color: #1546a8; }
+.layout-spot.lit { background: rgba(251, 199, 7, 0.8); border: 3px solid #fbc707; box-shadow: 0 0 0 2px #1d4e89; z-index: 2; }
+/* Every box shows its name on top, always (owner, 2026-12-01): the station ("S101") on
+   line pictures, the line on area pictures. */
+.line-spot { display: block; text-decoration: none; }
+.layout-spot { overflow: visible; }
+.layout-spot .spot-label { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 2px;
+    white-space: nowrap; pointer-events: none; }
+.layout-spot.critical .spot-label { background: #d9650a; }
+/* Critical stations (owner, 2026-12-03): orange, and the gear + "!" mark before the name. */
+.layout-spot.critical .spot-label::before { content: ""; display: inline-block; width: 14px; height: 14px;
+    margin-right: 3px; vertical-align: -2px; background: url("../img/critical.svg") no-repeat center / contain; }
+.layout-spot.lit .spot-label { background: #fbc707; color: #102a43; }
+/* Roster status in the top-right corner of a line box (roster list, owner 2026-12-01):
+   green tick = confirmed, red alert = not confirmed yet. */
+.layout-spot .spot-status { position: absolute; top: -11px; right: -11px; z-index: 1; display: flex;
+    align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); color: #ffffff; pointer-events: none; }
+.layout-spot .spot-status .icon { width: 13px; height: 13px; margin: 0; stroke-width: 3; }
+.layout-spot .spot-status.ok { background: #1e8e3e; }
+/* The whole box green when that line's roster is confirmed (owner, 2026-12-01). Greyed-out
+   lines stay grey; hovering still lights the box yellow. */
+.layout-spot.line-spot.confirmed:not(.dim):not(.lit):not(:hover) { background: rgba(30, 142, 62, 0.55);
+    border-color: #1e8e3e; }
+.layout-spot.line-spot.confirmed:not(.dim) .spot-label { background: #1e8e3e; }
+.layout-spot.confirmed:not(.dim):not(.lit) .spot-shape polygon { fill: rgba(30, 142, 62, 0.55); stroke: #1e8e3e; }
+.layout-spot.shape.confirmed:not(.dim):hover .spot-shape polygon { fill: rgba(251, 199, 7, 0.65); }
+.layout-spot .spot-status.warn { background: #c81e1e; }
+.layout-spot .spot-status.warn .icon { stroke-width: 2.5; }
+/* Phase 7: the line does not run that day (grey pause mark, no alarm). */
+.layout-spot .spot-status.off { background: #6b7280; }
+.layout-spot .spot-status.off .icon { stroke-width: 2.5; }
+/* Shapes (owner, 2026-12-01: L-shaped lines): the outer box is invisible and does not
+   catch taps; the polygon inside it is drawn and tappable, with the same colours. */
+.layout-spot.shape, .layout-spot.shape:hover, .layout-spot.shape.lit, .layout-spot.shape.dim {
+    background: none; border: 0; box-shadow: none; pointer-events: none; }
+.spot-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.spot-shape polygon { pointer-events: auto; cursor: pointer; fill: rgba(21, 70, 168, 0.35); stroke: #1546a8;
+    stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.layout-spot.critical .spot-shape polygon { fill: rgba(232, 115, 12, 0.32); stroke: #e8730c; }
+.layout-spot.shape:hover .spot-shape polygon { fill: rgba(251, 199, 7, 0.65); }
+.layout-spot.lit .spot-shape polygon { fill: rgba(251, 199, 7, 0.8); stroke: #1d4e89; stroke-width: 3; }
+.layout-spot.dim .spot-shape polygon { fill: rgba(154, 165, 177, 0.30); stroke: #9aa5b1; }
+.layout-stage.drawing .spot-shape polygon { pointer-events: none; }
+/* The shape being drawn in the editor (corner by corner). */
+.layout-draw-shape { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.layout-draw-shape[hidden] { display: none; }
+/* Sides drawn so far: thick navy line, easy to see on any picture. */
+.layout-draw-shape polyline.open { fill: none; stroke: #1d4e89; stroke-width: 4; stroke-linejoin: round;
+    stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* The next side, from the last corner to the pointer (mouse). */
+/* Guide across the picture when the next corner lines up with one already placed. */
+.layout-draw-shape line.guide { stroke: #e0218a; stroke-width: 1.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.layout-draw-shape line.rubber { stroke: #1d4e89; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.layout-draw-shape polygon.closed { fill: rgba(251, 199, 7, 0.45); stroke: #1d4e89; stroke-width: 3;
+    stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* Corner dots: fixed size, numbered 1, 2, 3 ...; corner 1 is yellow and bigger, and
+   pulses once there are enough corners to close the shape (tap it to close). */
+.layout-draw-dots { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.layout-draw-dots[hidden] { display: none; }
+.draw-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+    background: #1d4e89; border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    color: #ffffff; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+.draw-dot.first { width: 28px; height: 28px; margin: -14px 0 0 -14px; background: #fbc707; color: #102a43;
+    border-color: #1d4e89; line-height: 24px; font-size: 13px; }
+.draw-dot.first.ready { animation: draw-dot-pulse 1.2s ease-in-out infinite; }
+.draw-dot.first.snap { transform: scale(1.35); box-shadow: 0 0 0 4px rgba(251, 199, 7, 0.6); animation: none; }
+@keyframes draw-dot-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(251, 199, 7, 0.9); }
+    50% { box-shadow: 0 0 0 10px rgba(251, 199, 7, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .draw-dot.first.ready { animation: none; box-shadow: 0 0 0 4px rgba(251, 199, 7, 0.7); } }
+.segmented { display: inline-flex; gap: 0; }
+.segmented .button { border-radius: 0; }
+.segmented .button:first-child { border-radius: 6px 0 0 6px; }
+.segmented .button:last-child { border-radius: 0 6px 6px 0; }
+/* Area pictures: lines of the other area in the same building (or not mine) greyed out. */
+.layout-spot.dim { border-color: #9aa5b1; background: rgba(154, 165, 177, 0.30); }
+.layout-spot.dim .spot-label { background: #9aa5b1; }
+.layout-spot.shape.dim .spot-label { background: #9aa5b1; }
+.spot-label { font-size: 12px; font-weight: 700; color: #ffffff; background: #1d4e89; padding: 1px 6px; border-radius: 3px; line-height: 1.4; }
+/* Each line of a roster (main line, then each subline) starts with its name and picture. */
+.roster-line-part { margin: 24px 0 8px; padding-top: 12px; border-top: 3px solid #1d4e89; }
+.roster-line-part.subline { border-top-color: #8fb0e0; }
+.roster-line-name { margin: 0 0 4px; color: #1d4e89; }
+.layout-legend { margin: 10px 0 0; }
+.layout-legend li { padding: 0; border: 0; background: none; }
+.chip-button { min-height: 40px; padding: 6px 14px; border: 1px solid #c9d8ee; border-radius: 999px; background: #eef4fb; color: #1d4e89; font: inherit; cursor: pointer; }
+.chip-button.critical { border-color: #f5b46a; }
+/* Section buttons under a line picture: dark blue when lit, like the stations (owner, 2026-12-04:
+   yellow now means an alert). */
+.chip-button.lit, .chip-button:hover { background: #0d2f6e; border-color: #0d2f6e; color: #ffffff; }
+/* The card of a station (who is on it now); placed next to its box by the script. */
+.layout-card { position: absolute; z-index: 5; width: min(300px, calc(100vw - 48px)); padding: 12px 14px; background: #ffffff;
+    border: 1px solid #c9d8ee; border-radius: 8px; box-shadow: 0 6px 20px rgba(16, 42, 67, 0.2); line-height: 1.4; }
+.layout-card p { margin: 4px 0; }
+.layout-card ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.layout-card li { padding: 3px 0; border-top: 1px solid #eef0f2; }
+.layout-card-who { font-weight: 600; margin-top: 8px; }
+.layout-card-close { position: absolute; top: 4px; right: 6px; border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: #52606d; min-width: 36px; min-height: 36px; }
+/* Editor: drawing a box. */
+.layout-stage.drawing { cursor: crosshair; touch-action: none; }
+.layout-stage.drawing .layout-spot { pointer-events: none; opacity: 0.6; }
+.layout-draw { position: absolute; border: 2px dashed #fbc707; background: rgba(251, 199, 7, 0.25); pointer-events: none; }
+.layout-draw[hidden] { display: none; }
+.layout-drawbar { position: sticky; bottom: 0; z-index: 6; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
+    margin: 8px 0; background: #fff8dc; border: 1px solid #f0d36b; border-radius: 8px; }
+.layout-drawbar[hidden] { display: none; }
+/* Autoloader symbol (owner, 2026-12-02; for information only): pallets go in and out at the
+   same place, so an IN arrow and an OUT arrow pointing opposite ways (black, white letters,
+   a thin white edge so it shows on any picture), centred on its spot. dir-* = the way the
+   IN arrow points. Markup: jspf/autoloader-symbol.jspf (IN = head, body; OUT = body, head). */
+.layout-marker { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: inline-flex;
+    gap: 3px; line-height: 1; white-space: nowrap; pointer-events: none;
+    filter: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)); }
+.layout-marker[hidden] { display: none; }
+.layout-marker.dir-L, .layout-marker.dir-R { flex-direction: column; }
+.layout-marker.dir-U, .layout-marker.dir-D { flex-direction: row; }
+.mk-arrow { display: flex; align-items: center; }
+.dir-L .mk-arrow { flex-direction: row; }
+.dir-R .mk-arrow { flex-direction: row-reverse; }
+.dir-U .mk-arrow { flex-direction: column; }
+.dir-D .mk-arrow { flex-direction: column-reverse; }
+/* Each arrow sits toward the way it points (as on a printed sign). */
+.dir-L .mk-in, .dir-R .mk-out, .dir-U .mk-in, .dir-D .mk-out { align-self: flex-start; }
+.dir-L .mk-out, .dir-R .mk-in, .dir-U .mk-out, .dir-D .mk-in { align-self: flex-end; }
+.mk-body { background: #111827; color: #ffffff; font-size: 10px; font-weight: 800; letter-spacing: 0.3px; padding: 3px 5px; }
+.dir-U .mk-body, .dir-D .mk-body { padding: 5px 4px; }
+.mk-head { width: 0; height: 0; border-style: solid; border-color: transparent; }
+.dir-L .mk-in .mk-head, .dir-R .mk-out .mk-head { border-width: 12px 11px 12px 0; border-right-color: #111827; }
+.dir-R .mk-in .mk-head, .dir-L .mk-out .mk-head { border-width: 12px 0 12px 11px; border-left-color: #111827; }
+.dir-U .mk-in .mk-head, .dir-D .mk-out .mk-head { border-width: 0 14px 11px 14px; border-bottom-color: #111827; }
+.dir-D .mk-in .mk-head, .dir-U .mk-out .mk-head { border-width: 11px 14px 0 14px; border-top-color: #111827; }
+/* The autoloader rectangle (drawn like a station box) with the arrows centred inside. */
+.layout-autoloader { position: absolute; z-index: 2; display: flex; align-items: center; justify-content: center;
+    border: 2px solid #111827; background: rgba(255, 255, 255, 0.55); border-radius: 3px; line-height: 1;
+    pointer-events: none; overflow: visible; }
+.layout-autoloader[hidden] { display: none; }
+.layout-autoloader.preview { z-index: 4; border-style: dashed; border-color: #e0218a; }
+.layout-marker.in-box { position: static; transform: none; }
+/* The same symbol in a list or a button (not on the picture). */
+.layout-marker.inline { position: static; transform: none; filter: none; margin-right: 6px; vertical-align: middle; }
+.marker-dirs .button { padding-top: 4px; padding-bottom: 4px; }
+.marker-dirs .layout-marker.inline { margin: 0; }
+.marker-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+/* Editor: placing a symbol (boxes do not answer taps meanwhile). */
+.layout-stage.placing { cursor: crosshair; touch-action: none; }
+.layout-stage.placing .layout-spot, .layout-stage.placing .spot-shape polygon { pointer-events: none; }
+.layout-targets td.indent { padding-left: 24px; }
+.layout-targets tr.group th { text-align: left; background: #f5f7fa; }
+.layout-targets td.actions { white-space: nowrap; }
+.layout-upload { margin-top: 16px; }
+
+@media (max-width: 640px) {
+    table.data th,
+    table.data td { padding: 8px 6px; }
+    .brand-logo { width: 100px; }
+    /* Phones: the card sits under the picture instead of beside a box. */
+    .layout-card { position: static; width: auto; margin-top: 8px; }
+}
+
+/* ---------- Whole-screen pages (owner, 2026-12-03: home and roster list) ----------
+   On a big enough screen the page fits the window and does not scroll (like the sign-in
+   page); the panels inside it scroll instead. Smaller screens scroll as usual. */
+
+body.wide .page { max-width: none; padding: 16px 24px 24px; }
+.error.compact { margin: 6px 0 12px; padding: 8px 14px; }
+.error.compact a { margin-left: 4px; }
+
+@media (min-width: 1000px) and (min-height: 600px) {
+    body.fit-screen { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    body.fit-screen > .topbar { flex: none; }
+    body.fit-screen > .page { display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; min-height: 0;
+        overflow: auto; padding-bottom: 16px; }
+    body.fit-screen .home-grid,
+    body.fit-screen .board { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    body.fit-screen .home-main { min-height: 0; overflow: auto; }
+    body.fit-screen .map-scroll { max-height: none; }
+}
+
+/* Home (owner's design, 2026-12-03): one big "Daily roster" card, then tiles in a row. */
+.home-head h1 { margin: 4px 0 2px; font-size: 40px; line-height: 1.15; }
+.home-head .lead { margin: 0 0 18px; font-size: 20px; }
+.home-grid { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+.home-grid.with-map { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.home-main { display: flex; flex-direction: column; gap: 20px; }
+
+.hero-tile {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px 36px;
+    padding: 24px 40px;
+    border: 1px solid #c9d8ee;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f3f7fc 0%, #dde9f8 100%);
+}
+.hero-pic img { display: block; width: auto; height: 170px; padding-right: 36px; border-right: 1px solid #b8c7da;
+    transition: transform 0.15s ease-in-out; }
+.hero-pic:hover img { transform: scale(1.04); }
+.hero-body h2 { margin: 0 0 8px; font-size: 40px; line-height: 1.15; }
+.hero-line { margin: 2px 0; font-size: 22px; color: #3e4c59; }
+.hero-body .line-chips { margin: 12px 0 0; }
+.button.hero-cta { min-height: 64px; padding: 14px 48px; border-radius: 8px; background: #1546a8; font-size: 24px; }
+.button.hero-cta:hover, .button.hero-cta:focus { background: #0f3a8f; }
+
+.row-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.row-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.row-tile {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 16px 28px 16px 20px;
+    border: 1px solid #d9e2ec;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #0d1f45;
+    text-decoration: none;
+    box-shadow: 0 1px 3px rgba(13, 31, 69, 0.06);
+}
+.row-tile:hover, .row-tile:focus { border-color: #1d4e89; }
+.row-tile img { flex: none; width: 120px; height: 96px; padding-right: 24px; border-right: 1px solid #d9e2ec;
+    object-fit: contain; transition: transform 0.15s ease-in-out; }
+.row-tile:hover img, .row-tile:focus img { transform: scale(1.05); }
+.row-tile strong { flex: 1 1 auto; font-size: 26px; line-height: 1.2; }
+.row-tiles.three .row-tile strong { font-size: 22px; }
+/* Arrow at the end of each tile. */
+.row-tile::after { content: ""; flex: none; width: 11px; height: 11px; border-top: 3px solid #0d1f45;
+    border-right: 3px solid #0d1f45; transform: rotate(45deg); }
+
+/* With the area pictures on the right, the card is narrower: button under the text. */
+.home-grid.with-map .hero-tile { grid-template-columns: auto minmax(0, 1fr); padding: 20px 24px; }
+.home-grid.with-map .hero-cta { grid-column: 1 / -1; }
+.home-grid.with-map .hero-pic img { height: 130px; padding-right: 24px; }
+.home-grid.with-map .hero-body h2 { font-size: 32px; }
+.home-grid.with-map .row-tiles { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 999px) {
+    .home-grid.with-map { grid-template-columns: minmax(0, 1fr); }
+    .hero-tile { grid-template-columns: auto minmax(0, 1fr); padding: 20px 24px; }
+    .hero-cta { grid-column: 1 / -1; }
+    .hero-pic img { height: 120px; padding-right: 20px; }
+    .row-tiles.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+    .hero-pic { display: none; }
+    .hero-tile { grid-template-columns: minmax(0, 1fr); }
+    .row-tiles, .row-tiles.three { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Area pictures panel (owner, 2026-12-03; jspf/layout-panel.jspf, js/map-panel.js). */
+.map-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden;
+    border: 1px solid #d9e2ec; border-radius: 12px; background: #ffffff; }
+.map-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px;
+    border-bottom: 1px solid #e4e9f0; color: #1d4e89; }
+.map-panel-head > .icon { width: 26px; height: 26px; margin: 0; }
+.map-title { color: #0d1f45; font-size: 22px; }
+.map-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-tab { min-height: 40px; padding: 6px 16px; border: 1px solid #c5d3e3; border-radius: 999px; background: #ffffff;
+    color: #1d4e89; font: inherit; font-weight: 700; cursor: pointer; }
+.map-tab:hover, .map-tab:focus-visible { border-color: #1546a8; }
+.map-tab[aria-selected="true"] { background: #1d4e89; border-color: #1d4e89; color: #ffffff; }
+.map-zoom { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.map-zoom-button { min-width: 44px; min-height: 40px; padding: 4px 12px; border: 1px solid #c5d3e3; border-radius: 8px;
+    background: #ffffff; color: #0d1f45; font: inherit; font-size: 22px; font-weight: 600; line-height: 1; cursor: pointer; }
+.map-zoom-button[data-zoom="fit"] { font-size: 16px; }
+.map-zoom-button:hover, .map-zoom-button:focus-visible { border-color: #1546a8; background: #eef4fb; }
+.map-zoom-value { min-width: 3.4em; color: #0d1f45; font-weight: 600; text-align: center; }
+.map-note { margin: 6px 16px 0; }
+.map-scroll { flex: 1 1 auto; min-height: 0; max-height: 75vh; overflow: auto; padding: 0 8px 8px; }
+.map-scroll[hidden] { display: none; }
+.map-scroll.dragging { cursor: grabbing; user-select: none; }
+.map-scroll .layout-map { margin: 0; }
+.map-scroll .layout-stage { max-width: none; }
+
+/* Daily roster list (owner's design, 2026-12-03): lines left, pictures right. */
+.board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 16px; }
+.board-head h1 { margin: 0 8px 0 0; font-size: 36px; }
+.board-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.board-filters input, .board-filters select { min-height: 48px; padding: 8px 12px; border: 1px solid #c5d3e3;
+    border-radius: 8px; background: #ffffff; font: inherit; }
+.board-due { padding-left: 20px; border-left: 1px solid #c5d3e3; color: #0d1f45; font-weight: 600; }
+.board-clockins .hint { margin: 0; }
+.board-clockins details { margin: 0; }
+.board { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.board:not(.with-map) { max-width: 1200px; }
+.board.with-map { grid-template-columns: minmax(360px, 2fr) minmax(0, 3fr); }
+.board-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px;
+    border: 1px solid #d9e2ec; border-radius: 12px; background: #ffffff; }
+.board-list .notice { margin: 0; }
+.board-search { position: relative; flex: none; }
+.board-search .icon { position: absolute; top: 50%; left: 14px; margin: 0; transform: translateY(-50%); color: #7b8794; }
+.board-search input { box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 14px 8px 44px;
+    border: 1px solid #c5d3e3; border-radius: 8px; font: inherit; }
+.board-table { flex: 1 1 auto; min-height: 0; margin-top: 12px; overflow: auto; }
+.board-table table.data { margin: 0; }
+.board-table thead th { position: sticky; top: 0; z-index: 1; background: #f5f7fa; }
+.sort-button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0; border: 0;
+    background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+th[aria-sort="ascending"] .sort-button::after { content: "\25B2"; font-size: 12px; }
+th[aria-sort="descending"] .sort-button::after { content: "\25BC"; font-size: 12px; }
+tr[hidden] { display: none; }
+@media (max-width: 999px) {
+    .board.with-map { grid-template-columns: minmax(0, 1fr); }
+}
+
+.map-zoom[hidden] { display: none; }
+.map-zoom-button .icon { width: 22px; height: 22px; margin: 0; vertical-align: middle; }
+.map-subtitle { color: #1546a8; font-weight: 600; }
+.map-none { padding: 24px; }
+
+/* ---------- Roster page (owner's design, 2026-12-03) ---------- */
+.roster-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.roster-title > * { flex: none; }
+.roster-title h1 { flex: 0 1 auto; min-width: 0; margin: 0 6px 0 0; overflow: hidden; font-size: 30px; line-height: 1.15;
+    white-space: nowrap; text-overflow: ellipsis; }
+.roster-title .back-link { min-height: 44px; padding: 8px 14px 8px 10px; }
+.roster-menu > summary .icon { margin: 0; }
+.roster-date-form { display: flex; gap: 8px; margin: 0; }
+.roster-date-form input[type="date"] { min-height: 44px; padding: 6px 12px; border: 1px solid #c5d3e3; border-radius: 8px;
+    background: #ffffff; font: inherit; }
+.seg { display: inline-flex; gap: 6px; }
+.seg-item { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 6px 16px;
+    border: 1px solid #1d4e89; border-radius: 8px; background: #ffffff; color: #1d4e89; font-weight: 600; text-decoration: none; }
+.seg-item.current { background: #1d4e89; color: #ffffff; }
+a.seg-item:hover, a.seg-item:focus { background: #eef4fb; }
+.badge.big { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; font-size: 16px; }
+.badge.big .icon { margin: 0; }
+.roster-menu { margin-left: auto; }
+.roster-menu > summary { background: #1d4e89; border-color: #1d4e89; color: #ffffff; min-height: 44px; padding: 8px 16px 8px 14px; }
+.roster-menu > summary:hover, .roster-menu > summary:focus-visible, .roster-menu[open] > summary { background: #163d6b; border-color: #163d6b; }
+.roster-menu .nav-menu { min-width: 280px; }
+
+/* One alert strip. */
+.roster-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0 0 8px; padding: 4px 14px;
+    border: 1px solid #d9e2ec; border-radius: 8px; background: #eef4fb; }
+.roster-strip.red { border-color: #f5c2c2; background: #fdecec; }
+/* Overtime (Phase 8): stayers of the shift before, reminder (yellow) and alarm (red). */
+.ot-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0 0 8px; padding: 4px 14px;
+    border: 1px solid #d9e2ec; border-radius: 8px; background: #f5f7fa; }
+.ot-strip.yellow { border-color: #f3d19c; background: #fff6e5; }
+.ot-strip.red { border-color: #f5c2c2; background: #fdecec; }
+.ot-strip > .icon { margin-right: 4px; }
+.ot-strip .strip-item:nth-child(2) { border-left: 0; padding-left: 4px; }
+.ot-strip .strip-right { margin-left: auto; font-weight: 600; }
+.badge.yellow { background: #fff1d6; color: #8d4b0b; }
+.ot-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ot-line { border: 1px solid #d9e2ec; border-radius: 8px; padding: 6px 12px 10px; margin: 8px 0; }
+.ot-line .check { display: inline-flex; margin-right: 16px; }
+.ot-section.short { border-left: 4px solid #c62828; }
+.ot-stayers { list-style: none; padding: 0; }
+.ot-stayers li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
+.ot-swap { border-top: 1px dashed #d9e2ec; padding-top: 8px; margin-top: 8px; }
+.ot-swap.waiting { background: #f5f8fc; }
+.strip-item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 16px; border-left: 1px solid #c9d2dc; color: #3e4c59; }
+.strip-item:first-child { padding-left: 0; border-left: 0; }
+.strip-item .icon { margin: 0; }
+.strip-item.red { color: #a61b1b; font-weight: 700; }
+.strip-item.yellow { color: #8d4b0b; font-weight: 600; }
+.strip-item.ok { color: #1e5b2b; font-weight: 600; }
+.issues-menu { position: relative; padding-left: 16px; border-left: 1px solid #c9d2dc; }
+.issues-menu > summary { display: flex; align-items: center; min-height: 36px; color: #1546a8; font-weight: 600;
+    text-decoration: underline; list-style: none; cursor: pointer; }
+.issues-menu > summary::-webkit-details-marker { display: none; }
+.issues-panel { position: absolute; top: 100%; left: 0; z-index: 15; width: min(520px, 90vw); max-height: 50vh; overflow: auto;
+    padding: 4px 16px; border: 1px solid #f5b5b5; border-radius: 8px; background: #ffffff; color: #1f2933;
+    box-shadow: 0 8px 24px rgba(13, 31, 69, 0.15); }
+.issues-panel ul { margin: 8px 0; padding-left: 18px; }
+.issues-panel li { padding: 3px 0; }
+.strip-right { margin-left: auto; padding-left: 16px; color: #3e4c59; font-size: 15px; }
+.strip-right .hint { margin: 0; }
+.strip-right .clockin-box { margin: 0; }
+
+/* Staffing / Break coverage tabs. */
+.view-tabs { display: flex; gap: 8px; margin: 0 0 10px; border-bottom: 1px solid #d9e2ec; }
+.view-tabs[hidden] { display: none; }
+.view-tab { min-height: 44px; margin-bottom: -1px; padding: 8px 22px; border: 0; border-bottom: 3px solid transparent;
+    border-radius: 8px 8px 0 0; background: none; color: #52606d; font: inherit; font-weight: 600; cursor: pointer; }
+.view-tab[aria-selected="true"] { border-bottom-color: #1546a8; background: #eef4fb; color: #1546a8; }
+.roster-staffing[hidden], .roster-breaks-panel[hidden] { display: none; }
+/* Tabs and line buttons share one row (owner, 2026-12-03). */
+.roster-nav { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; margin: 0 0 10px;
+    border-bottom: 1px solid #d9e2ec; }
+.roster-nav .view-tabs { flex: none; margin: 0; border-bottom: 0; }
+.roster-nav-parts { flex: 1 1 320px; min-width: 0; }
+.roster-nav-parts[hidden] { display: none; }
+.roster-nav-parts { margin: 0 0 4px; }
+
+/* One button per line of the roster (main line and sublines): one rounded strip, buttons
+   joined edge to edge, the chosen one light blue (owner, 2026-12-03). Buttons that do not
+   fit scroll sideways: arrows at both ends (shown only then), swipe, page dots under it. */
+.line-parts { display: flex; align-items: stretch; overflow: hidden; border: 1px solid #b8c4d6; border-radius: 999px;
+    background: #ffffff; }
+.line-parts[hidden] { display: none; }
+.line-parts-chips { display: flex; flex: 1 1 auto; min-width: 0; overflow-x: auto; scroll-snap-type: x proximity;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.line-parts-chips::-webkit-scrollbar { display: none; }
+.line-part { position: relative; flex: 1 0 auto; min-height: 44px; padding: 6px 26px; border: 0;
+    border-left: 1px solid #d3dae5; background: #ffffff; color: #0d1f45; font: inherit; font-weight: 700;
+    white-space: nowrap; cursor: pointer; scroll-snap-align: start; }
+.line-part:first-child { border-left: 0; }
+.line-part:hover, .line-part:focus-visible { background: #f3f7fc; }
+.line-part[aria-pressed="true"] { background: #e3edfb; box-shadow: inset 0 0 0 1px #8fb0e3; color: #0d1f45; }
+.line-part.issue::after,
+.line-part.all-present::after { content: ""; position: absolute; top: 6px; right: 8px; width: 9px; height: 9px;
+    border-radius: 50%; background: #e02424; }
+/* Every section of that line has everyone present (owner, 2026-12-04). */
+.line-part.all-present::after { background: #1e9e45; }
+.parts-arrow { display: none; flex: none; width: 52px; padding: 0; border: 0; background: #eef1f5; cursor: pointer; }
+.line-parts.scrolls .parts-arrow { display: block; }
+.parts-arrow.prev { border-right: 1px solid #b8c4d6; }
+.parts-arrow.next { border-left: 1px solid #b8c4d6; }
+/* The arrow: a chevron drawn with two borders. */
+.parts-arrow::before { content: ""; display: block; width: 11px; height: 11px; margin: 0 auto;
+    border-top: 3px solid #0d1f45; border-right: 3px solid #0d1f45; }
+.parts-arrow.prev::before { transform: translateX(3px) rotate(-135deg); }
+.parts-arrow.next::before { transform: translateX(-3px) rotate(45deg); }
+.parts-arrow:hover:not(:disabled), .parts-arrow:focus-visible { background: #e1e8f2; }
+.parts-arrow:disabled { cursor: default; }
+.parts-arrow:disabled::before { border-color: #a9b4c2; }
+.parts-dots { display: flex; justify-content: center; gap: 2px; margin: 2px 0 0; }
+.parts-dots[hidden] { display: none; }
+.parts-dot { width: 22px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+.parts-dot::before { content: ""; display: block; width: 9px; height: 9px; margin: 0 auto; border-radius: 50%; background: #c7ced8; }
+.parts-dot[aria-current="true"]::before { background: #1565e0; }
+/* Sections left, layout picture right. */
+.roster-staffing { display: flex; flex-direction: column; }
+.roster-board { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+/* Sections 40%, line picture 60% (owner, 2026-12-04: more room for the map). */
+.roster-board.with-map { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.roster-sections { min-width: 0; min-height: 0; }
+.roster-section[hidden], .roster-line-part[hidden] { display: none; }
+.roster-section { margin: 0 0 14px; padding: 0; border: 1px solid #d9e2ec; border-left: 5px solid #c5d3e3; border-radius: 10px; }
+/* A section with an empty spot or short of qualified people: yellow, not red (owner, 2026-12-04). */
+.roster-section.red { border-color: #f3dc9c; border-left-color: #e0a800; }
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px;
+    border-bottom: 1px solid #e4e9f0; border-radius: 9px 9px 0 0; background: #f3f6fa; }
+.section-head h2 { margin: 0; font-size: 22px; }
+.section-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.section-body { padding: 8px 14px 12px; }
+.section-body .section-tags { margin: 4px 0 6px; }
+.roster-rows { width: 100%; border-collapse: collapse; }
+.roster-rows td { padding: 6px 8px; border-bottom: 1px solid #eef1f4; vertical-align: middle; }
+.roster-rows tr:last-child td { border-bottom: 0; }
+.roster-rows tr.absent td { background: #fdf2f2; }
+.roster-rows .slot { white-space: nowrap; }
+.roster-rows .roster-actions { text-align: right; }
+.row-menu { display: inline-block; margin: 0; vertical-align: middle; }
+.row-menu > summary { min-height: 40px; padding: 4px 10px; }
+.row-menu > summary::after { display: none; }
+.row-menu > summary .icon { width: 20px; height: 20px; margin: 0; }
+
+/* Bar at the bottom: Add all, Confirm roster. */
+.add-all-bar.roster-bar { justify-content: flex-start; align-items: center; gap: 16px; margin: 12px -24px -16px; padding: 10px 24px; }
+.roster-bar .bar-group { display: contents; }
+.bar-hint { display: inline-flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid #d9e2ec; color: #3e4c59; }
+.bar-hint[hidden] { display: none; }
+.bar-hint .icon { margin: 0; }
+.bar-confirm { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 0 0 0 auto; }
+.bar-error { max-width: 50vw; overflow: hidden; color: #8a1c1c; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.button.confirm { background: #1e7b34; }
+.button.confirm:hover, .button.confirm:focus { background: #17632a; }
+.add-all-bar .button:disabled { background: #c3cbd5; cursor: not-allowed; }
+
+@media (min-width: 1000px) and (min-height: 600px) {
+    body.fit-screen .roster-staffing { flex: 1 1 auto; min-height: 420px; }
+    body.fit-screen .roster-board { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    body.fit-screen .roster-sections { overflow: auto; padding-right: 4px; }
+    body.fit-screen .roster-bar { flex: none; position: static; }
+}
+@media (max-width: 999px) {
+    .roster-board.with-map { grid-template-columns: minmax(0, 1fr); }
+    .roster-menu { margin-left: 0; }
+}
+/* Big screens: the title row never wraps (the line name is cut short instead). Below 1300 px
+   (iPad and small laptops) the back link and "Roster actions" show their icon only, and
+   "confirmed by" is in the badge's tooltip. */
+@media (min-width: 1000px) {
+    .roster-title { flex-wrap: nowrap; }
+}
+@media (max-width: 1299px) {
+    .roster-title .shrink-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+        white-space: nowrap; }
+    .roster-title .back-link { padding: 8px 12px; }
+    .roster-title .roster-confirmed-by { display: none; }
+    .roster-title h1 { font-size: 26px; }
+}
+/* Whole-screen roster: a slimmer top bar and page edge leave more room for the sections. */
+@media (min-width: 1000px) and (min-height: 600px) {
+    body.roster-page > .page { padding-top: 10px; }
+    body.roster-page .timebar { padding-top: 3px; padding-bottom: 3px; }
+    body.roster-page .topbar { padding-top: 4px; }
+}
+
+/* ---------- Print ---------- */
+
+@media print {
+    .topbar,
+    .timebar,
+    .pager,
+    .no-print,
+    form { display: none; }
+    body { background: #ffffff; font-size: 12pt; }
+    .record-cert { break-inside: avoid; page-break-inside: avoid; }
+}
+
+/* Signatures (owner, 2026-12-01): the box to sign in, and signatures shown / printed. */
+.signature-field { border: 1px solid #c8d2e0; border-radius: 10px; padding: 10px 14px 14px; margin: 14px 0; }
+.signature-box[hidden], .signature-last[hidden] { display: none; }
+.signature-canvas { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; background: #ffffff;
+    border: 2px dashed #1d4e89; border-radius: 8px; touch-action: none; cursor: crosshair; }
+.signature-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 600px;
+    margin-top: 6px; }
+.signature-reuse { margin-bottom: 6px; }
+.signature-img { display: block; max-width: 240px; max-height: 80px; background: #ffffff; border-bottom: 1px solid #102a43; }
+.cert-signatures { display: flex; flex-wrap: wrap; gap: 24px 48px; margin: 8px 0 16px; }
+.cert-signature { min-width: 240px; }
+.cert-signature .sig-role { font-weight: 700; margin: 0 0 4px; }
+.cert-signature .sig-who { margin: 4px 0 0; font-size: 0.9rem; }
+.button-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Deactivated stations hidden until "Show deactivated stations" (owner, 2026-12-02). */
+.hide-inactive tr.inactive { display: none; }
+.model-list { border: 1px solid #c8d2e0; border-radius: 8px; padding: 8px 12px 12px; }
+.model-list .check { margin-right: 14px; }
+
+/* Coverage finder and single points of failure (Phase 5). */
+.data tr.muted-row td { color: #6b7785; }
+.warn-text { color: #9a6700; font-weight: 600; }
+
+/* Printable certification record. */
+.record-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.record { background: #ffffff; padding: 18px 22px; border-radius: 10px; }
+.record-head { display: flex; align-items: center; gap: 18px; border-bottom: 3px solid #1d4e89; padding-bottom: 10px; }
+.record-head h1 { margin: 0; }
+.record-logo { height: 42px; width: auto; }
+.record-cert { border-top: 1px solid #d5dce6; padding-top: 10px; margin-top: 14px; }
+.record-cert h2 { font-size: 1.1rem; margin: 0 0 6px; }
+.record-rating { display: inline-block; margin-right: 14px; }
+.record-foot { margin-top: 20px; font-size: 0.85rem; color: #52606d; border-top: 1px solid #d5dce6; padding-top: 8px; }
+.record-head h2 { margin: 0; }
+
+/* Training matrix (Phase 6): one column per section, a coloured cell per level.
+   O dark green, U green, L amber, I grey; expires soon = orange edge; expired = red,
+   struck through with "!"; "→U" = an assessment waiting for approval. */
+.report-matrix, .report-expiring { margin-top: 16px; }
+table.matrix th, table.matrix td { padding: 4px 6px; }
+table.matrix thead th { vertical-align: bottom; }
+.matrix-lines th { text-align: center; background: #eef4fb; border-left: 2px solid #ffffff; }
+.matrix-section { min-width: 56px; max-width: 140px; white-space: normal; font-size: 0.85rem; }
+.matrix-section .stations { display: block; font-weight: 400; color: #52606d; font-size: 0.75rem; }
+.matrix-section.critical { box-shadow: inset 0 3px 0 #e8730c; }
+.matrix-section .badge { font-size: 0.65rem; padding: 0 4px; }
+.matrix-name { white-space: nowrap; }
+.matrix-cell { text-align: center; min-width: 40px; font-size: 1rem; border: 1px solid #e4e7eb; }
+.matrix-cell.lvl-O { background: #1e7a3a; color: #ffffff; }
+.matrix-cell.lvl-U { background: #c9ecd3; color: #0f5132; }
+.matrix-cell.lvl-L { background: #ffe8a3; color: #7a5200; }
+.matrix-cell.lvl-I { background: #e4e7eb; color: #3e4c59; }
+.matrix-cell.soon { box-shadow: inset 0 0 0 3px #e8590c; }
+.matrix-cell.expired { background: #fde8e8; color: #8a1c1c; }
+.matrix-cell.expired strong { text-decoration: line-through; }
+.matrix-flag { font-weight: 800; color: #c81e1e; margin-left: 2px; }
+.matrix-pending { font-size: 0.75rem; font-weight: 700; color: #1546a8; margin-left: 2px; white-space: nowrap; }
+.matrix-count { text-align: center; font-weight: 700; }
+.matrix-count.below { background: #fde8e8; color: #8a1c1c; }
+.matrix-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 12px 0; padding: 8px 10px;
+    font-size: 0.85rem; border: 1px solid #d5dce6; border-radius: 6px; break-inside: avoid; page-break-inside: avoid; }
+.matrix-legend > span { white-space: nowrap; }
+.matrix-legend .matrix-cell { display: inline-block; min-width: 28px; padding: 2px 6px; border-radius: 3px; }
+.matrix-legend-pending { font-weight: 700; }
+/* Printed landscape (only this report: a named page). */
+@page matrix { size: landscape; margin: 10mm; }
+@media print {
+    .report-matrix { page: matrix; }
+    .report-matrix .table-wrap { overflow: visible; }
+    table.matrix { font-size: 9pt; }
+    .matrix-cell, .matrix-count, .matrix-lines th, .matrix-legend * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .matrix-legend { font-size: 9pt; }
+    .matrix-name a, .report-expiring a { color: inherit; text-decoration: none; }
+}
+
+/* Clock-ins (Phase 5): "Clocked in: N · Not on any roster: M" and the GREY list. */
+.clockin-box { margin: 12px 0; }
+.clockin-box summary { cursor: pointer; list-style: none; }
+.clockin-box summary::-webkit-details-marker { display: none; }
+.clockin-box summary .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 0.95rem; }
+.clockin-box.has-grey summary .badge { background: #4b5563; color: #ffffff; }
+.clockin-list li { margin: 6px 0; }
+
+/* TL/SV due diligence (Phase 9). */
+.quick-periods { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.pill-link { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border: 1px solid #c5d3e3;
+    border-radius: 999px; background: #ffffff; color: #1d4e89; font-weight: 600; text-decoration: none; }
+.pill-link:hover, .pill-link:focus { border-color: #1546a8; }
+.pill-link.current { background: #1d4e89; border-color: #1d4e89; color: #ffffff; }
+.diligence-table th.group { text-align: center; border-bottom: 1px solid #d9e2ec; }
+.diligence-table .num { text-align: center; }
+.diligence-table td.bad { background: #fdecec; color: #a61b1b; font-weight: 700; }
+.diligence-table tr.attention td:first-child { box-shadow: inset 4px 0 0 #d92d20; }
+td.nowrap { white-space: nowrap; }
+/* Home alerts (owner's design, 2026-12-03): a red line for overdue rosters, a white card
+   with a short table for staffing alerts. */
+.home-alert { margin: 0 0 14px; border-radius: 10px; }
+.home-alert .icon { flex: none; width: 26px; height: 26px; margin: 0; }
+.home-alert.overdue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 18px;
+    border: 1px solid #f1b9b9; background: #fdecec; color: #8a1c1c; }
+.home-alert.overdue strong { font-size: 20px; }
+.home-alert-due { padding-left: 16px; border-left: 1px solid #e3a7a7; color: #3e4c59; }
+.home-alert-link { margin-left: auto; color: #1546a8; font-weight: 700; }
+.home-alert.staffing { padding: 12px 18px 8px; border: 1px solid #d9e2ec; background: #ffffff;
+    box-shadow: 0 1px 3px rgba(13, 31, 69, 0.06); }
+.home-alert-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.home-alert-head .icon { color: #b42318; }
+.home-alert-head strong { color: #0d1f45; font-size: 20px; }
+.home-alert-table { width: 100%; border-collapse: collapse; }
+.home-alert-table th { padding: 6px 10px; background: #eef1f5; color: #3e4c59; font-weight: 600; text-align: left; }
+.home-alert-table th:first-child { border-radius: 6px 0 0 6px; }
+.home-alert-table th:last-child { border-radius: 0 6px 6px 0; }
+.home-alert-table td { padding: 6px 10px; border-bottom: 1px solid #eef1f5; }
+.home-alert-table .num { text-align: center; width: 9em; }
+
+/* Staffing alerts fold away (owner, 2026-12-03): the title is the toggle, with a chevron. */
+summary.home-alert-head { min-height: 40px; margin-bottom: 0; list-style: none; cursor: pointer; }
+summary.home-alert-head::-webkit-details-marker { display: none; }
+summary.home-alert-head::after { content: ""; width: 9px; height: 9px; margin: 0 6px 4px auto;
+    border-right: 3px solid #0d1f45; border-bottom: 3px solid #0d1f45; transform: rotate(45deg); }
+.home-alert.staffing[open] summary.home-alert-head { margin-bottom: 8px; }
+.home-alert.staffing[open] summary.home-alert-head::after { margin-bottom: -4px; transform: rotate(-135deg); }
+.home-alert.staffing:not([open]) { padding-bottom: 12px; }
+.home-alert-more { display: flex; margin: 8px 0 4px; }
+
+/* ---------- Certifications list (owner's design, 2026-12-03; certs/search.jsp) ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px;
+    margin: 8px 0 16px; padding-bottom: 16px; border-bottom: 1px solid #e4e7eb; }
+.page-head h1 { margin: 0; }
+.page-head-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.button.outline { background: #ffffff; border: 1px solid #9aa5b1; color: #0d1f45; }
+.button.outline:hover, .button.outline:focus { background: #f0f4f8; border-color: #1546a8; }
+.cert-filters { align-items: flex-end; }
+.cert-filters .filter-search { flex: 2 1 280px; }
+.cert-filters > div { flex: 1 1 180px; min-width: 160px; }
+.cert-filters label { font-weight: 600; }
+.search-box { position: relative; display: block; }
+.search-box .icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #7b8794; pointer-events: none; }
+/* Stronger than ".form input[type=search]" so the text never runs under the magnifier icon. */
+.search-box input, .form .search-box input[type] { width: 100%; padding-left: 44px; }
+.button.filter-button { background: #1546a8; }
+.button.filter-button:hover, .button.filter-button:focus { background: #0f3a8f; }
+.more-filters { flex-basis: 100%; }
+.more-filters summary { display: inline-block; color: #1546a8; font-weight: 600; cursor: pointer; padding: 4px 0; }
+.more-filters-body { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; margin-top: 8px; }
+.more-filters-body > div { min-width: 200px; }
+table.data.cert-list { border-collapse: separate; border-spacing: 0; }
+table.data.cert-list thead th { background: #eef2f6; border-bottom: 0; padding: 14px 12px; font-weight: 700; }
+table.data.cert-list thead th:first-child { border-radius: 10px 0 0 10px; }
+table.data.cert-list thead th:last-child { border-radius: 0 10px 10px 0; }
+table.data.cert-list td { padding: 14px 12px; }
+table.data.cert-list .cell-main { display: block; color: #0d1f45; font-weight: 700; text-decoration: none; }
+table.data.cert-list .cell-main:hover, table.data.cert-list .cell-main:focus { color: #1546a8; text-decoration: underline; }
+table.data.cert-list .cell-line { display: block; }
+table.data.cert-list .cell-sub { display: block; color: #7b8794; font-size: 15px; }
+table.data.cert-list .cell-sub.section { color: #3e5f8a; }
+table.data.cert-list .cell-action { text-align: right; }
+
+/* Certification record as a table (owner, 2026-12-03): one row per certification, printed landscape. */
+table.record-table { margin-top: 14px; font-size: 15px; }
+table.record-table th, table.record-table td { vertical-align: top; padding: 8px; }
+table.record-table thead th { background: #eef2f6; }
+table.record-table .cell-sub { display: block; color: #52606d; font-size: 0.9em; }
+.record-ratings span, .record-notes span { display: block; white-space: nowrap; }
+.record-notes span { white-space: normal; }
+.record-notes { min-width: 160px; }
+.signature-img.record-sig { max-width: 150px; max-height: 48px; margin-top: 4px; }
+@page record { size: landscape; margin: 10mm; }
+@media print {
+    .record-landscape { page: record; padding: 0; }
+    table.record-table { font-size: 9pt; }
+    table.record-table thead { display: table-header-group; }
+    table.record-table tr { break-inside: avoid; page-break-inside: avoid; }
+    table.record-table thead th, table.record-table .badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Versatility ranking: what each level column counts, under its heading (owner, 2026-12-03). */
+.col-weight { display: block; margin-top: 2px; color: #52606d; font-size: 0.8em; font-weight: 400; }
+
+/* ILUO shapes (owner's picture, 2026-12-03; WEB-INF/tags/iluo.tag): each level adds a side. */
+.iluo { display: block; width: 30px; height: 30px; margin: 0 auto 4px; stroke: #1546a8; }
+th.level-col { text-align: center; vertical-align: bottom; }
+@media print { .iluo { width: 20px; height: 20px; } }
+
+/* Forklift drivers on the roster (owner, 2026-12-04; jspf/roster-drivers.jspf). */
+.driver-card .section-head h2 .icon { margin-right: 6px; vertical-align: -3px; }
+.driver-menu { min-width: 260px; padding: 10px; }
+.driver-menu .driver-replace { display: grid; gap: 6px; margin-bottom: 8px; }
+.driver-menu .driver-replace select, .driver-menu .driver-replace input { width: 100%; }
+/* ---------- Owner's design, 2026-12-04: menu headings with icons, time bar, "Needs attention" ---------- */
+
+/* Menu headings: icon + name, no border; the page you are on = light blue pill. */
+.nav > .nav-home,
+.nav > .nav-group > summary {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px;
+    border: 0; border-radius: 10px; background: transparent; color: #0d1f45; font-weight: 600;
+    text-decoration: none; box-shadow: none;
+}
+.nav > .nav-home .icon,
+.nav > .nav-group > summary .icon { width: 22px; height: 22px; margin: 0; }
+.nav > .nav-home:hover, .nav > .nav-home:focus,
+.nav > .nav-group > summary:hover, .nav > .nav-group > summary:focus-visible { background: #eef4fb; text-decoration: none; }
+.nav > .nav-home.current, .nav > .nav-group.current > summary { background: #dde9f8; box-shadow: none; font-weight: 700; }
+.nav > .nav-home.current .icon { fill: currentColor; }
+.nav > .nav-group[open] > summary { background: #dde9f8; border-radius: 10px 10px 0 0; }
+
+/* Time bar: a light blue rounded panel. Shift + date | start, track, end | clock + time | Test time. */
+.timebar {
+    gap: 8px 24px; margin: 4px 0 0; padding: 8px 18px;
+    background: #e8f0fb; border: 0; border-radius: 12px; color: #0d1f45; font-size: 15px;
+}
+.timebar.moved { background: #fff1dc; }
+.timebar-shift { display: flex; flex-direction: column; line-height: 1.2; padding-right: 24px; border-right: 1px solid #b8c6d9; }
+.timebar-shift strong { font-size: 20px; font-weight: 800; }
+.timebar-shift span { color: #3e4c59; font-size: 14px; }
+.timebar-track { display: flex; flex: 1 1 260px; align-items: center; gap: 14px; padding-right: 24px;
+    border-right: 1px solid #b8c6d9; font-size: 16px; white-space: nowrap; }
+.timebar-track .timebar-progress { flex: 1 1 auto; width: auto; min-width: 120px; height: 18px; margin: 0;
+    accent-color: #1565e6; pointer-events: none; }
+.timebar-now { display: inline-flex; align-items: center; gap: 10px; }
+.timebar-now .icon { width: 28px; height: 28px; margin: 0; }
+.timebar-now strong { color: #0d1f45; font-size: 26px; font-weight: 800; white-space: nowrap; }
+.timebar-test { margin: 0 0 0 auto; }
+.timebar-test > summary { min-height: 40px; padding: 6px 14px 6px 18px; border: 1.5px solid #1546a8; border-radius: 8px;
+    background: #ffffff; color: #1546a8; font-weight: 700; }
+.timebar.moved .timebar-test > summary { border-color: #c2410c; color: #c2410c; }
+.timebar-test .timebar-dev { margin: 0; padding: 12px; min-width: 300px; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 900px) {
+    .timebar-shift, .timebar-track { border-right: 0; padding-right: 0; }
+    .timebar-now strong { font-size: 20px; }
+}
+/* Whole-screen roster: a slimmer time bar. */
+@media (min-width: 1000px) and (min-height: 600px) {
+    body.roster-page .timebar { padding-top: 4px; padding-bottom: 4px; }
+    body.roster-page .timebar-shift strong { font-size: 17px; }
+    body.roster-page .timebar-now strong { font-size: 21px; }
+}
+
+/* "Needs attention": collapsible, a card per alert (icon | big number + title, line, button). */
+.attention { margin: 0 0 14px; }
+.attention-head { display: flex; align-items: center; gap: 10px; list-style: none; cursor: pointer; }
+.attention-head::-webkit-details-marker { display: none; }
+.attention-head h2 { margin: 0 0 8px; color: #0d1f45; font-size: 24px; font-weight: 800; }
+.attention-head::after { content: ""; width: 9px; height: 9px; margin: -12px 0 0 4px; border-right: 2px solid #0d1f45;
+    border-bottom: 2px solid #0d1f45; transform: rotate(45deg); transition: transform 0.15s ease-in-out; }
+.attention[open] .attention-head::after { margin-top: -4px; transform: rotate(-135deg); }
+.attention-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.attention-card { display: flex; align-items: flex-start; gap: 18px; padding: 14px 20px; background: #ffffff;
+    border: 1px solid #d9e2ec; border-radius: 12px; }
+.attention-icon { flex: none; padding: 6px 18px 6px 0; border-right: 1px solid #d9e2ec; }
+.attention-icon .icon { width: 36px; height: 36px; margin: 0; }
+.attention-card.overdue .attention-icon { color: #e11d1d; }
+.attention-card.staffing .attention-icon { color: #f08c00; }
+.attention-body { flex: 1 1 auto; min-width: 0; }
+.attention-body h3 { margin: 0; color: #0d1f45; font-size: 22px; font-weight: 800; }
+.attention-card.overdue .attention-num { color: #e11d1d; }
+.attention-card.staffing .attention-num { color: #f08c00; }
+.attention-body p { margin: 2px 0 10px; color: #3e4c59; }
+.attention-body .button { display: flex; justify-content: center; width: 100%; max-width: 380px; }/* Touch-ups after comparing with the owner's pictures (2026-12-04). */
+.timebar-shift strong { font-size: 22px; }
+.timebar-shift span { font-size: 16px; }
+.timebar-track { font-size: 18px; }
+.timebar-now strong { font-size: 28px; }
+.timebar-test > summary { font-size: 17px; }
+.attention-body h3 { font-size: 26px; }
+.attention-body p { font-size: 16px; }
+.attention-body .button { background: #1559e6; border: 2px solid #1559e6; color: #ffffff; font-weight: 700; }
+.attention-body .button:hover, .attention-body .button:focus { background: #0f47c2; border-color: #0f47c2; }
+.attention-body .button.secondary { background: #ffffff; border-color: #1559e6; color: #1546a8; }
+.attention-body .button.secondary:hover, .attention-body .button.secondary:focus { background: #eef4fb; }
+/* Shorter header and time bar (owner, 2026-12-04), globe and person icons on the language and "me" menus. */
+.topbar { padding: 4px 16px; gap: 4px 20px; }
+.brand-logo { width: 112px; }
+.nav-group { margin: 2px 0; }
+.nav > .nav-home,
+.nav > .nav-group > summary { min-height: 40px; padding: 5px 14px; }
+.lang-menu > summary .icon,
+.user-menu > summary .icon { width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: -4px; }
+.timebar { margin-top: 2px; padding: 4px 16px; gap: 4px 20px; line-height: 1.15; }
+.timebar-shift strong { font-size: 18px; }
+.timebar-shift span { font-size: 14px; }
+.timebar-track { font-size: 15px; }
+.timebar-track .timebar-progress { height: 14px; }
+.timebar-now .icon { width: 22px; height: 22px; }
+.timebar-now strong { font-size: 22px; }
+.timebar-test > summary { min-height: 34px; padding: 3px 12px 3px 14px; font-size: 15px; }.who .nav-group > summary { min-height: 38px; padding: 4px 10px 4px 12px; }
+/* Home page group cards (owner's designs, 2026-12-04; styles 1 and 2, ic:home-item) and the style switcher. */
+.home-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px 28px; align-items: start; }
+.home-group h2 { margin: 0 0 10px; color: #0d1f45; font-size: 26px; font-weight: 800; }
+.home-group-card { padding: 4px 22px; background: #ffffff; border: 1px solid #d9e2ec; border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(13, 31, 69, 0.06); }
+.home-item { display: flex; align-items: center; gap: 18px; min-height: 64px; padding: 12px 4px; color: #0d1f45;
+    text-decoration: none; border-bottom: 1px solid #e4e9f0; }
+.home-item:last-child { border-bottom: 0; }
+.home-item:hover, .home-item:focus { background: #f4f8fd; text-decoration: none; }
+.home-item-mark { flex: none; display: flex; align-items: center; justify-content: center; width: 64px;
+    padding-right: 18px; border-right: 1px solid #d9e2ec; color: #1d3f75; }
+.home-item-mark .icon { width: 34px; height: 34px; margin: 0; stroke-width: 1.6; }
+.home-item-mark img { display: block; width: 64px; height: 56px; object-fit: contain; }
+.home-item-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-item-text strong { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.home-item-text span { color: #3e4c59; font-size: 16px; }
+.home-item > .icon { flex: none; width: 24px; height: 24px; margin: 0; stroke-width: 2.5; }
+.home-style-switch { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 4px;
+    color: #7b8794; font-size: 13px; }
+.home-style-switch a { color: #7b8794; }
+.home-style-switch .current { color: #3e4c59; font-weight: 700; }
+@media (max-width: 520px) {
+    .home-groups { grid-template-columns: minmax(0, 1fr); }
+}
+/* Sign-in alerts (owner's design, 2026-12-04): coloured bar on the left, round mark, bold text.
+   Also the "Caps Lock is on." warning under every password box (js/caps-lock.js). */
+.signin-alert { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 18px;
+    border: 0; border-left: 5px solid; border-radius: 2px; color: #0d1f45; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.signin-alert.ok { background: #e7f5ea; border-left-color: #1e7e34; }
+.signin-alert.bad { background: #fde8e8; border-left-color: #c81e1e; }
+.signin-alert.caps { margin: 8px 0 4px; padding: 10px 16px; background: #fdf3e1; border-left-color: #d98b00; font-size: 16px; font-weight: 600; }
+.signin-alert .alert-mark { flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 50%; color: #ffffff; }
+.signin-alert.ok .alert-mark { background: #1e7e34; }
+.signin-alert.bad .alert-mark { background: #c81e1e; }
+.signin-alert .alert-mark .icon { width: 18px; height: 18px; margin: 0; stroke-width: 3.2; }
+.signin-alert.caps .alert-mark { width: auto; height: auto; border-radius: 0; color: #c27400; }
+.signin-alert.caps .alert-mark .icon { width: 26px; height: 26px; stroke-width: 2; }
+.signin-alert[hidden] { display: none; }
+/* Less red (owner, 2026-12-04). Roster list / area picture card status: pill, orange clock
+   "Overdue · Due at ...", then "Empty spots: n | Absent: n" with the icons on a yellow highlight. */
+.rs-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.rs-due { display: inline-flex; align-items: center; gap: 6px; color: #1f2933; font-weight: 600; white-space: nowrap; }
+.rs-due .icon { width: 20px; height: 20px; margin: 0; color: #d98b00; stroke-width: 2.2; }
+.rs-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; color: #1f2933; }
+.rs-count { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rs-count strong { font-weight: 800; }
+.rs-count strong.zero { color: #7b8794; }
+.rs-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+    border-radius: 6px; background: #fdecb3; color: #1d3f75; }
+.rs-mark .icon { width: 17px; height: 17px; margin: 0; }
+/* Map: a line whose roster is not confirmed yet gets a yellow mark, not red. */
+.layout-spot .spot-status.warn { background: #f5b400; color: #3b2a00; }
+/* "No certified people are available ...": yellow warning, not the green notice. */
+.notice.no-certified { background: #fdf3e1; color: #5c3b00; border-left: 4px solid #d98b00; }
+.no-certified .icon { color: #c27400; }
+/* Roster list: a bit wider so the status reads as two lines (pill + overdue, then counts). */
+.board.with-map { grid-template-columns: minmax(360px, 5fr) minmax(0, 6fr); }
+@media (max-width: 1100px) {
+    .board.with-map { grid-template-columns: minmax(0, 1fr); }
+}
+#roster-lines .rs-line { flex-wrap: wrap; }
+#roster-lines .badge { white-space: nowrap; }
+/* Owner, 2026-12-04 (round 2). Simple icons home style: the Daily roster card shows a line icon. */
+.hero-pic.hero-icon { display: flex; align-items: center; justify-content: center; padding-right: 36px;
+    border-right: 1px solid #b8c7da; color: #1d3f75; }
+.hero-pic.hero-icon .icon { width: 120px; height: 120px; margin: 0; stroke-width: 1; } /* thin lines, as the owner's picture */
+@media (max-width: 1100px) { .hero-pic.hero-icon .icon { width: 90px; height: 90px; } }
+/* "Needs attention" folded away: the counts next to the heading (hidden while open). */
+.attention-sum { order: 1; display: inline-flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px 8px;
+    font-size: 18px; font-weight: 700; color: #0d1f45; }
+.attention-sum .overdue { color: #e11d1d; }
+.attention-sum .staffing { color: #c27400; }
+.attention-sum > span + span::before { content: "\00b7"; margin-right: 16px; color: #7b8794; }
+.attention[open] .attention-sum { display: none; }
+/* Home page style links stuck to the bottom of the screen, small and quiet. */
+.home-style-switch { position: fixed; left: 50%; bottom: 0; z-index: 20; transform: translateX(-50%); margin: 0;
+    padding: 4px 14px; background: rgba(255, 255, 255, 0.92); border: 1px solid #e4e9f0; border-bottom: 0;
+    border-radius: 8px 8px 0 0; white-space: nowrap; }
+body:has(.home-style-switch) main.page { padding-bottom: 44px; }
+/* Roster list counts: smaller, each "Empty spots: n" / "Absent: n" a yellow chip of its own shade.
+   Both chips always on ONE line (owner, 2026-12-04): no wrapping, no separator. */
+.rs-counts { flex-wrap: nowrap; gap: 6px; font-size: 13px; }
+.rs-count { gap: 4px; padding: 2px 8px 2px 3px; border-radius: 8px; }
+.rs-count.empty { background: #fde7a3; }
+.rs-count.absent { background: #fff4d1; }
+.rs-mark { width: 20px; height: 20px; background: transparent; }
+.rs-mark .icon { width: 15px; height: 15px; }
+
+/* ---------- Roster page header panel (owner's picture, 2026-12-04) ----------
+   Light grey rounded panel: back link on its own row; line name, status, orange "Overdue ·
+   Due at", date button + "Roster actions" (white, chevron) on the right; then the alert strip
+   as a white box with yellow chips. Day/Night and the date box live in "See another day". */
+.roster-head { margin: 0 0 10px; padding: 8px 14px 10px; border: 1px solid #dde3ea; border-radius: 14px;
+    background: #f5f7fa; }
+.roster-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 2px; color: #1546a8;
+    font-size: 16px; text-decoration: none; }
+.roster-back:hover, .roster-back:focus-visible { text-decoration: underline; }
+.roster-back .icon { margin: 0; }
+.roster-head .roster-title { margin: 0 0 8px; }
+.roster-head .roster-title h1 { color: #0d1f45; font-weight: 800; }
+.badge.draft { background: #e6eaf0; color: #3e4c59; }
+.badge.overdue { background: #fdebd3; color: #b45309; }
+.badge.overdue .icon { color: #d97706; }
+.roster-date-button { display: inline-flex; align-items: center; gap: 14px; min-height: 44px; margin-left: auto;
+    padding: 6px 14px; border: 1px solid #c5ced9; border-radius: 8px; background: #ffffff; color: #1f2933;
+    font: inherit; white-space: nowrap; cursor: pointer; }
+.roster-date-button:hover, .roster-date-button:focus-visible { border-color: #1546a8; background: #f8fbff; }
+.roster-date-button .icon { margin: 0; color: #1f2933; }
+.roster-head .roster-menu { margin-left: 0; }
+.roster-head .roster-menu > summary { background: #ffffff; border: 1px solid #c5ced9; color: #0d1f45; }
+.roster-head .roster-menu > summary:hover, .roster-head .roster-menu > summary:focus-visible,
+.roster-head .roster-menu[open] > summary { background: #f8fbff; border-color: #1546a8; color: #0d1f45; }
+@media (min-width: 1300px) { .roster-head .roster-menu > summary .icon { display: none; } }
+/* The strip: a white box inside the panel; issues as yellow chips (no red). */
+.roster-head .roster-strip { margin: 0; padding: 6px 14px; border: 1px solid #e1e6ec; border-radius: 10px; background: #ffffff; }
+.roster-head .roster-strip.red { border-color: #e1e6ec; background: #ffffff; }
+.strip-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.strip-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 8px;
+    color: #1f2933; font-weight: 600; white-space: nowrap; }
+.strip-chip .icon { margin: 0; }
+.strip-chip.empty { background: #fde7a3; }
+.strip-chip.absent { background: #fff4d1; }
+.roster-head .issues-panel { border-color: #f3dc9c; }
+.clockin-none { display: inline-flex; align-items: center; gap: 8px; }
+.clockin-none .icon { flex: none; width: 22px; height: 22px; margin: 0; }
+/* Line picture on the roster (owner, 2026-12-04): a station's colour says how its section is
+   doing: green = someone marked present; light yellow + alert mark = absent or empty spot.
+   So the highlight (pointing at a station or a section) is DARK BLUE now, not yellow. */
+.layout-spot.state-present { border-color: #1e8e3e; background: rgba(30, 142, 62, 0.45); }
+.layout-spot.state-present .spot-label { background: #1e7b34; }
+.layout-spot.shape.state-present .spot-shape polygon { fill: rgba(30, 142, 62, 0.45); stroke: #1e8e3e; }
+.layout-spot.state-alert { border-color: #e0a800; background: rgba(253, 231, 163, 0.85); }
+.layout-spot.shape.state-alert .spot-shape polygon { fill: rgba(253, 231, 163, 0.85); stroke: #e0a800; }
+.layout-spot:hover, .layout-spot:focus-visible { background: rgba(21, 70, 168, 0.45); border-color: #0d2f6e; }
+.layout-spot.lit { background: rgba(13, 47, 110, 0.65); border: 3px solid #0d2f6e; box-shadow: 0 0 0 2px #ffffff; }
+.layout-spot.lit .spot-label { background: #0d2f6e; color: #ffffff; }
+.layout-spot.shape:hover .spot-shape polygon, .layout-spot.shape.confirmed:not(.dim):hover .spot-shape polygon { fill: rgba(21, 70, 168, 0.45); }
+.layout-spot.shape.lit .spot-shape polygon { fill: rgba(13, 47, 110, 0.65); stroke: #0d2f6e; stroke-width: 3; }
+/* One-time messages and notice boxes (owner's design, 2026-12-04): icon on the left, bold title,
+   the message under it. ok = light green + tick; info = light blue + play ("Roster started");
+   neutral = light grey ("Roster not started"). */
+.flash-box { display: flex; align-items: center; gap: 22px; margin: 0 0 12px; padding: 12px 22px;
+    border: 1px solid #cfe5d3; border-radius: 10px; background: #eff7f0; color: #3e4c59; }
+.flash-box.info { border-color: #a9c4ec; background: #e3edfb; }
+.flash-box.neutral { border-color: #dde3ea; background: #f5f7fa; }
+.flash-icon { display: flex; flex: none; }
+.flash-icon .icon { width: 36px; height: 36px; margin: 0; stroke-width: 1.8; }
+.flash-box.ok .flash-icon { color: #2e8b3e; }
+.flash-box.info .flash-icon { color: #1565e0; }
+.flash-box.info .flash-icon .icon path { fill: currentColor; }
+.flash-box.neutral .flash-icon { color: #0d1f45; }
+.flash-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.flash-title { color: #0d1f45; font-size: 20px; font-weight: 800; }
+/* Confirmed (owner's design, 2026-12-04): light green with a round tick. */
+.badge.confirmed { display: inline-flex; align-items: center; gap: 6px; background: #e3f4e5; color: #157a26; font-weight: 700; }
+.badge.confirmed .icon { margin: 0; }
+/* Draft (owner's design, 2026-12-04): grey with a page-and-pencil icon. */
+.badge.draft { display: inline-flex; align-items: center; gap: 6px; background: #e6eaf0; color: #1f3a5f; font-weight: 700; }
+.badge.draft .icon { margin: 0; }
+/* "Cert pending approval": light yellow (owner, 2026-12-04). */
+.badge.pending-approval { background: #fff4d1; color: #7a5200; }
+/* "See another day" pop-up: the shifts side by side. */
+.other-day-shifts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 10px 0 0; padding: 0; border: 0; }
+.other-day-shifts legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.other-day-shifts .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+/* Coverage finder (owner's design, 2026-12-04): header panel, then sections (left) and
+   the chosen section's people (right). On a big enough screen the page fits the window
+   and each panel scrolls. */
+.cov-title { margin: 4px 0 14px; }
+.cov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 24px;
+    background: #ffffff; border: 1px solid #dfe5ec; border-radius: 14px; box-shadow: 0 1px 3px rgba(16, 42, 67, .06); }
+.cov-head > label[for="line"] { font-weight: 700; font-size: 18px; }
+.cov-head select { min-width: 280px; min-height: 48px; font-size: 18px; }
+.cov-sep { align-self: stretch; width: 1px; background: #d5dce6; }
+.cov-when { display: inline-flex; align-items: center; gap: 10px; color: #52606d; font-size: 18px; }
+.cov-when .icon { width: 24px; height: 24px; color: #1d4e89; }
+.cov-present { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; min-height: 44px;
+    padding: 4px 14px; border: 1px solid #c5ced9; border-radius: 999px; font-weight: 600; cursor: pointer; }
+.cov-present input { width: 20px; height: 20px; margin: 0; }
+.cov-present:has(input:checked) { background: #e3f2e6; border-color: #7cc08f; color: #1e5b2b; }
+.cov-empty { margin: 20px 4px; color: #52606d; font-size: 18px; }
+
+.cov-board { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; margin-top: 16px; }
+.cov-panel { background: #ffffff; border: 1px solid #dfe5ec; border-radius: 14px; padding: 18px 16px;
+    box-shadow: 0 1px 3px rgba(16, 42, 67, .06); min-width: 0; }
+.cov-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px;
+    margin: 0 4px 14px; }
+.cov-panel-head h2 { margin: 0; font-size: 28px; }
+.cov-detail-line { color: #52606d; font-weight: 600; }
+.cov-stations { margin: 4px 0 0; color: #52606d; font-size: 17px; }
+.cov-alert { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
+    background: #fdebd3; color: #9a4a00; font-weight: 700; }
+.cov-alert .icon { width: 20px; height: 20px; color: #b45309; }
+.cov-alert.ok { background: #e3f2e6; color: #1e5b2b; }
+.cov-alert.ok .icon { color: #1e7a3a; }
+.cov-alert.grey { background: #eef0f2; color: #52606d; }
+.cov-alert.grey .icon { color: #52606d; }
+
+.cov-line-name { margin: 14px 4px 6px; font-size: 15px; color: #52606d; text-transform: none; }
+.cov-line-name:first-child { margin-top: 0; }
+.cov-row { display: flex; align-items: center; gap: 14px; min-height: 64px; margin: 0 0 10px; padding: 8px 18px;
+    border: 1px solid #dfe5ec; border-radius: 10px; background: #ffffff; color: #102a43; text-decoration: none; }
+.cov-row:hover { border-color: #9fb3c8; background: #f7f9fc; }
+.cov-row.on { background: #e6eef8; border-color: #6c9bd8; }
+.cov-row > .icon { width: 24px; height: 24px; flex: none; color: #334e68; }
+.cov-row-name { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cov-row .badge.critical::before { display: none; }
+.cov-row-count { flex: none; min-width: 120px; padding-left: 16px; border-left: 1px solid #d5dce6; color: #334e68; }
+.cov-row.short .cov-row-count { color: #9a4a00; font-weight: 700; }
+
+.cov-group { display: flex; align-items: center; gap: 10px; margin: 6px 4px 12px; font-size: 22px; }
+.cov-group .icon, .cov-supervised > summary > .icon:first-child { width: 26px; height: 26px; color: #334e68; }
+.cov-none { margin: 0 4px 14px; }
+.cov-person { margin: 0 0 12px; }
+.cov-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 18px;
+    border: 1px solid #dfe5ec; border-radius: 10px 10px 0 0; background: #ffffff; }
+.cov-card > .icon { width: 26px; height: 26px; color: #334e68; }
+.cov-name { font-weight: 700; font-size: 19px; color: #102a43; text-decoration: none; }
+.cov-name:hover { text-decoration: underline; }
+.cov-card .cov-sep { align-self: auto; height: 28px; }
+.cov-level { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px;
+    border-radius: 999px; font-weight: 700; background: #e4e7eb; color: #3e4c59; }
+.cov-level.lvl-O, .cov-level.lvl-U { background: #dff3e5; color: #0f5132; }
+.cov-level.lvl-L { background: #fff1c2; color: #7a5200; }
+.cov-where { color: #334e68; margin-left: auto; }
+.cov-person.away .cov-name { color: #334e68; }
+.cov-more { border: 1px solid #dfe5ec; border-top: 0; border-radius: 0 0 10px 10px; background: #f7f9fc; }
+.cov-more > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 18px;
+    cursor: pointer; list-style: none; font-size: 17px; }
+.cov-more > summary::-webkit-details-marker, .cov-supervised > summary::-webkit-details-marker { display: none; }
+.cov-more > summary .icon, .cov-supervised > summary .icon:last-child { transition: transform .15s; }
+.cov-more[open] > summary .icon, .cov-supervised[open] > summary .icon:last-child { transform: rotate(180deg); }
+.cov-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 20px;
+    margin: 0; padding: 4px 18px 14px; }
+.cov-facts dt { font-size: 13px; color: #52606d; }
+.cov-facts dd { margin: 2px 0 0; font-weight: 600; }
+.cov-supervised { margin-top: 16px; border: 1px solid #dfe5ec; border-radius: 10px; }
+.cov-supervised > summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 18px;
+    cursor: pointer; list-style: none; font-weight: 700; font-size: 22px; }
+.cov-supervised > summary > span { flex: 1 1 auto; }
+.cov-supervised[open] { padding-bottom: 6px; }
+.cov-supervised[open] > summary { margin-bottom: 6px; }
+.cov-supervised .cov-person, .cov-supervised .cov-none { margin-left: 12px; margin-right: 12px; }
+
+@media (max-width: 899px) {
+    .cov-board { grid-template-columns: minmax(0, 1fr); }
+    .cov-present { margin-left: 0; }
+}
+@media (min-width: 1000px) and (min-height: 600px) {
+    body.fit-screen .cov-board { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    body.fit-screen .cov-list { display: flex; flex-direction: column; min-height: 0; }
+    body.fit-screen .cov-list-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 2px; }
+    body.fit-screen .cov-detail-wrap { min-height: 0; overflow: auto; }
+    body.fit-screen .cov-head, body.fit-screen .cov-title { flex: none; }
+}
+/* Roster (owner, 2026-12-04): every section card folds (js/section-fold.js); Present above
+   Absent in one narrow column. */
+.section-head.foldable { cursor: pointer; }
+.section-fold { margin-left: auto; display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #334e68; cursor: pointer; }
+.section-fold:hover { background: #e6eef8; }
+.section-fold .icon { width: 22px; height: 22px; transition: transform .15s; }
+.roster-section.folded .section-fold .icon { transform: rotate(-90deg); }
+.roster-section.folded > .section-body { display: none; }
+.att-buttons { display: inline-flex; flex-direction: column; gap: 4px; vertical-align: middle; }
+.att-buttons .button { width: 100%; margin: 0; }
+.att-buttons form { display: block; }
+/* Roster (owner, 2026-12-04): attendance in the section's head, seen when folded. */
+.section-status { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.section-status .badge { display: inline-flex; align-items: center; gap: 5px; }
+.section-status .badge .icon { width: 16px; height: 16px; margin: 0; }
+/* Roster marked "won't start now" (owner's design, 2026-12-04): one white card, picture,
+   what to do, and the button on the right. */
+.paused-card { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; margin: 14px 0;
+    padding: 22px 28px; background: #ffffff; border: 1px solid #d5dce6; border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(16, 42, 67, .06); }
+.paused-icon .icon { width: 64px; height: 64px; stroke-width: 1.4; color: #102a43; }
+.paused-text { flex: 1 1 340px; display: flex; flex-direction: column; gap: 4px; color: #334e68; font-size: 18px; }
+.paused-text strong { color: #102a43; font-size: 24px; margin-bottom: 4px; }
+.paused-form { margin: 0; }
+.paused-form .button { display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 28px;
+    font-size: 19px; font-weight: 700; }
+.paused-form .button .icon { width: 22px; height: 22px; margin: 0; }
+/* Home: no overdue rosters, empty spots or absences (owner, 2026-12-04). */
+.attention-ok { display: flex; align-items: center; gap: 16px; margin: 0 0 18px; padding: 16px 22px;
+    background: #e8f5ec; border: 1px solid #a9d8b6; border-left: 6px solid #1e7a3a; border-radius: 12px; }
+.attention-ok-icon .icon { width: 36px; height: 36px; color: #1e7a3a; }
+.attention-ok h2 { margin: 0 0 2px; font-size: 22px; color: #1e5b2b; }
+.attention-ok p { margin: 0; color: #2f4f3a; }
+/* Tablets (owner, 2026-12-04: on an iPad the ADMIN menu wrapped onto 2 rows): tighter
+   menu up to 1400 px; below 1100 px the headings show their icon only (the name is the
+   tooltip and is still read by screen readers), and the "me" menu shows the person icon. */
+@media (max-width: 1400px) {
+    .topbar { gap: 4px 10px; }
+    .nav { gap: 2px 4px; }
+    .nav > .nav-home,
+    .nav > .nav-group > summary { gap: 6px; padding: 5px 9px; font-size: 15px; }
+    .brand { gap: 8px; }
+    .brand-logo { width: 96px; }
+    .brand-name { padding-left: 8px; font-size: 17px; }
+    .user-menu > summary .nav-text { display: inline-block; max-width: 130px; overflow: hidden;
+        text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+}
+@media (max-width: 1099px) {
+    .nav .nav-text,
+    .user-menu > summary .nav-text {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    .nav > .nav-home,
+    .nav > .nav-group > summary { padding: 6px 10px; }
+    .user-menu > summary .icon { margin-right: 0; }
+}
+/* Paused roster, "won't start now" (owner, 2026-12-04): super light green everywhere it shows:
+   the card on the roster page, the "Not running" tag and the line's box on area pictures. */
+.paused-card { background: #effaf2; border-color: #bfe5cb; }
+.badge.paused { display: inline-flex; align-items: center; gap: 5px; background: #e6f6ea; color: #1e6b34;
+    border: 1px solid #bfe5cb; }
+.badge.paused .icon { width: 15px; height: 15px; margin: 0; }
+.layout-spot.line-spot.paused:not(.shape):not(.dim):not(.lit):not(:hover) { background: rgba(120, 205, 145, 0.22);
+    border-color: #8fd1a4; }
+.layout-spot.paused:not(.dim):not(.lit) .spot-shape polygon { fill: rgba(120, 205, 145, 0.22); stroke: #8fd1a4; }
+.layout-spot.line-spot.paused:not(.dim) .spot-label { background: #4caf6e; }
+.layout-spot .spot-status.off { background: #6cc287; }
+/* Attendance list (owner, 2026-12-05; roster/attendance.jsp): one card per roster, one row
+   per person with big Present / Absent buttons for floor tablets. */
+.att-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 18px; }
+.att-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+    background: #eef3fb; color: #1d4e89; font-weight: 600; text-decoration: none; }
+.att-chip .icon { width: 16px; height: 16px; margin: 0; }
+.att-chip.present { background: #e6f6ea; color: #1e6b34; }
+.att-chip.free { background: #fff6d6; color: #6b4e00; }
+.att-filter { flex: 1 1 240px; max-width: 360px; margin-left: auto; }
+.att-line { background: #ffffff; border: 1px solid #d5dce6; border-radius: 14px; padding: 14px 18px; margin: 0 0 16px;
+    box-shadow: 0 1px 3px rgba(16, 42, 67, .06); scroll-margin-top: 90px; }
+.att-line-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.att-line-head h2 { margin: 0; font-size: 20px; }
+.att-counts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.att-line-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.att-line-actions .button .icon { width: 18px; height: 18px; }
+.att-free { background: #fffdf5; }
+.att-people { list-style: none; margin: 12px 0 0; padding: 0; }
+.att-person { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0;
+    border-top: 1px solid #eef1f5; }
+.att-who { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }
+.att-who .hint .icon { width: 14px; height: 14px; margin: 0 4px 0 0; vertical-align: -2px; }
+.att-status .badge .icon { width: 15px; height: 15px; margin: 0 4px 0 0; }
+.att-tap { display: flex; gap: 8px; }
+.att-tap .button { min-width: 112px; min-height: 48px; font-size: 17px; }
+.att-person.is-present .att-who strong { color: #1e6b34; }.att-home { margin: 0 0 16px; }
+.att-home.done .attention-icon { color: #1e8e3e; }
+
+/* Layout report (owner, 2026-12-05; admin/layout-print.jsp): one line per printed page, landscape. */
+.layout-print-page { margin: 24px 0 32px; padding-top: 16px; border-top: 2px solid #d9e2ec; }
+.layout-print-page h2 { margin: 0 0 4px; }
+.layout-print-table { margin-top: 8px; }
+.layout-print-table td { vertical-align: top; }
+@page layouts { size: landscape; margin: 10mm; }
+@media print {
+    .layout-print { page: layouts; }
+    .layout-print-page { border-top: 0; margin: 0; padding: 0; }
+    .layout-print-page:not(:first-of-type) { break-before: page; page-break-before: always; }
+    .layout-print .layout-map.line .layout-img { max-height: 120mm; max-width: 100%; }
+    .layout-print .layout-legend, .layout-print .layout-card { display: none; }
+    .layout-print .layout-spot, .layout-print .spot-shape polygon, .layout-print .badge,
+    .layout-print .critical-mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .layout-print-table { font-size: 9pt; }
+    .layout-print-table tr { break-inside: avoid; page-break-inside: avoid; }
+}

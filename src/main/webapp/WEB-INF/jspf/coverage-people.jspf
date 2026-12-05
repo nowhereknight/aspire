@@ -1,0 +1,44 @@
+<%-- Coverage finder (owner's design, 2026-12-04): one card per person who can cover a section,
+     then "Qualification & experience" to open. Set "list" (CoverageService.Candidate list)
+     and "emptyText" (shown when the list is empty). Needs the "ic" taglib. --%>
+<c:choose>
+    <c:when test="${empty list}"><p class="hint cov-none"><c:out value="${emptyText}"/></p></c:when>
+    <c:otherwise>
+        <c:forEach items="${list}" var="w">
+            <div class="cov-person${w.present ? '' : ' away'}">
+                <div class="cov-card">
+                    <ic:icon name="user"/>
+                    <a class="cov-name" href="<c:url value='/certs/worker'><c:param name='id' value='${w.employeeId}'/></c:url>"><c:out value="${w.name}"/></a>
+                    <span class="cov-level lvl-${w.levelCode}" title="<c:out value="${w.qualified ? '' : t['coverage.withSupervision']}"/>"><c:out value="${w.levelCode}"/></span>
+                    <span class="cov-sep" aria-hidden="true"></span>
+                    <c:choose>
+                        <c:when test="${w.present}"><span class="badge green"><c:out value="${t['coverage.atWorkChip']}"/></span></c:when>
+                        <c:otherwise><span class="badge grey"><c:out value="${t['coverage.notHere']}"/></span></c:otherwise>
+                    </c:choose>
+                    <span class="cov-sep" aria-hidden="true"></span>
+                    <span class="cov-where">
+                        <c:choose>
+                            <c:when test="${w.onThisSection}"><span class="badge blue"><c:out value="${t['coverage.alreadyHere']}"/></span></c:when>
+                            <c:when test="${w.free}"><c:out value="${t['coverage.noRoster']}"/></c:when>
+                            <c:otherwise>
+                                <c:forEach items="${w.placedOn}" var="pl" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${pl}"/></c:forEach>
+                                <c:if test="${w.onCritical}"> <span class="critical-mark" title="<c:out value="${t['structure.critical']}"/>"></span></c:if>
+                            </c:otherwise>
+                        </c:choose>
+                    </span>
+                </div>
+                <details class="cov-more">
+                    <summary><ic:icon name="chevron-down"/><c:out value="${t['coverage.experience']}"/></summary>
+                    <dl class="cov-facts">
+                        <div><dt><c:out value="${t['certs.level']}"/></dt><dd><c:out value="${w.levelCode}"/><c:if test="${not w.qualified}"> (<c:out value="${t['coverage.withSupervision']}"/>)</c:if></dd></div>
+                        <div><dt><c:out value="${t['coverage.expiresLabel']}"/></dt><dd class="${w.expiringSoon ? 'warn-text' : ''}"><c:out value="${empty w.expiresOnText ? '-' : w.expiresOnText}"/></dd></div>
+                        <div><dt><c:out value="${t['users.col.shift']}"/></dt><dd><c:out value="${empty w.shiftCode ? '-' : w.shiftCode}"/></dd></div>
+                        <div><dt><c:out value="${t['coverage.clockIn']}"/></dt><dd><c:out value="${empty w.clockIn ? '-' : ui:ampm(t, w.clockIn)}"/></dd></div>
+                        <div><dt><c:out value="${t['coverage.lastWorked']}"/></dt><dd><c:out value="${empty w.lastDayText ? '-' : w.lastDayText}"/></dd></div>
+                        <div><dt><c:out value="${t['coverage.days']}"/></dt><dd><c:out value="${w.days}"/></dd></div>
+                    </dl>
+                </details>
+            </div>
+        </c:forEach>
+    </c:otherwise>
+</c:choose>

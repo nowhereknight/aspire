@@ -1,0 +1,18 @@
+# Build output (mvn package makes it again)
+target/
+
+# Local databases, backups and logs (never in the repository)
+*.mv.db
+*.trace.db
+*.lock.db
+*.log
+
+# Editor / tool settings that belong to one PC
+.vscode/
+.idea/
+*.iml
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+desktop.ini

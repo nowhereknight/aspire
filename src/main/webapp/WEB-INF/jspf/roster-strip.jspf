@@ -1,0 +1,66 @@
+<%-- The roster's alert strip, inside the header panel (owner's picture, 2026-12-04; was a red
+     strip under the title, owner's design 2026-12-03). White box: "People: n" | yellow chips
+     "4 unfilled positions" (empty spots), "2 employees absent", shared crew idle | yellow
+     flags, questionnaires | "View issues" (the sections, as links) | the clock-in report on
+     the right. Yellow, not red (owner, 2026-12-04: less red). Included by roster/roster.jsp
+     for a roster that is started and running. --%>
+<c:set var="hasIssues" value="${v.emptyCount + v.absentCount > 0 or v.idle}"/>
+<div class="roster-strip" role="${hasIssues ? 'alert' : 'status'}">
+    <span class="strip-item"><ic:icon name="users"/><c:out value="${t['roster.people']}"/>: <strong><c:out value="${v.headcount}"/></strong></span>
+    <c:choose>
+        <c:when test="${hasIssues}">
+            <span class="strip-item strip-chips">
+                <c:if test="${v.emptyCount > 0}"><span class="strip-chip empty"><ic:icon name="square-dashed"/><c:out value="${ui:fmt1(t, v.emptyCount == 1 ? 'home.attUnfilledOne' : 'home.attUnfilled', v.emptyCount)}"/></span></c:if>
+                <c:if test="${v.absentCount > 0}"><span class="strip-chip absent"><ic:icon name="user-minus"/><c:out value="${ui:fmt1(t, v.absentCount == 1 ? 'home.attAbsentOne' : 'home.attAbsent', v.absentCount)}"/></span></c:if>
+                <c:if test="${v.idle}"><span class="strip-chip empty"><ic:icon name="flag"/><c:out value="${t['roster.crewIdleTitle']}"/></span></c:if>
+            </span>
+        </c:when>
+        <c:otherwise><span class="strip-item ok"><ic:icon name="check"/><c:out value="${t['roster.allStaffed']}"/></span></c:otherwise>
+    </c:choose>
+    <c:if test="${v.yellowCount > 0}"><span class="strip-item yellow"><ic:icon name="triangle-alert"/><c:out value="${t['roster.yellowFlags']}"/>: <strong><c:out value="${v.yellowCount}"/></strong></span></c:if>
+    <c:if test="${v.questionnaires > 0}">
+        <span class="strip-item${v.questionnairesOpen > 0 ? ' yellow' : ''}">
+            <a href="<c:url value='/roster/questionnaires'><c:param name='roster' value='${v.day.rosterId}'/></c:url>"><c:out value="${t['eval.title']}"/></a>:
+            <strong><c:out value="${ui:fmt2(t, 'eval.openOf', v.questionnairesOpen, v.questionnaires)}"/></strong>
+        </span>
+    </c:if>
+    <%-- Alert (owner, 2026-11-30): any empty spot or anyone absent, with links to the sections. --%>
+    <c:if test="${hasIssues}">
+        <details class="issues-menu">
+            <summary><c:out value="${t['roster.viewIssues']}"/></summary>
+            <div class="issues-panel">
+                <ul>
+                    <%-- Shared crew (Phase 7): nobody on any line of the roster at these times. --%>
+                    <c:if test="${v.idle}">
+                        <li><c:out value="${t['roster.crewIdleTitle']}"/>:
+                            <c:forEach items="${v.idleTimes}" var="it" varStatus="st"><c:if test="${not st.first}">, </c:if><span class="badge yellow"><c:out value="${ui:ampm(t, it.fromText)}"/>&ndash;<c:out value="${ui:ampm(t, it.toText)}"/></span></c:forEach></li>
+                    </c:if>
+                    <%-- Forklift drivers (owner, 2026-12-04). --%>
+                    <c:forEach items="${v.drivers}" var="ds">
+                        <c:if test="${ds.emptySpot or ds.absentCount > 0}">
+                            <li><a href="#drivers"><c:out value="${t['drivers.cardTitle']}"/><c:if test="${fn:length(v.drivers) > 1}"> (<c:out value="${ds.lineName}"/>)</c:if></a>:
+                                <c:if test="${ds.emptySpot}"><span class="badge yellow"><c:out value="${t['drivers.noDriverAt']}"/></span></c:if>
+                                <c:if test="${ds.absentCount > 0}"><c:if test="${ds.emptySpot}"> &middot; </c:if><c:out value="${ui:fmt1(t, 'roster.absentHere', ds.absentCount)}"/></c:if>
+                            </li>
+                        </c:if>
+                    </c:forEach>
+                    <c:forEach items="${v.sections}" var="b">
+                        <c:if test="${b.emptySpot or b.absentCount > 0}">
+                            <%-- Shared crews: the section may be on another line's tab. --%>
+                            <c:set var="secHref" value="#section-${b.section.sectionId}"/>
+                            <c:if test="${v.shared and b.unitLineId != v.tabLineId}">
+                                <c:set var="secHref"><c:out value='${rosterBase}'/>&amp;date=<c:out value='${v.dateText}'/>&amp;tab=<c:out value='${b.unitLineId}'/>#section-<c:out value='${b.section.sectionId}'/></c:set>
+                            </c:if>
+                            <li><a href="${secHref}"><c:out value="${b.label}"/></a>:
+                                <c:if test="${b.emptySpot}"><span class="badge yellow"><c:out value="${t['roster.emptyAt']}"/></span></c:if>
+                                <c:if test="${b.absentCount > 0}"><c:if test="${b.emptySpot}"> &middot; </c:if><c:out value="${ui:fmt1(t, 'roster.absentHere', b.absentCount)}"/></c:if>
+                            </li>
+                        </c:if>
+                    </c:forEach>
+                </ul>
+            </div>
+        </details>
+    </c:if>
+    <%-- Clock-ins (Phase 5): people clocked in but on no roster (GREY flag). --%>
+    <span class="strip-right"><%@ include file="/WEB-INF/jspf/clock-ins.jspf" %></span>
+</div>

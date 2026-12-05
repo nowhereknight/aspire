@@ -1,0 +1,11 @@
+Line code,Line name,Parent line code,Section code,Section name,Station code,Station name
+FA1,Front axle line 1,,WELD,Welding,W1,Robot weld 1
+FA1,Front axle line 1,,WELD,Welding,W2,Robot weld 2
+FA1,Front axle line 1,,ASSY,Assembly,A1,Press fit
+FA1,Front axle line 1,,ASSY,Assembly,A2,Torque check
+FA1,Front axle line 1,,ASSY,Assembly,A3,Visual inspection
+FA1-SUB,Front axle 1 sub-assembly,FA1,BRKT,Bracket sub-assembly,B1,Bracket press
+FA1-SUB,Front axle 1 sub-assembly,FA1,BRKT,Bracket sub-assembly,B2,Bracket weld
+RA2,Rear axle line 2,,MACH,Machining,M1,CNC 1
+RA2,Rear axle line 2,,MACH,Machining,M2,CNC 2
+RA2,Rear axle line 2,,PACK,"Packing, final",P1,Label and pack

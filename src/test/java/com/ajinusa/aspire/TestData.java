@@ -1,0 +1,114 @@
+package com.ajinusa.aspire;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+
+import javax.sql.DataSource;
+
+/** Test helper: inserts fake employees and lines, and counts rows. */
+public final class TestData {
+
+    private TestData() {
+    }
+
+    /** Inserts an employee and returns their employee_id. passwordHash may be null. */
+    public static long employee(DataSource ds, String associateId, String role, String status, String passwordHash)
+            throws SQLException {
+        try (Connection c = ds.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO employee (associate_id, last_name, first_name, role_code, status, password_hash) "
+                     + "VALUES (?, ?, ?, ?, ?, ?)", new String[] {"EMPLOYEE_ID"})) {
+            ps.setString(1, associateId);
+            ps.setString(2, "Test" + associateId);
+            ps.setString(3, "Person");
+            ps.setString(4, role);
+            ps.setString(5, status);
+            ps.setString(6, passwordHash);
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    /**
+     * Makes svId the supervisor of area "name" (created if new) on this shift, and puts
+     * the given lines in that area. Areas are what give an SV their lines. The SV is
+     * put on that shift too (an area's SV only counts while they work its shift).
+     */
+    public static void area(DataSource ds, String name, String shift, long svId, long... lineIds) throws SQLException {
+        exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, svId);
+        if (one(ds, "SELECT area_id FROM area WHERE name = ?", name) == null) {
+            exec(ds, "INSERT INTO area (name) VALUES (?)", name);
+        }
+        long areaId = Long.parseLong(one(ds, "SELECT area_id FROM area WHERE name = ?", name));
+        exec(ds, "DELETE FROM area_supervisor WHERE area_id = ? AND shift_code = ?", areaId, shift);
+        exec(ds, "INSERT INTO area_supervisor (area_id, shift_code, employee_id) VALUES (?, ?, ?)", areaId, shift, svId);
+        for (long lineId : lineIds) {
+            exec(ds, "UPDATE line SET area_id = ? WHERE line_id = ?", areaId, lineId);
+        }
+    }
+
+    /** Runs one statement with parameters. */
+    public static void exec(DataSource ds, String sql, Object... params) throws SQLException {
+        try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            ps.executeUpdate();
+        }
+    }
+
+    /** First column of the first row of a query, as a string (null if no row). */
+    public static String one(DataSource ds, String sql, Object... params) throws SQLException {
+        try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    /** A count query's result. */
+    public static int count(DataSource ds, String sql, Object... params) throws SQLException {
+        return Integer.parseInt(one(ds, sql, params));
+    }
+
+    /** A drawn signature as the signature box sends it ("data:image/png;base64,..."). */
+    public static String signature() {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(600, 200,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setColor(new java.awt.Color(16, 42, 67));
+        g.setStroke(new java.awt.BasicStroke(3f));
+        g.drawLine(40, 150, 200, 40);
+        g.drawLine(200, 40, 320, 160);
+        g.drawLine(320, 160, 540, 60);
+        g.dispose();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(img, "png", out);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+    }
+
+    /** An empty (nothing drawn) signature box. */
+    public static String emptySignature() {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(600, 200,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try {
+            javax.imageio.ImageIO.write(img, "png", out);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+    }
+}

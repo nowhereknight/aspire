@@ -1,0 +1,28 @@
+<%-- Signature box (owner, 2026-12-01): sign with a finger or the mouse inside a form.
+     js/signature-pad.js sends the drawing as the hidden "signature" field when the form
+     is sent (nothing drawn = the form is not sent, a message says why).
+     Bundles: once this person has signed in this session, "Use the signature I drew
+     earlier" is ticked (field useSignature=1) and the box is hidden; untick it to sign
+     again. The server checks that the signature is this person's own.
+     Set before including (optional): sigLabel = the box's title. --%>
+<fieldset class="signature-field" data-signature-pad
+          data-msg-required="<c:out value="${t['cert.signRequired']}"/>">
+    <legend><c:out value="${empty sigLabel ? t['sign.title'] : sigLabel}"/></legend>
+    <c:if test="${not empty sessionScope.lastSignatureId}">
+        <label class="check signature-reuse">
+            <input type="checkbox" name="useSignature" value="1" checked data-use-last>
+            <c:out value="${t['sign.useLast']}"/>
+        </label>
+        <img class="signature-img signature-last" alt="<c:out value="${t['sign.title']}"/>"
+             src="<c:url value='/certs/signature'><c:param name='id' value='${sessionScope.lastSignatureId}'/></c:url>">
+    </c:if>
+    <div class="signature-box" data-pad-box>
+        <canvas class="signature-canvas" width="600" height="200" aria-label="<c:out value="${t['sign.here']}"/>"></canvas>
+        <div class="signature-actions">
+            <span class="hint"><c:out value="${t['sign.here']}"/></span>
+            <button type="button" class="button secondary small" data-pad-clear><c:out value="${t['sign.clear']}"/></button>
+        </div>
+    </div>
+    <p class="error signature-msg" role="alert" hidden></p>
+    <input type="hidden" name="signature" value="">
+</fieldset>

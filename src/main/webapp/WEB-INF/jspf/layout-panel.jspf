@@ -1,0 +1,36 @@
+<%-- Area pictures in one panel (owner, 2026-12-03): one picture at a time; a tab per
+     area picture to move between plant layouts (CKD, Main building ...), and Fit / - / +
+     to zoom (js/map-panel.js; 100% = the whole picture fits the panel). Set before including:
+       panelLayouts  list of LayoutService.Layout (area pictures)
+       panelNote     optional line of text under the tabs
+       layEdit, layStatus, layDate, layShift  as for layout-map.jspf --%>
+<section class="map-panel" data-map-panel>
+    <div class="map-panel-head">
+        <ic:icon name="map"/>
+        <c:choose>
+            <c:when test="${fn:length(panelLayouts) > 1}">
+                <div class="map-tabs" role="tablist" aria-label="<c:out value="${t['map.layouts']}"/>">
+                    <c:forEach items="${panelLayouts}" var="lay" varStatus="st">
+                        <button type="button" class="map-tab" role="tab" data-map-tab="${st.index}"
+                                aria-selected="${st.first ? 'true' : 'false'}"><c:out value="${lay.area.name}"/></button>
+                    </c:forEach>
+                </div>
+            </c:when>
+            <c:otherwise><strong class="map-title"><c:out value="${panelLayouts[0].area.name}"/></strong></c:otherwise>
+        </c:choose>
+        <div class="map-zoom">
+            <button type="button" class="map-zoom-button" data-zoom="fit"><c:out value="${t['map.fit']}"/></button>
+            <button type="button" class="map-zoom-button" data-zoom="out" aria-label="<c:out value="${t['map.zoomOut']}"/>"><ic:icon name="zoom-out"/></button>
+            <output class="map-zoom-value" aria-live="polite">100%</output>
+            <button type="button" class="map-zoom-button" data-zoom="in" aria-label="<c:out value="${t['map.zoomIn']}"/>"><ic:icon name="zoom-in"/></button>
+        </div>
+    </div>
+    <c:if test="${not empty panelNote}"><p class="hint map-note"><c:out value="${panelNote}"/></p></c:if>
+    <c:forEach items="${panelLayouts}" var="lay" varStatus="st">
+        <div class="map-scroll" data-map-page="${st.index}"${st.first ? '' : ' hidden'}>
+            <%@ include file="/WEB-INF/jspf/layout-map.jspf" %>
+        </div>
+    </c:forEach>
+</section>
+<script src="<c:url value='/js/layout-map.js'/>" defer></script>
+<script src="<c:url value='/js/map-panel.js'/>" defer></script>

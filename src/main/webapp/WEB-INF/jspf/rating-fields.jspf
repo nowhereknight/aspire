@@ -1,0 +1,15 @@
+<%-- The four rated items (Quality, Safety, Cycle time, Follows standard work), each
+     Good / OK / Needs work, all required. Asked on EVERY assessment and questionnaire
+     (owner, 2026-11-30). The page sets "items" and "ratings" (CertificationService). --%>
+<p class="hint"><c:out value="${t['eval.firstHelp']}"/></p>
+<c:forEach items="${items}" var="item">
+    <fieldset>
+        <legend><c:out value="${t['eval.item.'.concat(item)]}"/></legend>
+        <div class="rating-choices">
+            <c:forEach items="${ratings}" var="r">
+                <label class="check"><input type="radio" name="rating_${item}" value="${r}" required>
+                    <c:out value="${t['eval.rating.'.concat(r)]}"/></label>
+            </c:forEach>
+        </div>
+    </fieldset>
+</c:forEach>

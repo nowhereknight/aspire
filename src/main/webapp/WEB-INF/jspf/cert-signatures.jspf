@@ -1,0 +1,31 @@
+<%-- The two signatures of a certification (owner, 2026-12-01): the team leader's on the
+     assessment and the supervisor's on the approval. Set before including: c = a CertRow.
+     Certifications from before signatures were required say so instead of a picture. --%>
+<div class="cert-signatures">
+    <div class="cert-signature">
+        <%-- A supervisor who recorded the assessment signs it instead (owner, 2026-12-03). --%>
+        <c:set var="assessSigLabel" value="${c.assessSignedBySv ? t['sign.svAssess'] : t['sign.tl']}"/>
+        <p class="sig-role"><c:out value="${assessSigLabel}"/></p>
+        <c:choose>
+            <c:when test="${c.tlSigned}">
+                <img class="signature-img" alt="<c:out value="${assessSigLabel}"/>"
+                     src="<c:url value='/certs/signature'><c:param name='id' value='${c.tlSignatureId}'/></c:url>">
+                <p class="sig-who"><c:out value="${c.tlSignedBy}"/> &middot; <c:out value="${ui:ampm(t, c.tlSignedAtText)}"/></p>
+            </c:when>
+            <c:when test="${c.pending}"><p class="sig-missing"><span class="badge"><c:out value="${t['sign.waitingTl']}"/></span></p></c:when>
+            <c:otherwise><p class="sig-missing hint"><c:out value="${t['sign.none']}"/></p></c:otherwise>
+        </c:choose>
+    </div>
+    <div class="cert-signature">
+        <p class="sig-role"><c:out value="${t['sign.sv']}"/></p>
+        <c:choose>
+            <c:when test="${c.svSigned}">
+                <img class="signature-img" alt="<c:out value="${t['sign.sv']}"/>"
+                     src="<c:url value='/certs/signature'><c:param name='id' value='${c.svSignatureId}'/></c:url>">
+                <p class="sig-who"><c:out value="${c.svSignedBy}"/> &middot; <c:out value="${ui:ampm(t, c.svSignedAtText)}"/></p>
+            </c:when>
+            <c:when test="${c.pending}"><p class="sig-missing"><span class="badge"><c:out value="${t['sign.waitingSv']}"/></span></p></c:when>
+            <c:otherwise><p class="sig-missing hint"><c:out value="${t['sign.none']}"/></p></c:otherwise>
+        </c:choose>
+    </div>
+</div>
