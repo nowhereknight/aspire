@@ -1,0 +1,111 @@
+<%-- New-hire graphs (owner's picture, 2026-12-07), from "stats" (model.NewHireStats = the people shown,
+     same filters). Used on the printed report (with its heading) and folded on the New hires list
+     (set graphsInFold = true first: the fold's title is the heading). Plain HTML + CSS, no library.
+     Row of 4 white tiles (label, icon in a light square, big number, line under it; overdue = light red
+     tile, red number); then 3 cards: follow-ups by status (one full-width split bar per milestone,
+     Overdue / Due / Upcoming / Done, numbers centred, legend with "(0)" for an empty state), ratings
+     given (one row each with a count pill) and hires by month (blue columns, number above, month
+     under, the months covered as a sub-title). Hover = the browser tooltip with name and number. --%>
+<section class="hire-graphs" aria-label="<c:out value="${t['hire.graph.heading']}"/>">
+    <c:if test="${not graphsInFold}"><h2 class="hire-graphs-title"><c:out value="${t['hire.graph.heading']}"/></h2></c:if>
+    <div class="hire-tiles">
+        <div class="hire-tile">
+            <span class="hire-tile-icon"><ic:icon name="users"/></span>
+            <span class="hire-tile-label"><c:out value="${t['hire.stat.people']}"/></span>
+            <strong class="hire-tile-value"><c:out value="${stats.people}"/></strong>
+        </div>
+        <div class="hire-tile">
+            <span class="hire-tile-icon"><ic:icon name="graduation-cap"/></span>
+            <span class="hire-tile-label"><c:out value="${t['hire.stat.trained']}"/></span>
+            <strong class="hire-tile-value"><c:out value="${stats.trained}"/></strong>
+            <span class="hire-tile-sub"><c:out value="${ui:fmt2(t, 'hire.stat.percentOf', stats.trainedPercent, stats.people)}"/></span>
+        </div>
+        <div class="hire-tile ${stats.overdue > 0 ? 'alert' : ''}">
+            <span class="hire-tile-icon"><ic:icon name="clock-alert"/></span>
+            <span class="hire-tile-label"><c:out value="${t['hire.stat.overdue']}"/></span>
+            <strong class="hire-tile-value"><c:out value="${stats.overdue}"/></strong>
+            <span class="hire-tile-sub"><c:out value="${ui:fmt2(t, 'hire.stat.percentOfFollowups', stats.overduePercent, stats.followups)}"/></span>
+        </div>
+        <div class="hire-tile">
+            <span class="hire-tile-icon ok"><ic:icon name="circle-check"/></span>
+            <span class="hire-tile-label"><c:out value="${t['hire.stat.done']}"/></span>
+            <strong class="hire-tile-value"><c:out value="${stats.done}"/></strong>
+            <span class="hire-tile-sub"><c:out value="${ui:fmt2(t, 'hire.stat.countOf', stats.done, stats.followups)}"/></span>
+        </div>
+    </div>
+
+    <div class="hire-charts">
+        <%-- Follow-ups by status: one split bar per milestone. --%>
+        <figure class="hire-chart">
+            <figcaption><c:out value="${t['hire.graph.status']}"/><span class="hire-tile-icon"><ic:icon name="list-lines"/></span></figcaption>
+            <c:forEach items="${stats.milestones}" var="m">
+                <div class="seg-row">
+                    <span class="seg-label"><c:out value="${t['hire.followup.short.'.concat(m.milestone)]}"/></span>
+                    <div class="seg-bar" role="img" aria-label="<c:out value="${t['hire.followup.'.concat(m.milestone)]}"/>: <c:forEach items="${m.parts}" var="p" varStatus="st"><c:out value="${t['hire.state.'.concat(p.key)]}"/> ${p.count}${st.last ? '' : ', '}</c:forEach>">
+                        <c:forEach items="${m.parts}" var="p">
+                            <span class="seg seg-${fn:toLowerCase(p.key)}" data-size="${p.percent}" data-size-prop="flexBasis"
+                                  title="<c:out value="${t['hire.state.'.concat(p.key)]}"/>: ${p.count} (${p.rounded}%)"><c:if test="${p.roomy}">${p.count}</c:if></span>
+                        </c:forEach>
+                    </div>
+                </div>
+            </c:forEach>
+            <ul class="chart-legend">
+                <c:forEach items="${stats.legend}" var="k">
+                    <li><span class="swatch seg-${fn:toLowerCase(k.key)}"></span><c:out value="${t['hire.state.'.concat(k.key)]}"/><c:if test="${k.count == 0}"> (0)</c:if></li>
+                </c:forEach>
+            </ul>
+        </figure>
+
+        <%-- Ratings written by supervisors and team leaders: a count pill per rating. --%>
+        <figure class="hire-chart">
+            <figcaption><c:out value="${t['hire.graph.ratings']}"/><span class="hire-tile-icon"><ic:icon name="clipboard-star"/></span></figcaption>
+            <ul class="rating-list">
+                <c:forEach items="${stats.ratings}" var="r">
+                    <li><span><c:out value="${t['hire.rating.'.concat(r.key)]}"/></span>
+                        <span class="count-pill ${r.count > 0 ? 'rate-'.concat(fn:toLowerCase(r.key)) : ''}">${r.count}</span></li>
+                </c:forEach>
+            </ul>
+        </figure>
+
+        <%-- Hires per month (by hire date). --%>
+        <figure class="hire-chart">
+            <figcaption><span><c:out value="${t['hire.graph.months']}"/>
+                <c:if test="${not empty stats.firstMonth}">
+                    <span class="hire-chart-sub">
+                        <c:choose>
+                            <c:when test="${stats.firstMonth == stats.lastMonth}"><c:out value="${ui:datePattern(t, stats.firstMonth, 'plan.cal.monthTitle')}"/></c:when>
+                            <c:when test="${fn:substring(stats.firstMonth, 0, 4) == fn:substring(stats.lastMonth, 0, 4)}"><c:out value="${ui:datePattern(t, stats.firstMonth, 'hire.monthName')}"/>&ndash;<c:out value="${ui:datePattern(t, stats.lastMonth, 'plan.cal.monthTitle')}"/></c:when>
+                            <c:otherwise><c:out value="${ui:datePattern(t, stats.firstMonth, 'plan.cal.monthTitle')}"/>&ndash;<c:out value="${ui:datePattern(t, stats.lastMonth, 'plan.cal.monthTitle')}"/></c:otherwise>
+                        </c:choose>
+                    </span>
+                </c:if></span><span class="hire-tile-icon"><ic:icon name="calendar-days"/></span></figcaption>
+            <c:choose>
+                <c:when test="${empty stats.months}"><p class="hint"><c:out value="${t['hire.none']}"/></p></c:when>
+                <c:otherwise>
+                    <%-- Shift filter (owner, 2026-12-07): switches the columns in place (js/chart-sizes.js), no
+                         reload; the other blocks are hidden. Shown only when the people come from more than one shift. --%>
+                    <c:if test="${fn:length(stats.monthsByShift) > 1}">
+                        <label class="visually-hidden" for="month-shift"><c:out value="${t['plan.shift']}"/></label>
+                        <select id="month-shift" class="month-shift" data-month-shift>
+                            <option value="all"><c:out value="${t['plan.cal.allShifts']}"/></option>
+                            <c:forEach items="${shifts}" var="s">
+                                <c:if test="${not empty stats.monthsByShift[s.code]}"><option value="<c:out value='${s.code}'/>"><c:out value="${ui:local(t, s.name)}"/></option></c:if>
+                            </c:forEach>
+                            <c:if test="${not empty stats.monthsByShift.none}"><option value="none"><c:out value="${t['hire.noShift']}"/></option></c:if>
+                        </select>
+                    </c:if>
+                    <c:set var="monthKey" value="all"/>
+                    <c:set var="monthParts" value="${stats.months}"/>
+                    <%@ include file="/WEB-INF/jspf/hire-month-cols.jspf" %>
+                    <c:forEach items="${stats.monthsByShift}" var="byShift">
+                        <c:set var="monthKey" value="${byShift.key}"/>
+                        <c:set var="monthParts" value="${byShift.value}"/>
+                        <%@ include file="/WEB-INF/jspf/hire-month-cols.jspf" %>
+                    </c:forEach>
+                </c:otherwise>
+            </c:choose>
+        </figure>
+    </div>
+</section>
+<%-- Sizes are set by a script: the page allows no inline styles (Content-Security-Policy). --%>
+<script src="<c:url value='/js/chart-sizes.js'/>" defer></script>

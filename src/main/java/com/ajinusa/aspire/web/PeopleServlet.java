@@ -38,7 +38,9 @@ public class PeopleServlet extends BaseServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         CurrentUser user = user(req);
-        if (!(user.isTl() || user.isSv() || user.isAdmin())) {
+        // The Training Manager looks people up to record their certificates, and with HR adds
+        // people to new-hire training sessions (2026-12-05).
+        if (!(user.isTl() || user.isSv() || user.isAdmin() || user.isTraining() || user.isHr())) {
             resp.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }

@@ -245,6 +245,24 @@ class RosterServiceTest {
     }
 
     @Test
+    void aSectionWhoseStationNeedsATrainingTakesOnlyTrainedUOPeople() throws Exception {
+        // Owner, 2026-12-05: a station of S2 needs CO2 welding; the section's worker must hold it
+        // (valid) AND be U/O on the section, like a critical section.
+        TestData.exec(ds, "INSERT INTO station (section_id, station_code, name) VALUES (?, 'ST3', 'Station 3')", s2);
+        TestData.exec(ds, "INSERT INTO station_training (station_id, training_id) SELECT st.station_id, "
+                + "t.training_id FROM station st, training t WHERE st.station_code = 'ST3' AND t.code = 'CO2_WELDING'");
+        long r = rosters.start(user(tlDay), l1, DAY1, "DAY").getRosterId();
+        assertEquals("roster.trainedNotQualified", keyOf(() -> rosters.add(user(tlDay), r, "3002", null, s2)));
+        cert(w2, s2, "U", LocalDate.of(2027, 6, 1));
+        assertEquals("roster.missingTraining", keyOf(() -> rosters.add(user(tlDay), r, "3002", null, s2)));
+        assertTrue(rosters.findPeople("", r, s2).isEmpty()); // the pool = U/O AND trained: nobody yet
+        TestData.trainingCert(ds, w2, "CO2_WELDING", admin);
+        assertEquals(1, rosters.findPeople("", r, s2).size());
+        rosters.add(user(tlDay), r, "3002", null, s2);
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ? AND employee_id = ?", r, w2));
+    }
+
+    @Test
     void aCriticalSectionsBoxOffersOnlyItsCertifiedPeople() throws Exception {
         // Owner, 2026-12-03: the pool = people certified U/O there; none free = "certify someone first".
         long r = rosters.start(user(tlDay), l1, DAY1, "DAY").getRosterId();
@@ -434,6 +452,7 @@ class RosterServiceTest {
         // Another day is a different question: everyone is free there. (Another shift lists
         // only that shift's people, owner 2026-12-04: these three work days.)
         long next = rosters.start(user(tlDay), l1, DAY2, "DAY").getRosterId();
+        rosters.clear(user(tlDay), next); // it copied 3001 from DAY1 (owner, 2026-12-05)
         assertEquals("[3001, 3002, 3003]", ids(rosters.findPeople("300", next)));
         long night = rosters.start(user(tlNight), l1, DAY1, "NIGHT").getRosterId();
         assertEquals("[]", ids(rosters.findPeople("300", night)));
@@ -876,27 +895,31 @@ class RosterServiceTest {
     // ---------------------------------------------------------------- pre-fill
 
     @Test
-    void newDayIsPrefilledFromTheLastConfirmedRoster() throws Exception {
+    void newDayIsPrefilledFromTheLastRoster() throws Exception {
         long r = rosters.start(user(tlDay), l1, DAY1, "DAY").getRosterId();
+        // An empty roster is never copied (the line did not work with anyone).
+        assertNull(rosters.view(user(tlDay), l1, DAY2, "DAY").getPrefillFrom());
         rosters.add(user(tlDay), r, "3001", null, s1);
         long w4 = person("3004", "OPERATOR", "DAY");
         cert(w4, s1, "U", LocalDate.of(2027, 6, 1)); // S1 is critical: qualified people only
-        // w1 starts on S1, then moves to S2; w4 takes S1 (so S1 is never left without anyone).
-        rosters.rotate(user(tlDay), assignment(w1), "10:00", s2, "3004", null);
         rosters.add(user(tlDay), r, "3002", null, s2);
         rosters.add(user(tlDay), r, "3003", null, b1);
+        // A swap during the shift (owner, 2026-12-05: "unless workers have been swapped"):
+        // w1 goes from S1 to B1 at 10:00, w4 takes S1, w3 (on B1) leaves the line.
+        rosters.rotate(user(tlDay), assignment(w3), "10:00", null, null, null);
+        rosters.rotate(user(tlDay), assignment(w1), "10:00", b1, "3004", null);
 
-        // A draft is never copied.
-        assertNull(rosters.view(user(tlDay), l1, DAY2, "DAY").getPrefillFrom());
-        rosters.confirm(user(tlDay), r);
+        // Owner, 2026-12-05: no confirming; the last roster with people is copied, draft or not.
         assertEquals(DAY1, rosters.view(user(tlDay), l1, DAY2, "DAY").getPrefillFrom().getWorkDate());
 
-        // w2 left the company; section B1 was deactivated.
+        // w2 left the company. w1 worked (marked present), so B1 goes to w1, not to w3 (B1 takes
+        // one person; w3 was last there until 10:00).
         TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", w2);
-        TestData.exec(ds, "UPDATE section SET active_yn = 'N' WHERE section_id = ?", b1);
+        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
+                + "WHERE employee_id = ?", w1);
         RosterService.StartResult next = rosters.start(user(tlDay), l1, DAY2, "DAY");
-        assertEquals(2, next.getCopied()); // w1 and w4, each on the section they started on
-        assertEquals(2, next.getSkipped());
+        assertEquals(2, next.getCopied()); // w4 on S1, w1 on B1: where they were last
+        assertEquals(2, next.getSkipped()); // w2 (terminated), w3 (B1 is full)
         assertEquals(String.valueOf(s1), TestData.one(ds, "SELECT section_id FROM roster_assignment "
                 + "WHERE roster_id = ? AND employee_id = ?", next.getRosterId(), w4));
         long copy = id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? AND employee_id = ?",
@@ -904,8 +927,8 @@ class RosterServiceTest {
         assertEquals("COPIED", TestData.one(ds, "SELECT source FROM roster_assignment WHERE assignment_id = ?", copy));
         // A new day starts with everyone absent until the TL marks them present (2026-11-30).
         assertEquals("ABSENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE assignment_id = ?", copy));
-        // Each person once, whole shift, on the section where they started.
-        assertEquals(String.valueOf(s1), TestData.one(ds, "SELECT section_id FROM roster_assignment WHERE assignment_id = ?", copy));
+        // Each person once, whole shift, on the section where they were last.
+        assertEquals(String.valueOf(b1), TestData.one(ds, "SELECT section_id FROM roster_assignment WHERE assignment_id = ?", copy));
         assertEquals("720", TestData.one(ds, "SELECT slot_end FROM roster_assignment WHERE assignment_id = ?", copy));
         // The night shift does not copy the day shift.
         assertEquals(0, rosters.start(user(tlNight), l1, DAY2, "NIGHT").getCopied());
@@ -937,8 +960,10 @@ class RosterServiceTest {
         allPresent(r);
         rosters.confirm(user(tlDay), r);
 
-        assertEquals(1, rosters.startShiftRosters(DAY2, "DAY"));   // Line 1 only: Line 2 has no history
+        // Owner, 2026-12-05: EVERY line gets its roster (Line 2 has no history: empty).
+        assertEquals(2, rosters.startShiftRosters(DAY2, "DAY"));
         assertEquals(0, rosters.startShiftRosters(DAY2, "DAY"));   // already started: nothing twice
+        assertEquals(0, rosters.view(user(admin), l2, DAY2, "DAY").getHeadcount());
         RosterService.RosterView v = rosters.view(user(tlDay), l1, DAY2, "DAY");
         assertEquals(3, v.getHeadcount());
         assertEquals(3, v.getAbsentCount());                       // everyone absent until marked
@@ -947,7 +972,36 @@ class RosterServiceTest {
                 + "AND attendance = 'PRESENT'", r));               // yesterday's record unchanged
         assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_START' AND actor_id IS NULL")
                 .contains("started automatically at the shift start"));
-        assertEquals(0, rosters.startShiftRosters(DAY2, "NIGHT")); // no night history
+        assertEquals(2, rosters.startShiftRosters(DAY2, "NIGHT")); // no night history: both empty
+        assertEquals(0, rosters.view(user(tlNight), l1, DAY2, "NIGHT").getHeadcount());
+    }
+
+    @Test
+    void aRosterIsCompleteOnceEveryPlaceIsFilledAndEveryoneMarked() throws Exception {
+        // Owner, 2026-12-05: no "Confirm roster"; filled + attendance marked = not overdue.
+        // The test clock is in DAY2's day shift, past its deadline.
+        long r = rosters.start(user(tlDay), l1, DAY2, "DAY").getRosterId();
+        fillAll(rosters, r);
+        RosterService.RosterView v = rosters.view(user(tlDay), l1, DAY2, "DAY");
+        assertFalse(v.isDone());                       // everyone still "Attendance pending"
+        assertTrue(v.isLate());
+        assertEquals(0, rosters.recordDone(DAY2));     // nothing recorded yet
+        // Marked absent counts as marked; the place is still filled.
+        rosters.setAttendance(user(tlDay), assignment(w1), "PRESENT");
+        rosters.setAttendance(user(tlDay), assignment(w2), "PRESENT");
+        rosters.setAttendance(user(tlDay), assignment(w3), "ABSENT");
+        v = rosters.view(user(tlDay), l1, DAY2, "DAY");
+        assertTrue(v.isDone());
+        assertFalse(v.isLate());
+        assertEquals("DRAFT", v.getDay().getStatus());   // recorded by the every-minute check
+        assertEquals(1, rosters.recordDone(DAY2));
+        assertEquals(0, rosters.recordDone(DAY2));       // once
+        assertEquals("CONFIRMED", TestData.one(ds, "SELECT status FROM roster_day WHERE roster_id = ?", r));
+        assertNull(TestData.one(ds, "SELECT confirmed_by FROM roster_day WHERE roster_id = ?", r));
+        assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_CONFIRM'")
+                .contains("LATE"));
+        // Still the shift running: it can be cleared to start over.
+        assertEquals(3, rosters.clear(user(tlDay), r));
     }
 
     // ---------------------------------------------------------------- Phase 7
@@ -984,7 +1038,8 @@ class RosterServiceTest {
         // Ahead of time, before the roster exists: a roster marked not running is created.
         LocalDate day3 = DAY2.plusDays(1);
         assertEquals(0, rosters.markNotRunning(user(tlDay), l1, day3, "DAY"));
-        assertEquals(0, rosters.startShiftRosters(day3, "DAY")); // nothing started over it
+        assertEquals(1, rosters.startShiftRosters(day3, "DAY")); // Line 2 only: nothing started over Line 1's
+        assertTrue(rosters.view(user(tlDay), l1, day3, "DAY").getDay().isNotRunning());
         // "Runs after all": copied again from the last day the line ran (DAY1), not the day off.
         long r3 = rosters.view(user(tlDay), l1, day3, "DAY").getDay().getRosterId();
         RosterService.StartResult again = rosters.runsAfterAll(user(tlDay), r3);
@@ -1013,8 +1068,10 @@ class RosterServiceTest {
         long past = rosters.start(user(admin), l2, DAY1, "DAY").getRosterId();
         rosters.add(user(admin), past, "3003", null, t1);
         long running = rosters.start(user(admin), l2, DAY2, "DAY").getRosterId();
+        rosters.clear(user(admin), running); // it copied 3003 from DAY1 (owner, 2026-12-05)
         rosters.add(user(admin), running, "3001", null, t1);
         long later = rosters.start(user(admin), l2, DAY2.plusDays(1), "DAY").getRosterId();
+        rosters.clear(user(admin), later); // it copied the last roster with people (owner, 2026-12-05)
         rosters.add(user(admin), later, "3002", null, t1);
         rosters.clear(user(admin), running);
         assertTrue(structure.setCrewWith(admin, l2, l1, now));
@@ -1125,6 +1182,7 @@ class RosterServiceTest {
         long ended = rosters.start(user(tlDay), l1, DAY1, "DAY").getRosterId();
         rosters.add(user(tlDay), ended, "3003", null, t1);
         long r = rosters.start(user(tlDay), l1, DAY2, "DAY").getRosterId();
+        rosters.clear(user(tlDay), r); // it copied 3003 from DAY1 (owner, 2026-12-05)
         rosters.add(user(tlDay), r, "3001", null, s1);
         rosters.add(user(tlDay), r, "3002", null, t1);
 
@@ -1141,6 +1199,83 @@ class RosterServiceTest {
     }
 
     @Test
+    void moveOrSwapInOneStepAlsoBetweenTheMainLineAndASubline() throws Exception {
+        // Owner, 2026-12-05: an easier way to change people already placed. 9:00 = 150 min
+        // into the day shift (06:30).
+        TestClock clock = new TestClock(java.time.LocalDateTime.of(2026, 11, 24, 9, 0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant());
+        RosterService rs = new RosterService(ds, clock);
+        long r = rs.start(user(tlDay), l1, DAY2, "DAY").getRosterId();
+        rs.add(user(tlDay), r, "3002", null, s2);   // main line
+        rs.add(user(tlDay), r, "3003", null, b1);   // subline
+        rs.setAttendance(user(tlDay), id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? "
+                + "AND employee_id = ?", r, w2), "PRESENT");
+        long a2 = id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? AND employee_id = ?", r, w2);
+        long a3 = id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? AND employee_id = ?", r, w3);
+
+        // Whole shift: both sections take one person and are full; a swap still goes through.
+        RosterService.SwapResult swapped = rs.swap(user(tlDay), a2, b1, a3, true);
+        assertEquals(2, swapped.getMoved().size());
+        // Not certified on their new (non-critical) sections: the certify pop-up asks for both,
+        // as after "Add all" (owner, 2026-12-05).
+        assertEquals(2, rs.toCertify(r, swapped.getMoved()).size());
+        assertEquals(String.valueOf(b1), TestData.one(ds, "SELECT section_id FROM roster_assignment WHERE assignment_id = ?", a2));
+        assertEquals(String.valueOf(s2), TestData.one(ds, "SELECT section_id FROM roster_assignment WHERE assignment_id = ?", a3));
+        assertEquals(2, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r));
+
+        // A critical section takes qualified people only, also this way; nothing changes.
+        assertEquals("roster.criticalNotQualified", keyOf(() -> rs.swap(user(tlDay), a2, s1, null, false)));
+        // Moving onto a full section without swapping is refused.
+        assertEquals("roster.sectionFull", keyOf(() -> rs.swap(user(tlDay), a2, s2, null, true)));
+        assertEquals(2, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r));
+
+        // From now: the time before stays on record where they were; attendance goes with them.
+        rs.swap(user(tlDay), a2, s2, a3, false);
+        assertEquals(4, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? "
+                + "AND section_id = ? AND slot_end = 150", w2, b1));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? "
+                + "AND section_id = ? AND slot_start = 150 AND attendance = 'PRESENT'", w2, s2));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? "
+                + "AND section_id = ? AND slot_start = 150", w3, b1));
+        assertEquals("roster.swapSame", keyOf(() -> rs.swap(user(tlDay), a2, b1, null, false)));
+        // Not this user's roster: no.
+        assertEquals("roster.notAllowed", keyOf(() -> rs.swap(user(tlNight), a3, b1, null, true)));
+    }
+
+    @Test
+    void theAttendanceListIncludesForkliftDrivers() throws Exception {
+        // Owner, 2026-12-05: forklift drivers are marked on the attendance list too.
+        TestClock clock = new TestClock(java.time.LocalDateTime.of(2026, 11, 24, 9, 0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant());
+        RosterService rs = new RosterService(ds, clock);
+        AttendanceService att = new AttendanceService(ds, clock);
+        DriverService drv = new DriverService(ds, clock);
+        long d = person("4001", "OPERATOR", "DAY");
+        drv.addToPool(user(admin), null, d);
+        TestData.trainingCert(ds, d, "FORKLIFT", admin);
+        java.util.Map<String, Long> choice = new java.util.LinkedHashMap<String, Long>();
+        choice.put(l1 + ":DAY", d);
+        drv.saveAssignments(user(admin), choice);
+        long r = rs.start(user(tlDay), l1, DAY2, "DAY").getRosterId(); // the line's driver is placed
+
+        AttendanceService.Person driver = null;
+        for (AttendanceService.Person p : att.list(user(tlDay)).getPeople()) {
+            driver = p.isDriver() ? p : driver;
+        }
+        assertEquals(d, driver.getEmployeeId());
+        assertEquals("Line 1", driver.getLinesText());
+        assertTrue(driver.isPending());
+        assertTrue(driver.isEditable());
+        assertEquals(1, att.markAllPresent(user(tlDay), r));
+        boolean present = false;
+        for (AttendanceService.Person p : att.list(user(tlDay)).getPeople()) {
+            present |= p.isDriver() && p.isPresent();
+        }
+        assertTrue(present);
+    }
+
+    @Test
     void theAttendanceListMarksPeopleOnAndOffTheRosters() throws Exception {
         // Owner, 2026-12-05 (no ADP API): the TL/SV marks who is here, then shuffles manpower.
         TestClock clock = new TestClock(java.time.LocalDateTime.of(2026, 11, 24, 9, 0)
@@ -1151,6 +1286,10 @@ class RosterServiceTest {
         rs.add(user(tlDay), r, "3001", null, s1);
         rs.add(user(tlDay), r, "3002", null, s2);
 
+        // On no roster: only the day shift's assembly department is listed (owner, 2026-12-05).
+        long w4 = person("3004", "OPERATOR", "DAY");
+        TestData.exec(ds, "UPDATE employee SET department = 'AM Assembly' WHERE employee_id = ?", w3);
+        TestData.exec(ds, "UPDATE employee SET department = 'Maintenance' WHERE employee_id = ?", w4);
         AttendanceService.AttendanceList list = att.list(user(tlDay));
         AttendanceService.LineList line = null;
         for (AttendanceService.LineList l : list.getLines()) {
@@ -1165,6 +1304,10 @@ class RosterServiceTest {
             w3Free |= u.getEmployeeId() == w3;
         }
         assertTrue(w3Free);                                                     // on no roster yet
+        for (com.ajinusa.aspire.dao.AttendanceDao.Unplaced u : list.getUnplaced()) {
+            assertTrue(u.getEmployeeId() != w4);                                 // another department
+        }
+        assertEquals("error.invalidInput", keyOf(() -> att.markUnplaced(user(tlDay), w4, "PRESENT")));
 
         // Someone on no roster: the mark is kept, and goes with them when placed.
         att.markUnplaced(user(tlDay), w3, "PRESENT");

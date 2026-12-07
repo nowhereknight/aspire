@@ -10,7 +10,7 @@
 <script src="<c:url value='/js/password-toggle.js'/>" defer></script>
 <script src="<c:url value='/js/password-check.js'/>" defer></script>
 
-<h1><c:out value="${t['password.title']}"/></h1>
+<h1><ic:icon name="lock"/><c:out value="${t['password.title']}"/></h1>
 <p class="hint"><c:out value="${ui:fmt1(t, 'password.rules', 12)}"/></p>
 
 <form method="post" action="<c:url value='/account/password'/>" class="form narrow" autocomplete="off"

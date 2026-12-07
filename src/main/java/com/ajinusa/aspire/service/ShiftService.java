@@ -37,15 +37,19 @@ public class ShiftService {
         private final String startTime;
         private final String endTime;
         private final List<ShiftBreak> breaks;
+        private final boolean night;
 
-        ShiftView(ShiftOption shift, String startTime, String endTime, List<ShiftBreak> breaks) {
+        ShiftView(ShiftOption shift, String startTime, String endTime, List<ShiftBreak> breaks, boolean night) {
             this.shift = shift;
             this.startTime = startTime;
             this.endTime = endTime;
             this.breaks = breaks;
+            this.night = night;
         }
 
         public ShiftOption getShift() { return shift; }
+        /** True when the shift runs past midnight (moon icon; else sun). */
+        public boolean isNight() { return night; }
         public String getStartTime() { return startTime; }
         public String getEndTime() { return endTime; }
         public List<ShiftBreak> getBreaks() { return breaks; }
@@ -64,7 +68,20 @@ public class ShiftService {
                         end = t[2];
                     }
                 }
-                out.add(new ShiftView(s, start, end, dao.breaks(conn, s.getCode(), true)));
+                ShiftClock clock = dao.clock(conn, s.getCode());
+                out.add(new ShiftView(s, start, end, dao.breaks(conn, s.getCode(), true),
+                        clock != null && com.ajinusa.aspire.dao.PlanDao.isNight(clock)));
+            }
+        }
+        return out;
+    }
+
+    /** Shift code -> runs past midnight (pages show a moon for those, a sun for the others). */
+    public java.util.Map<String, Boolean> nightMap() throws SQLException {
+        java.util.Map<String, Boolean> out = new java.util.LinkedHashMap<String, Boolean>();
+        try (Connection conn = dataSource.getConnection()) {
+            for (String[] s : dao.shiftTimes(conn)) {
+                out.put(s[0], com.ajinusa.aspire.dao.PlanDao.isNight(ShiftClock.of(s[1], s[2])));
             }
         }
         return out;
@@ -104,6 +121,95 @@ public class ShiftService {
                         + b.getEndTime() + (b.isActive() ? "" : " (off)") + " -> " + names[0] + " " + start.trim()
                         + "-" + end.trim() + (active ? "" : " (off)"));
                 return null;
+            }
+        });
+    }
+
+    /** What the shift's table sends for one break. */
+    public static final class BreakEdit {
+        final long breakId;
+        final String nameEn;
+        final String nameEs;
+        final String nameKo;
+        final String start;
+        final String end;
+        final boolean active;
+
+        public BreakEdit(long breakId, String nameEn, String nameEs, String nameKo, String start, String end,
+                         boolean active) {
+            this.breakId = breakId;
+            this.nameEn = nameEn;
+            this.nameEs = nameEs;
+            this.nameKo = nameKo;
+            this.start = start;
+            this.end = end;
+            this.active = active;
+        }
+    }
+
+    /**
+     * Saves every break of one shift's table at once (owner's picture, 2026-12-07: one
+     * "Save day shift"). All or nothing; a problem names the break. Only changed breaks are
+     * written and audited. Returns how many changed.
+     */
+    public int saveShift(final long actorId, final String shiftCode, final List<BreakEdit> edits) throws SQLException {
+        return Tx.run(dataSource, new Tx.Work<Integer>() {
+            @Override
+            public Integer run(Connection conn) throws SQLException {
+                int changed = 0;
+                for (BreakEdit e : edits) {
+                    ShiftBreak b = dao.findBreak(conn, e.breakId);
+                    if (b == null || !b.getShiftCode().equals(shiftCode)) {
+                        throw new UserException("error.invalidInput");
+                    }
+                    String[] names;
+                    try {
+                        names = names(e.nameEn, e.nameEs, e.nameKo);
+                        checkTimes(conn, shiftCode, e.start, e.end);
+                    } catch (UserException problem) {
+                        throw new UserException("shifts.breakProblem", b.getName().get("en"), problem.getMsg());
+                    }
+                    String start = e.start.trim();
+                    String end = e.end.trim();
+                    if (names[0].equals(b.getName().get("en")) && names[1].equals(b.getName().get("es"))
+                            && names[2].equals(b.getName().get("ko")) && start.equals(b.getStartTime())
+                            && end.equals(b.getEndTime()) && e.active == b.isActive()) {
+                        continue;
+                    }
+                    dao.updateBreak(conn, b.getBreakId(), names[0], names[1], names[2], start, end, e.active);
+                    auditDao.log(conn, actorId, null, "SHIFT_BREAK_UPDATE", "SHIFT_BREAK", b.getBreakId(),
+                            "Shift " + shiftCode + ": break " + b.getName().get("en") + " " + b.getStartTime() + "-"
+                            + b.getEndTime() + (b.isActive() ? "" : " (off)") + " -> " + names[0] + " " + start
+                            + "-" + end + (e.active ? "" : " (off)"));
+                    changed++;
+                }
+                return changed;
+            }
+        });
+    }
+
+    /**
+     * Deletes a break window (owner, 2026-12-07). Refused when a roster ran through it
+     * (roster_break_run: part of that day's record): untick "In use" instead. Audited.
+     * Returns the break's English name.
+     */
+    public String deleteBreak(final long actorId, final long breakId) throws SQLException {
+        return Tx.run(dataSource, new Tx.Work<String>() {
+            @Override
+            public String run(Connection conn) throws SQLException {
+                ShiftBreak b = dao.findBreak(conn, breakId);
+                if (b == null) {
+                    throw new UserException("error.notFound.text");
+                }
+                String name = b.getName().get("en");
+                if (dao.breakUsed(conn, breakId)) {
+                    throw new UserException("shifts.breakUsed", name);
+                }
+                dao.deleteBreak(conn, breakId);
+                auditDao.log(conn, actorId, null, "SHIFT_BREAK_DELETE", "SHIFT_BREAK", breakId,
+                        "Shift " + b.getShiftCode() + ": break " + name + " " + b.getStartTime() + "-"
+                        + b.getEndTime() + (b.isActive() ? "" : " (off)") + " deleted");
+                return name;
             }
         });
     }

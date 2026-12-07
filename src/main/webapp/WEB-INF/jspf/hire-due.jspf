@@ -1,0 +1,88 @@
+<%-- "New-hire follow-ups" (owner, 2026-12-07): a call to action on the home page when this TL / SV has
+     30 / 60 / 90-day follow-ups to write (HomeServlet sets hireDue = HireService.dueList, only the
+     parts THIS user may write). Card: icon | title, "n to write" pill (red "n overdue" too), the first
+     people with their follow-up and due date (link to their page) | blue "Write follow-ups".
+     The button opens ONE pop-up with every person: rating + comment each, ONE signature for all,
+     "Save follow-ups" (POST /newhires/followups). Rows left blank stay on the list for later;
+     js/hire-due.js makes a row's rating and comment required once either is filled. --%>
+<c:if test="${not empty hireDue}">
+    <c:set var="hdOverdue" value="${0}"/>
+    <c:forEach items="${hireDue}" var="d"><c:if test="${d.overdue}"><c:set var="hdOverdue" value="${hdOverdue + 1}"/></c:if></c:forEach>
+    <%-- Owner's picture (2026-12-07): header (icon in a light square, title, grey "n to write" pill,
+         one line under it, blue "Write follow-ups" on the right), then a table Team member | Milestone |
+         Due date | "Write", grouped under an ORANGE "Overdue · n" band and a light amber "Due · n" band
+         (no red). A row's "Write" opens the same pop-up at that person. --%>
+    <section class="hire-due">
+        <div class="hire-due-head">
+            <span class="hire-due-icon"><ic:icon name="user-plus"/></span>
+            <div class="hire-due-titles">
+                <h3><c:out value="${t['hire.homeTitle']}"/>
+                    <span class="hire-due-pill"><c:out value="${ui:fmt1(t, 'hire.homeToWrite', fn:length(hireDue))}"/></span></h3>
+                <p class="hire-due-text"><c:out value="${user.sv ? t['hire.homeTextSv'] : t['hire.homeTextTl']}"/></p>
+            </div>
+            <button type="button" class="button hire-due-cta" data-open-dialog="hire-due-dialog"><ic:icon name="pencil"/><c:out value="${t['hire.homeWrite']}"/></button>
+        </div>
+        <table class="hire-due-table">
+            <thead><tr>
+                <th scope="col"><c:out value="${t['eval.col.member']}"/></th>
+                <th scope="col"><c:out value="${t['hire.col.milestone']}"/></th>
+                <th scope="col"><c:out value="${t['hire.col.dueDate']}"/></th>
+                <th scope="col"><span class="visually-hidden"><c:out value="${t['hire.homeWriteOne']}"/></span></th>
+            </tr></thead>
+            <c:forEach items="${['OVERDUE', 'DUE']}" var="grp">
+                <c:set var="grpCount" value="${grp == 'OVERDUE' ? hdOverdue : fn:length(hireDue) - hdOverdue}"/>
+                <c:if test="${grpCount > 0}">
+                    <tbody class="hire-due-group ${fn:toLowerCase(grp)}">
+                        <tr class="hire-due-band"><th colspan="4" scope="rowgroup">
+                            <ic:icon name="${grp == 'OVERDUE' ? 'alarm-clock' : 'calendar-clock'}"/><c:out value="${t['hire.state.'.concat(grp)]}"/> &middot; <c:out value="${grpCount}"/></th></tr>
+                        <c:forEach items="${hireDue}" var="d">
+                            <c:if test="${d.overdue == (grp == 'OVERDUE')}">
+                                <tr>
+                                    <td class="hire-due-name"><a href="<c:url value='/newhires/hire'><c:param name='id' value='${d.employeeId}'/></c:url>#followup-${d.milestone}"><c:out value="${d.hire.name}"/></a></td>
+                                    <td><c:out value="${t['hire.followup.'.concat(d.milestone)]}"/></td>
+                                    <td><c:out value="${ui:datePattern(t, d.followup.dueDateText, 'plan.cal.shortYear')}"/></td>
+                                    <td class="hire-due-act"><button type="button" class="button secondary small" data-open-dialog="hire-due-dialog" data-hire-row-target="hd-row-${d.key}"><ic:icon name="pencil"/><c:out value="${t['hire.homeWriteOne']}"/></button></td>
+                                </tr>
+                            </c:if>
+                        </c:forEach>
+                    </tbody>
+                </c:if>
+            </c:forEach>
+        </table>
+    </section>
+
+    <dialog class="popup hire-due-popup cert-form" id="hire-due-dialog" aria-labelledby="hire-due-title">
+        <h2 id="hire-due-title" class="cf-title"><span class="cf-title-icon"><ic:icon name="user-plus"/></span><c:out value="${t['hire.bulkTitle']}"/></h2>
+        <div class="cf-info"><ic:icon name="info"/><p><c:out value="${t['hire.bulkIntro']}"/></p></div>
+        <form method="post" action="<c:url value='/newhires/followups'/>" class="form" data-hire-due-form>
+            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+            <c:forEach items="${hireDue}" var="d">
+                <fieldset class="hire-due-row" data-hire-row id="hd-row-${d.key}">
+                    <legend class="hire-due-row-head">
+                        <span class="hire-due-row-name"><c:out value="${d.hire.name}"/></span>
+                        <span class="hire-due-row-meta"><c:out value="${d.hire.associateId}"/> &middot; <c:out value="${ui:fmt1(t, 'hire.homeHired', d.hire.hireDateText)}"/></span>
+                        <span class="hire-due-what"><c:out value="${t['hire.followup.'.concat(d.milestone)]}"/></span>
+                        <span class="hire-due-when ${d.overdue ? 'overdue' : ''}"><c:out value="${d.overdue ? t['hire.state.OVERDUE'] : t['hire.state.DUE']}"/> &middot; <c:out value="${ui:datePattern(t, d.followup.dueDateText, 'plan.cal.shortYear')}"/></span>
+                    </legend>
+                    <div class="radio-row hire-due-ratings" role="radiogroup" aria-label="<c:out value="${t['hire.rating']}"/>">
+                        <c:forEach items="${hireRatings}" var="r">
+                            <label class="check"><input type="radio" name="rating_${d.key}" value="${r}"> <c:out value="${t['hire.rating.'.concat(r)]}"/></label>
+                        </c:forEach>
+                    </div>
+                    <label for="hd-comment-${d.key}" class="visually-hidden"><c:out value="${t['hire.comment']}"/></label>
+                    <textarea id="hd-comment-${d.key}" name="comment_${d.key}" rows="2" maxlength="2000"
+                              placeholder="<c:out value="${t['hire.commentHint']}"/>"></textarea>
+                </fieldset>
+            </c:forEach>
+            <c:set var="sigLabel" value="${user.sv ? t['sign.sv'] : t['sign.tl']}"/>
+            <%@ include file="/WEB-INF/jspf/signature-pad.jspf" %>
+            <div class="certify-actions end">
+                <button type="submit" class="button"><ic:icon name="clipboard-check"/><c:out value="${t['hire.bulkSave']}"/></button>
+                <button type="submit" class="button slate" formmethod="dialog" formnovalidate data-no-signature><ic:icon name="door-exit"/><c:out value="${t['common.cancel']}"/></button>
+            </div>
+        </form>
+    </dialog>
+    <script src="<c:url value='/js/open-dialog.js'/>" defer></script>
+    <script src="<c:url value='/js/signature-pad.js'/>" defer></script>
+    <script src="<c:url value='/js/hire-due.js'/>" defer></script>
+</c:if>

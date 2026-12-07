@@ -36,8 +36,9 @@ public class QuestionnairesServlet extends BaseServlet {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
-            req.setAttribute("v", new RosterService(dataSource()).view(user(req), day.getLineId(), day.getWorkDate(),
-                    day.getShiftCode()));
+            RosterService rosters = new RosterService(dataSource());
+            req.setAttribute("v", rosters.view(user(req), day.getLineId(), day.getWorkDate(), day.getShiftCode()));
+            req.setAttribute("shifts", rosters.shifts()); // the shift's name under the title
             req.setAttribute("list", new EvaluationService(dataSource()).forRoster(rosterId));
             req.setAttribute("back", RosterServlet.url(day.getLineId(), day.getWorkDate(), day.getShiftCode()));
         } catch (UserException e) {

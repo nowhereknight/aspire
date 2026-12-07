@@ -24,7 +24,7 @@ import com.ajinusa.aspire.util.UserException;
  * Attendance list (owner, 2026-12-05; no ADP API for now): a TL or SV (ADMIN: every line)
  * sees, for the shift running now, the people on the rosters of the lines they run and marks
  * each one present or absent with one tap; then they shuffle manpower on the rosters.
- * People of the shift on no roster yet are listed too: their mark is kept in attendance_mark
+ * People of the shift's assembly department (AM Assembly = day, PM Assembly = night) on no\n * roster yet are listed too: their mark is kept in attendance_mark
  * and goes with them when they are placed (RosterDao.insertEntry).
  *
  * Marks of people on a roster use the roster's own rule (RosterService.setAttendance: all
@@ -52,7 +52,13 @@ public class AttendanceService {
         private final long employeeId;
         private final String name;
         private final List<String> sections = new ArrayList<String>();
+        private final List<String> lines = new ArrayList<String>();
+        private final List<String> sectionNames = new ArrayList<String>();
+        private final List<String> leaders = new ArrayList<String>();
+        private long rosterLineId;
         private long assignmentId;
+        private boolean driver;
+        private long driverRowId;
         private boolean present;
         private boolean marked;
         private boolean byPunch;
@@ -68,6 +74,19 @@ public class AttendanceService {
         public String getName() { return name; }
         /** The sections they are placed on ("Line: Section" for sublines), comma-separated. */
         public String getSectionsText() { return String.join(", ", sections); }
+        /** The lines (main line or subline) of the sections they are on, comma-separated. */
+        public String getLinesText() { return String.join(", ", lines); }
+        /** Those lines joined with "|" (for the Line filter on the page). */
+        public String getLinesKey() { return String.join("|", lines); }
+        /** The section names (without the line), comma-separated. */
+        public String getSectionNamesText() { return String.join(", ", sectionNames); }
+        /** The team leaders of their sections' lines on this shift, joined with "|" ("" = none). */
+        public String getLeadersKey() { return String.join("|", leaders); }
+        /** The main line whose roster they are on. */
+        public long getRosterLineId() { return rosterLineId; }
+        /** A forklift driver (owner, 2026-12-05): marked with driverRowId (all their driver rows of the shift). */
+        public boolean isDriver() { return driver; }
+        public long getDriverRowId() { return driverRowId; }
         /** One of their regular slots (the buttons mark all of them on that roster). */
         public long getAssignmentId() { return assignmentId; }
         public boolean isPresent() { return present; }
@@ -90,6 +109,9 @@ public class AttendanceService {
         private boolean notRunning;
         private boolean confirmed;
         private final List<Person> people = new ArrayList<Person>();
+        private final List<String> lineNames = new ArrayList<String>();
+        private final List<String> sectionLabels = new ArrayList<String>();
+        private int emptyPlaces;
 
         LineList(long lineId, String lineName) {
             this.lineId = lineId;
@@ -105,8 +127,22 @@ public class AttendanceService {
         public boolean isStarted() { return rosterId != null; }
         /** Marked "Line won’t start now". */
         public boolean isNotRunning() { return notRunning; }
+        /** Complete (owner, 2026-12-05): every place filled and everyone marked (was "confirmed"). */
         public boolean isConfirmed() { return confirmed; }
         public List<Person> getPeople() { return people; }
+        /** Empty (owner, 2026-12-05): not started, won’t start now, or nobody placed. */
+        public boolean isEmpty() { return rosterId == null || notRunning || people.isEmpty(); }
+        /** The lines on this roster (main line and sublines), joined with "|" (Line filter). */
+        public String getLinesKey() { return String.join("|", lineNames); }
+        /** Its sections ("Line: Section" for sublines), comma-separated ("" = not known). */
+        public String getSectionsText() { return String.join(", ", sectionLabels); }
+        /**
+         * Owner, 2026-12-07: a roster that is not started or has nobody on its sections (e.g.
+         * cleared) still needs one person per section; each section that must be staffed (not
+         * optional) counts as one ABSENT person on the home card. 0 = someone is placed, or the
+         * line won’t start now.
+         */
+        public int getEmptyPlaces() { return emptyPlaces; }
         public int getPresentCount() { return count(1); }
         public int getAbsentCount() { return count(2); }
         public int getPendingCount() { return count(3); }
@@ -143,6 +179,64 @@ public class AttendanceService {
         /** A shift is running (else nothing to mark). */
         public boolean isShiftRunning() { return moment.getShift() != null; }
         public List<LineList> getLines() { return lines; }
+
+        /**
+         * Regular attendance (owner, 2026-12-05): everyone on the started rosters of the list,
+         * one row each, sorted by name (the page can sort by other columns).
+         */
+        public List<Person> getPeople() {
+            List<Person> all = new ArrayList<Person>();
+            for (LineList l : lines) {
+                all.addAll(l.getPeople());
+            }
+            all.sort(java.util.Comparator.comparing((Person p) -> p.getName().toLowerCase(java.util.Locale.ROOT)));
+            return all;
+        }
+
+        /** The rosters with nobody to mark (not started, won’t start now, or nobody placed). */
+        public List<LineList> getEmptyRosters() {
+            List<LineList> out = new ArrayList<LineList>();
+            for (LineList l : lines) {
+                if (l.isEmpty()) {
+                    out.add(l);
+                }
+            }
+            return out;
+        }
+
+        /** Choices of the Line filter: the lines of the people listed, A-Z. */
+        public java.util.Set<String> getLineChoices() {
+            java.util.Set<String> out = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+            for (LineList l : lines) {
+                for (Person p : l.getPeople()) {
+                    out.addAll(p.lines);
+                }
+            }
+            return out;
+        }
+
+        /** Choices of the Team leaders filter: the TLs of the people listed, A-Z. */
+        public java.util.Set<String> getLeaderChoices() {
+            java.util.Set<String> out = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+            for (LineList l : lines) {
+                for (Person p : l.getPeople()) {
+                    out.addAll(p.leaders);
+                }
+            }
+            return out;
+        }
+
+        /** Someone listed has no team leader on their line (filter choice "No team leader"). */
+        public boolean isSomeoneWithoutLeader() {
+            for (LineList l : lines) {
+                for (Person p : l.getPeople()) {
+                    if (p.leaders.isEmpty()) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
         /** Active operators of the shift on no roster yet. */
         public List<AttendanceDao.Unplaced> getUnplaced() { return unplaced; }
 
@@ -162,6 +256,69 @@ public class AttendanceService {
                 n += l.getPresentCount() + l.getAbsentCount();
             }
             return n;
+        }
+
+        /** Marked as a whole percent (0 when nobody to mark). */
+        public long getMarkedPercent() { return getTotal() == 0 ? 0 : (long) Math.floor(100.0 * getMarked() / getTotal()); }
+
+        /** Sections of empty rosters, each counted as one absent person (see LineList.getEmptyPlaces). */
+        public int getEmptyPlaces() {
+            int n = 0;
+            for (LineList l : lines) {
+                n += l.getEmptyPlaces();
+            }
+            return n;
+        }
+
+        /** Home card (owner, 2026-12-07): people on the rosters plus the empty rosters' places. */
+        public int getHomeTotal() { return getTotal() + getEmptyPlaces(); }
+        /**
+         * Home card: people marked present or absent. The empty rosters' places are absences but
+         * never "done" (owner, 2026-12-07: Meadows showed 100 % with empty rosters), so the card
+         * stays below 100 % until someone is placed there.
+         */
+        public int getHomeMarked() { return getMarked(); }
+
+        /** Home card: the rosters to mark plus the empty rosters that still need people. */
+        public int getHomeListCount() {
+            int n = getToMark().size();
+            for (LineList l : lines) {
+                n += l.isEmpty() && l.getEmptyPlaces() > 0 ? 1 : 0;
+            }
+            return n;
+        }
+        public long getHomeMarkedPercent() {
+            return getHomeTotal() == 0 ? 0 : (long) Math.floor(100.0 * getHomeMarked() / getHomeTotal());
+        }
+        /** Home card: people marked absent plus the empty rosters' places. */
+        public int getHomeAbsent() {
+            int n = getEmptyPlaces();
+            for (LineList l : lines) {
+                n += l.getAbsentCount();
+            }
+            return n;
+        }
+
+        /** Rosters with people to mark (started, running, someone placed). */
+        public List<LineList> getToMark() {
+            List<LineList> out = new ArrayList<LineList>();
+            for (LineList l : lines) {
+                if (!l.isEmpty()) {
+                    out.add(l);
+                }
+            }
+            return out;
+        }
+
+        /** Of them, complete (owner, 2026-12-07; home card): everyone marked present or absent. */
+        public List<LineList> getComplete() {
+            List<LineList> out = new ArrayList<LineList>();
+            for (LineList l : getToMark()) {
+                if (l.getPendingCount() == 0) {
+                    out.add(l);
+                }
+            }
+            return out;
         }
 
         public int getPresent() {
@@ -200,6 +357,8 @@ public class AttendanceService {
         LocalDate date = now.getWorkDate();
         String shift = now.getShiftCode();
         RosterService rosters = new RosterService(dataSource, clock);
+        // A driver may drive for several lines: listed once (their mark counts on every roster).
+        Map<Long, Person> drivers = new LinkedHashMap<Long, Person>();
         for (RosterService.OverviewRow row : rosters.overview(user, date, shift)) {
             if (!row.isCanEdit() || row.isBundled()) {
                 continue; // not this user's, or on another line's roster (roster group)
@@ -207,18 +366,21 @@ public class AttendanceService {
             LineList l = new LineList(row.getLine().getLineId(), row.getLine().getName());
             l.crewNames = row.getCrewNames();
             out.lines.add(l);
-            if (row.getDay() == null) {
-                continue;
+            if (row.getDay() != null) {
+                l.rosterId = row.getDay().getRosterId();
+                l.notRunning = row.getDay().isNotRunning();
+                l.confirmed = row.isDone();
             }
-            l.rosterId = row.getDay().getRosterId();
-            l.notRunning = row.getDay().isNotRunning();
-            l.confirmed = row.getDay().isConfirmed();
             if (l.notRunning) {
-                continue;
+                continue; // won’t start now: nobody expected
             }
             RosterService.RosterView v = rosters.view(user, l.lineId, date, shift);
             Map<Long, Person> people = new LinkedHashMap<Long, Person>();
             for (RosterSection s : v.getSections()) {
+                l.sectionLabels.add(s.getLabel());
+                if (!l.lineNames.contains(s.getLineName())) {
+                    l.lineNames.add(s.getLineName());
+                }
                 for (RosterEntry e : s.getEntries()) {
                     if (e.isCover()) {
                         continue;
@@ -227,10 +389,18 @@ public class AttendanceService {
                     if (p == null) {
                         p = new Person(e.getEmployeeId(), e.getName());
                         p.assignmentId = e.getAssignmentId();
+                        p.rosterLineId = l.lineId;
                         people.put(e.getEmployeeId(), p);
                     }
                     if (!p.sections.contains(s.getLabel())) {
                         p.sections.add(s.getLabel());
+                        p.sectionNames.add(s.getSection().getName());
+                    }
+                    if (!p.lines.contains(s.getLineName())) {
+                        p.lines.add(s.getLineName());
+                    }
+                    if (s.getManagerName() != null && !p.leaders.contains(s.getManagerName())) {
+                        p.leaders.add(s.getManagerName());
                     }
                     p.present |= e.isPresent();
                     p.marked |= !e.isNotMarked();
@@ -242,9 +412,56 @@ public class AttendanceService {
                 }
             }
             l.people.addAll(people.values());
+            // Not started, or nobody on any section (cleared): each section that must be staffed
+            // still needs its person, counted absent on the home card (owner, 2026-12-07).
+            if (people.isEmpty()) {
+                for (RosterSection s : v.getSections()) {
+                    l.emptyPlaces += s.getSection().isOptional() ? 0 : 1;
+                }
+            }
+            if (row.getDay() == null) {
+                continue; // not started: no drivers placed yet
+            }
+            // Forklift drivers placed on this roster (owner, 2026-12-05), "Line | Forklift driver".
+            Map<String, String> leaderOfLine = new java.util.HashMap<String, String>();
+            for (RosterSection s : v.getSections()) {
+                if (s.getManagerName() != null) {
+                    leaderOfLine.putIfAbsent(s.getLineName(), s.getManagerName());
+                }
+            }
+            for (com.ajinusa.aspire.model.DriverSpot spot : v.getDrivers()) {
+                for (com.ajinusa.aspire.model.DriverSpot.Row r : spot.getRows()) {
+                    Person p = drivers.get(r.getEmployeeId());
+                    if (p == null) {
+                        p = new Person(r.getEmployeeId(), r.getName());
+                        p.driver = true;
+                        p.driverRowId = r.getRowId();
+                        p.rosterLineId = l.lineId;
+                        drivers.put(r.getEmployeeId(), p);
+                        l.people.add(p);
+                    }
+                    if (!p.lines.contains(spot.getLineName())) {
+                        p.lines.add(spot.getLineName());
+                    }
+                    String tl = leaderOfLine.get(spot.getLineName());
+                    if (tl != null && !p.leaders.contains(tl)) {
+                        p.leaders.add(tl);
+                    }
+                    p.present |= r.isPresent();
+                    p.marked |= !r.isNotMarked();
+                    p.byPunch |= "PUNCH".equals(r.getAttendanceSource());
+                    p.editable |= spot.isEditable() && v.isCanEdit();
+                }
+            }
         }
         try (Connection conn = dataSource.getConnection()) {
-            out.unplaced = dao.unplaced(conn, date, shift);
+            // Owner, 2026-12-05: only the shift's assembly department (AM Assembly = day,
+            // PM Assembly = night, as the ADP import reads it); other departments are not listed.
+            for (AttendanceDao.Unplaced u : dao.unplaced(conn, date, shift)) {
+                if (shift.equals(AdpEmployeeParser.shiftFromDepartment(u.getDepartment()))) {
+                    out.unplaced.add(u);
+                }
+            }
         }
         return out;
     }
@@ -267,7 +484,11 @@ public class AttendanceService {
             }
             for (Person p : l.getPeople()) {
                 if (p.isPending() && p.isEditable()) {
-                    rosters.setAttendance(user, p.getAssignmentId(), "PRESENT");
+                    if (p.isDriver()) {
+                        new DriverService(dataSource, clock).setAttendance(user, p.getDriverRowId(), "PRESENT");
+                    } else {
+                        rosters.setAttendance(user, p.getAssignmentId(), "PRESENT");
+                    }
                     n++;
                 }
             }
@@ -299,8 +520,9 @@ public class AttendanceService {
         Tx.run(dataSource, new Tx.Work<Void>() {
             @Override
             public Void run(Connection conn) throws SQLException {
-                if (!dao.isActiveOperator(conn, employeeId)) {
-                    throw new UserException("error.invalidInput");
+                if (!dao.isActiveOperator(conn, employeeId)
+                        || !now.getShiftCode().equals(AdpEmployeeParser.shiftFromDepartment(dao.department(conn, employeeId)))) {
+                    throw new UserException("error.invalidInput"); // not on the list (see list())
                 }
                 if (dao.onRoster(conn, employeeId, now.getWorkDate(), now.getShiftCode())) {
                     throw new UserException("attendance.onRosterNow"); // placed meanwhile: mark it there

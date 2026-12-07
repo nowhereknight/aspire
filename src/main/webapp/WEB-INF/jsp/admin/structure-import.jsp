@@ -8,7 +8,7 @@
 <c:set var="pageTitle" value="${t['import.title']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['import.title']}"/></h1>
+<h1><ic:icon name="file-import"/><c:out value="${t['import.title']}"/></h1>
 <p class="lead"><c:out value="${t['import.intro']}"/></p>
 <ul class="hint-list">
     <li><c:out value="${t['import.columns']}"/></li>

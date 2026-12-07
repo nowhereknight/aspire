@@ -4,11 +4,15 @@
      Bundles: once this person has signed in this session, "Use the signature I drew
      earlier" is ticked (field useSignature=1) and the box is hidden; untick it to sign
      again. The server checks that the signature is this person's own.
-     Set before including (optional): sigLabel = the box's title. --%>
+     Set before including (optional): sigLabel = the box's title; sigField = the hidden field's
+     name (default "signature"; e.g. "workerSignature" for the worker on a warning, 2026-12-05);
+     sigNoReuse = true: never offer "Use the signature I drew earlier" (someone else signs). --%>
 <fieldset class="signature-field" data-signature-pad
           data-msg-required="<c:out value="${t['cert.signRequired']}"/>">
-    <legend><c:out value="${empty sigLabel ? t['sign.title'] : sigLabel}"/></legend>
-    <c:if test="${not empty sessionScope.lastSignatureId}">
+    <%-- Owner's picture (2026-12-07): pencil in a light square, title, "Sign with your finger or
+         mouse." under it; light blue box with a line to sign on; "Clear signature" as a link. --%>
+    <legend class="sig-legend"><span class="sig-icon"><ic:icon name="pencil"/></span><span class="sig-titles"><strong><c:out value="${empty sigLabel ? t['sign.title'] : sigLabel}"/></strong><span class="sig-sub"><c:out value="${t['sign.here']}"/></span></span></legend>
+    <c:if test="${not empty sessionScope.lastSignatureId and not sigNoReuse}">
         <label class="check signature-reuse">
             <input type="checkbox" name="useSignature" value="1" checked data-use-last>
             <c:out value="${t['sign.useLast']}"/>
@@ -17,12 +21,11 @@
              src="<c:url value='/certs/signature'><c:param name='id' value='${sessionScope.lastSignatureId}'/></c:url>">
     </c:if>
     <div class="signature-box" data-pad-box>
-        <canvas class="signature-canvas" width="600" height="200" aria-label="<c:out value="${t['sign.here']}"/>"></canvas>
+        <div class="signature-surface"><canvas class="signature-canvas" width="600" height="200" aria-label="<c:out value="${t['sign.here']}"/>"></canvas></div>
         <div class="signature-actions">
-            <span class="hint"><c:out value="${t['sign.here']}"/></span>
-            <button type="button" class="button secondary small" data-pad-clear><c:out value="${t['sign.clear']}"/></button>
+            <button type="button" class="text-link-button" data-pad-clear><ic:icon name="eraser"/><c:out value="${t['sign.clearLong']}"/></button>
         </div>
     </div>
     <p class="error signature-msg" role="alert" hidden></p>
-    <input type="hidden" name="signature" value="">
+    <input type="hidden" name="${empty sigField ? 'signature' : sigField}" value="" data-sig-field>
 </fieldset>

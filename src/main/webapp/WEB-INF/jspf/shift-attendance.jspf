@@ -1,0 +1,48 @@
+<%-- "Shift attendance" (owner's pictures, 2026-12-05 / 2026-12-07): a white card under the Daily roster
+     card, for a TL/SV running a line on the running shift (HomeServlet sets attHome): icon | title,
+     "17 pending" pill (or green "All marked"), "3 of 20 marked on your rosters" + percent, a progress bar
+     (data-progress, js/progress-bar.js), then the attendance lists already complete (everyone marked),
+     "2 of 9 lists complete" with a green chip per line (8 shown, "+ n more") | blue "Mark attendance"
+     (white "Open attendance list" when all are marked) -> /roster/attendance.
+     Home styles 2 and 3 show the owner's 3D picture instead of the line icon. --%>
+<c:if test="${not empty attHome}">
+    <c:set var="attPics" value="${not empty homeStyle and homeStyle != '1'}"/>
+    <%-- Owner, 2026-12-07: an empty or cleared roster still needs one person per section, so each
+         of its sections counts as one ABSENT person here, never as done: it stays pending until
+         someone is placed (homeTotal / homeMarked / homeAbsent). --%>
+    <c:set var="attPending" value="${attHome.homeTotal - attHome.homeMarked}"/>
+    <section class="att-home ${attPending > 0 ? 'todo' : 'done'}">
+        <span class="att-home-icon${attPics ? ' pic' : ''}"><c:choose>
+            <c:when test="${attPics}"><img src="<c:url value='/img/home/attendance-list.png'/>" alt="" width="256" height="260"></c:when>
+            <c:otherwise><ic:icon name="user-check"/></c:otherwise></c:choose></span>
+        <div class="att-home-body">
+            <h3><c:out value="${t['attendance.homeTitle']}"/></h3>
+            <c:choose>
+                <c:when test="${attHome.homeTotal == 0}"><p class="att-home-text"><c:out value="${t['attendance.homeNobody']}"/></p></c:when>
+                <c:otherwise>
+                    <p class="att-home-big"><span class="att-home-pill"><c:out value="${attPending > 0 ? ui:fmt1(t, 'attendance.homePending', attPending) : t['attendance.homeAllMarked']}"/></span></p>
+                    <p class="att-home-text att-home-progress-line">
+                        <span><c:out value="${ui:fmt2(t, 'attendance.homeText', attHome.homeMarked, attHome.homeTotal)}"/></span>
+                        <strong><c:out value="${ui:fmt1(t, 'attendance.homePct', attHome.homeMarkedPercent)}"/></strong>
+                    </p>
+                    <div class="att-home-bar" data-progress="${attHome.homeMarked}" data-progress-of="${attHome.homeTotal}"
+                         role="progressbar" aria-valuemin="0" aria-valuemax="${attHome.homeTotal}" aria-valuenow="${attHome.homeMarked}"><span></span></div>
+                    <c:if test="${attHome.emptyPlaces > 0}">
+                        <p class="att-home-text att-home-empty"><ic:icon name="user-round-minus"/><span><c:out value="${ui:fmt2(t, 'attendance.homeEmptyAbsent', attHome.homeAbsent, attHome.emptyPlaces)}"/></span></p>
+                    </c:if>
+                    <c:set var="attDone" value="${attHome.complete}"/>
+                    <p class="att-home-lists">
+                        <span class="att-home-lists-head"><c:out value="${ui:fmt2(t, 'attendance.homeListsDone', fn:length(attDone), attHome.homeListCount)}"/></span>
+                        <c:if test="${empty attDone}"><span class="att-home-none"><c:out value="${t['attendance.homeListsNone']}"/></span></c:if>
+                        <c:forEach items="${attDone}" var="dl" end="7">
+                            <a class="att-done-chip" href="<c:url value='/roster/line'><c:param name='line' value='${dl.lineId}'/></c:url>"><ic:icon name="circle-check"/><c:out value="${dl.lineName}"/></a>
+                        </c:forEach>
+                        <c:if test="${fn:length(attDone) > 8}"><span class="att-home-none"><c:out value="${ui:fmt1(t, 'attendance.homeListsMore', fn:length(attDone) - 8)}"/></span></c:if>
+                    </p>
+                </c:otherwise>
+            </c:choose>
+        </div>
+        <a class="button att-home-cta ${attPending > 0 ? '' : 'secondary'}" href="<c:url value='/roster/attendance'/>"><c:out value="${attPending > 0 ? t['attendance.homeMark'] : t['attendance.homeOpen']}"/></a>
+    </section>
+    <script src="<c:url value='/js/progress-bar.js'/>" defer></script>
+</c:if>

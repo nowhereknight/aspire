@@ -120,6 +120,32 @@ public class RosterServlet extends BaseServlet {
             } else if ("attendance".equals(action)) {
                 anchor = "#entry-" + longParam(req, "assignment");
                 service.setAttendance(user(req), required(longParam(req, "assignment")), req.getParameter("value"));
+            } else if ("swap".equals(action)) {
+                // Move / Swap pop-up (owner, 2026-12-05): one person to another section of the
+                // roster (main line or subline), or two people trade places; from now or whole shift.
+                // target = "<sectionId>" (move there) or "<sectionId>-<assignmentId>" (swap with them).
+                String target = req.getParameter("target") == null ? "" : req.getParameter("target");
+                long toSection;
+                Long with = null;
+                try {
+                    int dash = target.indexOf('-');
+                    toSection = Long.parseLong(dash < 0 ? target : target.substring(0, dash));
+                    with = dash < 0 ? null : Long.valueOf(target.substring(dash + 1));
+                } catch (NumberFormatException e) {
+                    throw new UserException("error.invalidInput");
+                }
+                RosterService.SwapResult done = service.swap(user(req), required(longParam(req, "assignment")),
+                        toSection, with, "whole".equals(req.getParameter("from")));
+                List<String> names = done.getNames();
+                Flash.set(req, names.size() > 1 ? Msg.of("roster.swapped", names.get(0), names.get(1))
+                        : Msg.of("roster.moved", names.get(0)));
+                // Same as after "Add all" (owner, 2026-12-05): moved onto a section where they have no
+                // certification (non-critical; critical ones were refused) -> the certify pop-up.
+                if (!service.toCertify(done.getRosterId(), done.getMoved()).isEmpty()) {
+                    req.getSession().setAttribute(CERTIFY_KEY, new Object[] {done.getRosterId(),
+                            new ArrayList<long[]>(done.getMoved())});
+                }
+                anchor = "#section-" + toSection;
             } else if ("running".equals(action)) {
                 service.setRunning(user(req), required(longParam(req, "roster")), required(longParam(req, "break")),
                         "Y".equals(req.getParameter("value")));
@@ -166,14 +192,9 @@ public class RosterServlet extends BaseServlet {
             } else if ("closeCertify".equals(action)) {
                 // "Close, assess later" in the pop-up: the rows keep their Assess button.
                 req.getSession().removeAttribute(CERTIFY_KEY);
-            } else if ("confirm".equals(action)) {
-                String lineName = service.confirm(user(req), required(longParam(req, "roster")));
-                // Back to the roster list of that date + shift (owner, 2026-12-04), "Roster created".
-                Flash.set(req, Msg.of("roster.confirmedList", lineName));
-                redirect(req, resp, "/roster?" + com.ajinusa.aspire.model.Page.query(
-                        "date", date.toString(), "shift", shift));
-                return;
             } else {
+                // "confirm" is gone (owner, 2026-12-05): a roster is complete by itself once every
+                // place is filled and everyone is marked (RosterService.recordDone).
                 throw new UserException("error.invalidInput");
             }
         } catch (UserException e) {

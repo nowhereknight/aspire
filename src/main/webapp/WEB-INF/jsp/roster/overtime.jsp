@@ -12,7 +12,7 @@
 <c:set var="nextName" value="${ui:local(t, plan.nextShiftName)}"/>
 
 <p><a class="back-link" href="<c:url value='${back}'/>"><ic:icon name="arrow-left"/><c:out value="${plan.line.name}"/> &middot; <c:out value="${plan.day.workDateText}"/> &middot; <c:out value="${endName}"/></a></p>
-<h1><c:out value="${ui:fmt1(t, 'overtime.title', plan.line.name)}"/></h1>
+<h1><ic:icon name="clock"/><c:out value="${ui:fmt1(t, 'overtime.title', plan.line.name)}"/></h1>
 <p class="hint"><c:out value="${ui:fmt3(t, 'overtime.intro', endName, nextName, plan.nextDateText)}"/> <c:out value="${ui:fmt2(t, 'overtime.window', ui:ampm(t, plan.fromText), ui:ampm(t, plan.untilText))}"/></p>
 
 <c:choose>

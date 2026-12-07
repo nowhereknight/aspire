@@ -30,7 +30,11 @@ public class SettingsServlet extends BaseServlet {
             return;
         }
         try {
-            req.setAttribute("settings", new SettingsService(dataSource()).list());
+            // Grouped as in the owner's picture (2026-12-07), with worked examples.
+            SettingsService service = new SettingsService(dataSource());
+            java.util.List<SettingsService.Setting> list = service.list();
+            req.setAttribute("groups", SettingsService.groups(list));
+            req.setAttribute("examples", service.examples(list));
         } catch (SQLException e) {
             throw new ServletException(e);
         }

@@ -16,13 +16,13 @@
             <h2><ic:icon name="truck"/><c:out value="${t['drivers.cardTitle']}"/>
                 <c:if test="${fn:length(v.drivers) > 1}"><span class="stations">(<c:out value="${ds.lineName}"/>)</span></c:if></h2>
             <span class="section-status">
+                <%-- No names in the head (owner, 2026-12-05); the name is the tooltip. --%>
                 <c:forEach items="${ds.rows}" var="r">
-                    <c:set var="who" value="${fn:length(ds.rows) > 1 ? r.name.concat(': ') : ''}"/>
                     <c:choose>
-                        <c:when test="${r.present}"><span class="badge green"><ic:icon name="circle-check"/><c:out value="${who}${t['attendance.PRESENT']}"/></span></c:when>
-                        <c:when test="${r.noClockIn}"><span class="badge red"><c:out value="${who}${t['attendance.NO_CLOCK_IN']}"/></span></c:when>
-                        <c:when test="${r.notMarked}"><span class="badge red"><c:out value="${who}${t['attendance.NOT_MARKED']}"/></span></c:when>
-                        <c:otherwise><span class="badge red"><c:out value="${who}${t['attendance.ABSENT']}"/></span></c:otherwise>
+                        <c:when test="${r.present}"><span class="badge green" title="<c:out value='${r.name}'/>"><ic:icon name="circle-check"/><c:out value="${t['attendance.PRESENT']}"/></span></c:when>
+                        <c:when test="${r.noClockIn}"><span class="badge red" title="<c:out value='${r.name}'/>"><c:out value="${t['attendance.NO_CLOCK_IN']}"/></span></c:when>
+                        <c:when test="${r.notMarked}"><span class="badge red" title="<c:out value='${r.name}'/>"><c:out value="${t['attendance.NOT_MARKED']}"/></span></c:when>
+                        <c:otherwise><span class="badge red" title="<c:out value='${r.name}'/>"><c:out value="${t['attendance.ABSENT']}"/></span></c:otherwise>
                     </c:choose>
                 </c:forEach>
             </span>

@@ -17,7 +17,7 @@
         var canvas = pad.querySelector('canvas');
         var ctx = canvas.getContext('2d');
         var box = pad.querySelector('[data-pad-box]');
-        var hidden = pad.querySelector('input[name="signature"]');
+        var hidden = pad.querySelector('input[data-sig-field]') || pad.querySelector('input[name="signature"]');
         var useLast = pad.querySelector('[data-use-last]');
         var msg = pad.querySelector('.signature-msg');
         var form = pad.closest('form');
@@ -93,6 +93,11 @@
                     return;
                 }
                 if (useLast && useLast.checked) {
+                    hidden.value = '';
+                    return;
+                }
+                // A box that is switched off (e.g. the worker refuses to sign) is not needed.
+                if (pad.disabled || pad.closest('[hidden]')) {
                     hidden.value = '';
                     return;
                 }

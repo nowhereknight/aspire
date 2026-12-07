@@ -15,7 +15,9 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <%-- No heading (owner, 2026-12-04: home-head removed). Overdue rosters and staffing alerts
-     are the "Needs attention" panel at the top of this page only (jspf/needs-attention.jspf, data from HomeServlet). --%>
+     are the "Needs attention" strip inside the Daily roster card (owner's picture, 2026-12-05;
+     jspf/needs-attention.jspf), then the "Shift attendance" card (jspf/shift-attendance.jspf);
+     data from HomeServlet. --%>
 <%-- Overtime (Phase 8, owner 2026-12-03): people of the shift before who stay until lunch.
      Yellow 1 hour before they leave, red once they left and nobody else is on their
      section. The page reloads itself every minute while one is on (js/auto-refresh.js). --%>
@@ -54,7 +56,11 @@
                 </c:choose>
             </div>
             <a class="button hero-cta" href="<c:url value='/roster'/>"><c:out value="${t['layout.openRoster']}"/></a>
+            <%@ include file="/WEB-INF/jspf/needs-attention.jspf" %>
         </section>
+        <%@ include file="/WEB-INF/jspf/shift-attendance.jspf" %>
+        <%-- New-hire follow-ups this TL / SV must write, with one pop-up for all (owner, 2026-12-07). --%>
+        <%@ include file="/WEB-INF/jspf/hire-due.jspf" %>
 
         <c:choose>
             <%-- Styles 1 and 2: group cards, one row per screen (ic:home-item). --%>
@@ -75,6 +81,9 @@
                                 <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/reports/diligence" icon="shield-check" pic="due-diligence.png"
                                               title="${t['diligence.title']}" sub="${t['home.subDiligence']}"/>
                             </c:if>
+                            <%-- Trainings (owner, 2026-12-05). --%>
+                            <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/trainings" icon="graduation-cap" pic="certification.png"
+                                          title="${t['training.title']}" sub="${t['home.subTrainings']}"/>
                         </div>
                     </section>
                     <section class="home-group">
@@ -86,6 +95,15 @@
                                           title="${t['versatility.title']}" sub="${t['home.subVersatility']}"/>
                             <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/coverage/risks" icon="map-pin" pic="single-points-of-failure.png"
                                           title="${t['nav.risks']}" sub="${t['home.subRisks']}"/>
+                            <%-- Phase 11 (owner, 2026-12-05): planned absences (TL/SV/ADMIN), weekend plan (SV/ADMIN). --%>
+                            <c:if test="${user.admin or user.sv or user.tl}">
+                                <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/roster/absences" icon="calendar-clock" pic="absent.png"
+                                              title="${t['nav.absences']}" sub="${t['home.subAbsences']}"/>
+                            </c:if>
+                            <c:if test="${user.admin or user.sv}">
+                                <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/roster/weekend" icon="calendar-check" pic="daily-roster.png"
+                                              title="${t['nav.weekendPlan']}" sub="${t['home.subWeekend']}"/>
+                            </c:if>
                         </div>
                     </section>
                     <c:if test="${user.admin}">
@@ -96,6 +114,25 @@
                                               title="${t['nav.structure']}" sub="${t['home.subStructure']}"/>
                                 <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/admin/users" icon="user-check" pic="employees.png"
                                               title="${t['nav.users']}" sub="${t['home.subUsers']}"/>
+                            </div>
+                        </section>
+                    </c:if>
+                    <%-- People, last (owner, 2026-12-05): new hires (TL, SV, Training Manager, HR, ADMIN; follow-ups
+                         due for me counted), then warnings (SV, HR, ADMIN; an SV sees how many wait to be served). --%>
+                    <c:if test="${user.tl or user.sv or user.training or user.hr or user.admin}">
+                        <section class="home-group">
+                            <h2><c:out value="${t['home.groupPeople']}"/></h2>
+                            <div class="home-group-card">
+                                <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/newhires" icon="user-plus" pic="employees.png"
+                                              title="${t['hire.title']}" sub="${hiresDue > 0 ? ui:fmt1(t, 'hire.dueForMe', hiresDue) : t['home.subNewHires']}"/>
+                                <c:if test="${user.sv or user.hr or user.admin}">
+                                <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/warnings" icon="file-warning" pic="due-diligence.png"
+                                              title="${t['warning.title']}" sub="${warningsToServe > 0 ? ui:fmt1(t, 'warning.toServeCount', warningsToServe) : t['home.subWarnings']}"/>
+                                </c:if>
+                                <c:if test="${user.hr or user.admin}">
+                                    <ic:home-item pictures="${pics}" href="${pageContext.request.contextPath}/warnings/import" icon="upload" pic="structure-import.png"
+                                                  title="${t['warning.import']}" sub="${t['home.subWarningImport']}"/>
+                                </c:if>
                             </div>
                         </section>
                     </c:if>
@@ -128,6 +165,22 @@
                     <a class="row-tile" href="<c:url value='/coverage/risks'/>" title="<c:out value="${t['home.risksText']}"/>">
                         <img src="<c:url value='/img/home/single-points-of-failure.png'/>" alt="" width="249" height="260">
                         <strong><c:out value="${t['nav.risks']}"/></strong>
+                    </a>                    <c:if test="${user.admin or user.sv or user.tl}">
+                        <a class="row-tile" href="<c:url value='/roster/absences'/>" title="<c:out value="${t['home.subAbsences']}"/>">
+                            <img src="<c:url value='/img/home/absent.png'/>" alt="" width="198" height="260">
+                            <strong><c:out value="${t['nav.absences']}"/></strong>
+                        </a>
+                    </c:if>
+                    <c:if test="${user.admin or user.sv}">
+                        <a class="row-tile" href="<c:url value='/roster/weekend'/>" title="<c:out value="${t['home.subWeekend']}"/>">
+                            <img src="<c:url value='/img/home/daily-roster.png'/>" alt="" width="246" height="260">
+                            <strong><c:out value="${t['nav.weekendPlan']}"/></strong>
+                        </a>
+                    </c:if>
+
+                    <a class="row-tile" href="<c:url value='/trainings'/>" title="<c:out value="${t['home.subTrainings']}"/>">
+                        <img src="<c:url value='/img/home/certification.png'/>" alt="" width="220" height="260">
+                        <strong><c:out value="${t['training.title']}"/></strong>
                     </a>
                     <%-- Due diligence: ADMIN, SV and TL only (as in the menu). --%>
                     <c:if test="${user.admin or user.sv or user.tl}">
@@ -144,6 +197,19 @@
                         <a class="row-tile" href="<c:url value='/admin/users'/>" title="<c:out value="${t['home.usersText']}"/>">
                             <img src="<c:url value='/img/home/employees.png'/>" alt="" width="291" height="200">
                             <strong><c:out value="${t['nav.users']}"/></strong>
+                        </a>
+                    </c:if>
+                    <%-- New hires, then warnings, last (owner, 2026-12-05). --%>
+                    <c:if test="${user.tl or user.sv or user.training or user.hr or user.admin}">
+                        <a class="row-tile" href="<c:url value='/newhires'/>" title="<c:out value="${t['home.subNewHires']}"/>">
+                            <img src="<c:url value='/img/home/employees.png'/>" alt="" width="291" height="200">
+                            <strong><c:out value="${t['hire.title']}"/><c:if test="${hiresDue > 0}"> (<c:out value="${hiresDue}"/>)</c:if></strong>
+                        </a>
+                    </c:if>
+                    <c:if test="${user.sv or user.hr or user.admin}">
+                        <a class="row-tile" href="<c:url value='/warnings'/>" title="<c:out value="${t['home.subWarnings']}"/>">
+                            <img src="<c:url value='/img/home/due-diligence.png'/>" alt="" width="247" height="260">
+                            <strong><c:out value="${t['warning.title']}"/><c:if test="${warningsToServe > 0}"> (<c:out value="${warningsToServe}"/>)</c:if></strong>
                         </a>
                     </c:if>
                 </div>

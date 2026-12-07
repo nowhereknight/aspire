@@ -39,6 +39,17 @@ public class SectionServlet extends BaseServlet {
             req.setAttribute("section", section);
             req.setAttribute("line", service.line(section.getLineId()));
             req.setAttribute("stations", service.stations(id));
+            // Trainings each station needs (owner, 2026-12-05): "stationId:trainingId" of every tick.
+            com.ajinusa.aspire.service.TrainingService trainings =
+                    new com.ajinusa.aspire.service.TrainingService(dataSource());
+            java.util.Set<String> ticks = new java.util.HashSet<String>();
+            for (java.util.Map.Entry<Long, java.util.Set<Long>> e : trainings.stationTrainings(id).entrySet()) {
+                for (Long t : e.getValue()) {
+                    ticks.add(e.getKey() + ":" + t);
+                }
+            }
+            req.setAttribute("trainingTicks", ticks);
+            req.setAttribute("trainings", trainings.activeTrainings());
         } catch (UserException e) {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -68,6 +79,34 @@ public class SectionServlet extends BaseServlet {
                 service.createStation(actor, id, req.getParameter("name"));
                 Flash.set(req, Msg.of("structure.stationAdded"));
                 redirect(req, resp, "/admin/section?id=" + id);
+                return;
+            }
+            if ("trainings".equals(action)) {
+                // Trainings each station needs (owner, 2026-12-05): checkboxes tr_<stationId> = training ids.
+                java.util.Map<Long, java.util.Set<Long>> wanted = new java.util.HashMap<Long, java.util.Set<Long>>();
+                String[] ids = req.getParameterValues("station");
+                for (String s : ids == null ? new String[0] : ids) {
+                    long st;
+                    try {
+                        st = Long.parseLong(s);
+                    } catch (NumberFormatException e) {
+                        throw new UserException("error.invalidInput");
+                    }
+                    java.util.Set<Long> set = new java.util.LinkedHashSet<Long>();
+                    String[] tr = req.getParameterValues("tr_" + st);
+                    for (String t : tr == null ? new String[0] : tr) {
+                        try {
+                            set.add(Long.parseLong(t));
+                        } catch (NumberFormatException e) {
+                            throw new UserException("error.invalidInput");
+                        }
+                    }
+                    wanted.put(st, set);
+                }
+                int n = new com.ajinusa.aspire.service.TrainingService(dataSource())
+                        .saveStationTrainings(user(req), id, wanted);
+                Flash.set(req, Msg.of(n > 0 ? "common.saved" : "areas.nothingChanged"));
+                redirect(req, resp, "/admin/section?id=" + id + "#station-trainings");
                 return;
             }
             if ("maxPeople".equals(action)) {

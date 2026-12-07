@@ -3,7 +3,7 @@
      form at /certs/assess, then back to the roster). TL/SV only; the certification counts
      once an SV approves it (an SV certifying from the roster approves at once, owner
      2026-12-04). Uses "b" (the RosterSection) and "rosterPath". --%>
-<c:if test="${b.section.critical and (user.tl or user.sv)}">
+<c:if test="${(b.section.critical or b.certifiedFree ge 0) and (user.tl or user.sv)}">
     <button type="button" class="button secondary small certify-tm" data-open-dialog="certify-tm-${b.section.sectionId}"><ic:icon name="badge-check"/><c:out value="${t['roster.certifyTm']}"/></button>
     <dialog class="popup" id="certify-tm-${b.section.sectionId}" aria-labelledby="certify-tm-title-${b.section.sectionId}">
         <h2 id="certify-tm-title-${b.section.sectionId}"><c:out value="${t['roster.certifyTm']}"/></h2>

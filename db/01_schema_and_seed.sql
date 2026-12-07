@@ -1,5 +1,5 @@
 -- =====================================================================
--- ASPIRE: AJIN Skills Proficiency, ILUO Records & Evaluation
+-- ASPIRE: AJIN Staffing, Placement, Instruction, Records & Evaluation
 -- 01_schema_and_seed.sql : all tables + reference data
 --
 -- Portable between Oracle 12c+ and H2 (MODE=Oracle).
@@ -111,6 +111,29 @@
 --               dev\migrate-local-2026-12-04d.sql.
 --   2026-12-05  attendance_mark (owner): attendance list marks for people of the shift on
 --               no roster yet. dev\migrate-local-2026-12-05.sql.
+--   2026-12-05  Phase 11 (owner): plant_day_off (holidays / shutdowns), line_run_plan
+--               (lines planned to run on a day off), planned_absence (late, leave early,
+--               out and back, whole days). dev\migrate-local-2026-12-05b.sql.
+--   2026-12-05  Planned absences (owner): planned_absence.reason_code (doctor's appointment,
+--               immigration appointment, personal, other = note required); setting
+--               ABSENCE_SLOT_HOURS (4: late / early / out times only every 4 h from the shift
+--               start). dev\migrate-local-2026-12-05c.sql.
+--   2026-12-05  Warnings and trainings (owner): roles HR and TRAINING (Training Manager);
+--               warning (disciplinary / negligence / attendance; fixed ladder verbal -> 1st ->
+--               2nd -> 3rd -> termination; served by the SV, worker signs or refuses);
+--               setting WARNING_COUNT_MONTHS; adp_import kind WARNINGS (HR attendance CSV);
+--               training (types made by the Training Manager), training_cert,
+--               station_training (trainings a station needs). dev\migrate-local-2026-12-05d.sql.
+--   2026-12-05  New hires (owner): hire_followup (30 / 60 / 90-day follow-ups: supervisor and
+--               a team leader who worked with them, each comment + rating + signature),
+--               hire_training (new-hire training sessions), hire_training_attendee,
+--               hire_training_file (attendance list / test results PDFs).
+--               dev\migrate-local-2026-12-05e.sql.
+--   2026-12-07  Plant calendar per shift (owner): plant_day_off gets shift_code (part of the key:
+--               one shift can be cancelled alone, e.g. severe weather) and reason_code (HOLIDAY,
+--               SHUTDOWN, WEATHER, OUTAGE, OTHER; reason = the note). dev\migrate-local-2026-12-07.sql.
+--   2026-12-07  Name changed to "AJIN Staffing, Placement, Instruction, Records & Evaluation"
+--               (owner; header only, no table changes).
 -- =====================================================================
 
 
@@ -281,7 +304,8 @@ CREATE TABLE employee (
     CONSTRAINT ck_employee_status CHECK (status IN ('ACTIVE','TERMINATED')),
     CONSTRAINT ck_employee_name_typed CHECK (name_en_typed_yn IN ('Y','N')),
     CONSTRAINT ck_employee_home_style CHECK (home_style IN ('1','2','3')),
-    CONSTRAINT ck_employee_role CHECK (role_code IN ('OPERATOR','TL','SV','QUALITY','ADMIN'))
+    -- HR and TRAINING (Training Manager) added 2026-12-05 (owner).
+    CONSTRAINT ck_employee_role CHECK (role_code IN ('OPERATOR','TL','SV','QUALITY','ADMIN','HR','TRAINING'))
 );
 
 -- Which lines a TL leads, on the TL's own shift (employee.shift_code).
@@ -730,6 +754,286 @@ CREATE TABLE attendance_mark (
     CONSTRAINT ck_am_att CHECK (attendance IN ('PRESENT','ABSENT'))
 );
 
+-- Plant calendar (owner, 2026-12-05; Phase 11): holiday and shutdown dates. Saturdays and
+-- Sundays are always days off (not stored). On a day off a line runs only when planned
+-- (line_run_plan); the others start as "Line won't start now" (roster_day NOT_RUN).
+-- Per shift since 2026-12-07 (owner: mark a normal weekday as a holiday or cancel production,
+-- e.g. severe weather): one row = this shift does not produce on this work date. reason_code =
+-- why (HOLIDAY, SHUTDOWN, WEATHER, OUTAGE, OTHER); reason = an optional note (required for OTHER).
+CREATE TABLE plant_day_off (
+    work_date    DATE               NOT NULL,
+    shift_code   VARCHAR2(10 CHAR)  NOT NULL,
+    reason_code  VARCHAR2(20 CHAR)  DEFAULT 'HOLIDAY' NOT NULL,
+    reason       VARCHAR2(100 CHAR),
+    created_by   NUMBER(19),
+    created_at   TIMESTAMP          NOT NULL,
+    CONSTRAINT pk_plant_day_off PRIMARY KEY (work_date, shift_code),
+    CONSTRAINT fk_pdo_shift   FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
+    CONSTRAINT fk_pdo_creator FOREIGN KEY (created_by) REFERENCES employee (employee_id),
+    CONSTRAINT ck_pdo_reason  CHECK (reason_code IN ('HOLIDAY','SHUTDOWN','WEATHER','OUTAGE','OTHER'))
+);
+
+-- Weekend / holiday plan (owner, 2026-12-05; Phase 11): a row = this main line is planned to
+-- RUN on this day off + shift (no row = not running). Set ahead by the SV of the line's area
+-- (their shift) or ADMIN.
+CREATE TABLE line_run_plan (
+    line_id      NUMBER(19)         NOT NULL,
+    work_date    DATE               NOT NULL,
+    shift_code   VARCHAR2(10 CHAR)  NOT NULL,
+    planned_by   NUMBER(19),
+    planned_at   TIMESTAMP          NOT NULL,
+    CONSTRAINT pk_line_run_plan PRIMARY KEY (line_id, work_date, shift_code),
+    CONSTRAINT fk_lrp_line    FOREIGN KEY (line_id)    REFERENCES line (line_id),
+    CONSTRAINT fk_lrp_shift   FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
+    CONSTRAINT fk_lrp_planner FOREIGN KEY (planned_by) REFERENCES employee (employee_id)
+);
+
+-- Planned absences (owner, 2026-12-05; Phase 11), recorded by an SV or ADMIN on the day or
+-- ahead. LATE = arrives at to_min; EARLY = leaves at from_min; OUT = out from_min to to_min
+-- (minutes from the shift start, one date + shift); DAYS = whole days date_from..date_to (any
+-- shift; no times). While planned out a person does not count on the roster (their spot
+-- shows empty unless someone else is placed); whole days also keep them off the copied crew.
+-- Cancelled ones stay (status CANCELLED) for the record.
+CREATE TABLE planned_absence (
+    absence_id    NUMBER(19)         GENERATED BY DEFAULT AS IDENTITY,
+    employee_id   NUMBER(19)         NOT NULL,
+    kind          VARCHAR2(10 CHAR)  NOT NULL,
+    date_from     DATE               NOT NULL,
+    date_to       DATE               NOT NULL,
+    shift_code    VARCHAR2(10 CHAR),
+    from_min      NUMBER(4),
+    to_min        NUMBER(4),
+    reason_code   VARCHAR2(20 CHAR),
+    note          VARCHAR2(200 CHAR),
+    status        VARCHAR2(10 CHAR)  DEFAULT 'ACTIVE' NOT NULL,
+    created_by    NUMBER(19),
+    created_at    TIMESTAMP          NOT NULL,
+    cancelled_by  NUMBER(19),
+    cancelled_at  TIMESTAMP,
+    CONSTRAINT pk_planned_absence PRIMARY KEY (absence_id),
+    CONSTRAINT fk_pa_emp       FOREIGN KEY (employee_id)  REFERENCES employee (employee_id),
+    CONSTRAINT fk_pa_shift     FOREIGN KEY (shift_code)   REFERENCES shift (shift_code),
+    CONSTRAINT fk_pa_creator   FOREIGN KEY (created_by)   REFERENCES employee (employee_id),
+    CONSTRAINT fk_pa_canceller FOREIGN KEY (cancelled_by) REFERENCES employee (employee_id),
+    CONSTRAINT ck_pa_kind   CHECK (kind IN ('LATE','EARLY','OUT','DAYS')),
+    CONSTRAINT ck_pa_status CHECK (status IN ('ACTIVE','CANCELLED')),
+    -- Excuse (owner, 2026-12-05): OTHER needs the note (service check). Older rows: none.
+    CONSTRAINT ck_pa_reason CHECK (reason_code IS NULL OR reason_code IN ('DOCTOR','IMMIGRATION','PERSONAL','OTHER')),
+    CONSTRAINT ck_pa_dates  CHECK (date_to >= date_from),
+    CONSTRAINT ck_pa_times  CHECK (kind = 'DAYS' OR (shift_code IS NOT NULL AND date_to = date_from
+                                   AND from_min IS NOT NULL AND to_min IS NOT NULL AND to_min > from_min AND from_min >= 0))
+);
+CREATE INDEX ix_pa_dates ON planned_absence (date_from, date_to);
+
+
+-- ---------------------------------------------------------------------
+-- Warnings (owner, 2026-12-05). An SV issues a disciplinary or negligence warning; HR's
+-- attendance CSV creates attendance warnings (one row = one warning). Fixed ladder per group
+-- (attendance / conduct = disciplinary + negligence): VERBAL -> FIRST -> SECOND -> THIRD ->
+-- TERMINATION, the next step after the highest warning of the group in the
+-- WARNING_COUNT_MONTHS before the incident (cancelled ones do not count). Every warning is
+-- SERVED by an SV of the person's shift: the worker signs (agrees or not) or refuses to sign
+-- with a reason, and the SV signs. The worker's signature is kept here (not in the signature
+-- table) so it is only shown to people who may see the warning. Nothing is deleted:
+-- withdrawn = CANCELLED (HR / ADMIN, with a note).
+-- ---------------------------------------------------------------------
+CREATE TABLE warning (
+    warning_id        NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    employee_id       NUMBER(19)          NOT NULL,
+    kind              VARCHAR2(12 CHAR)   NOT NULL,
+    level_code        VARCHAR2(12 CHAR)   NOT NULL,
+    incident_date     DATE                NOT NULL,
+    reason            VARCHAR2(2000 CHAR) NOT NULL,
+    improvement_plan  VARCHAR2(2000 CHAR),          -- required by the time it is served
+    status            VARCHAR2(10 CHAR)   DEFAULT 'TO_SERVE' NOT NULL,
+    source            VARCHAR2(10 CHAR)   NOT NULL,
+    import_id         NUMBER(19),
+    import_key        VARCHAR2(64 CHAR),            -- HR row fingerprint: re-import = nothing new
+    created_by        NUMBER(19),                   -- NULL = HR import (see import_id)
+    created_at        TIMESTAMP           NOT NULL,
+    served_by         NUMBER(19),
+    served_at         TIMESTAMP,
+    sv_signature_id   NUMBER(19),
+    worker_agrees_yn  CHAR(1),
+    worker_comment    VARCHAR2(1000 CHAR),
+    worker_refused_yn CHAR(1)             DEFAULT 'N' NOT NULL,
+    refusal_reason    VARCHAR2(1000 CHAR),
+    worker_signature  BLOB,
+    cancelled_by      NUMBER(19),
+    cancelled_at      TIMESTAMP,
+    cancel_note       VARCHAR2(1000 CHAR),
+    CONSTRAINT pk_warning PRIMARY KEY (warning_id),
+    CONSTRAINT uq_warning_import UNIQUE (import_key),
+    CONSTRAINT fk_warning_emp     FOREIGN KEY (employee_id)     REFERENCES employee (employee_id),
+    CONSTRAINT fk_warning_creator FOREIGN KEY (created_by)      REFERENCES employee (employee_id),
+    CONSTRAINT fk_warning_server  FOREIGN KEY (served_by)       REFERENCES employee (employee_id),
+    CONSTRAINT fk_warning_canc    FOREIGN KEY (cancelled_by)    REFERENCES employee (employee_id),
+    CONSTRAINT fk_warning_svsig   FOREIGN KEY (sv_signature_id) REFERENCES signature (signature_id),
+    CONSTRAINT ck_warning_kind   CHECK (kind IN ('DISCIPLINARY','NEGLIGENCE','ATTENDANCE')),
+    CONSTRAINT ck_warning_level  CHECK (level_code IN ('VERBAL','FIRST','SECOND','THIRD','TERMINATION')),
+    CONSTRAINT ck_warning_status CHECK (status IN ('TO_SERVE','SERVED','CANCELLED')),
+    CONSTRAINT ck_warning_source CHECK (source IN ('MANUAL','HR_IMPORT')),
+    CONSTRAINT ck_warning_refused CHECK (worker_refused_yn IN ('Y','N')),
+    CONSTRAINT ck_warning_served CHECK (status <> 'SERVED' OR (served_by IS NOT NULL
+                                        AND sv_signature_id IS NOT NULL AND improvement_plan IS NOT NULL
+                                        AND (worker_refused_yn = 'Y' OR worker_signature IS NOT NULL)))
+);
+CREATE INDEX ix_warning_emp ON warning (employee_id, kind, incident_date);
+
+
+-- ---------------------------------------------------------------------
+-- Trainings (owner, 2026-12-05). The Training Manager (role TRAINING) creates training
+-- types (Forklift driving, CO2 welding, ...) with their rules, then records a certificate
+-- per person. A station can need trainings (station_training): whoever is placed on its
+-- section must hold every one of them (valid, ACTIVE) AND be U/O on the section.
+-- driver_yn = Y: forklift drivers must hold it to be placed on a roster.
+-- ---------------------------------------------------------------------
+CREATE TABLE training (
+    training_id      NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    code             VARCHAR2(30 CHAR)   NOT NULL,
+    name             VARCHAR2(100 CHAR)  NOT NULL,   -- English
+    name_es          VARCHAR2(100 CHAR),             -- NULL = English shown
+    name_ko          VARCHAR2(100 CHAR),
+    description      VARCHAR2(1000 CHAR),
+    validity_months  NUMBER(3),                      -- NULL = never expires
+    passing_score    NUMBER(5,1),                    -- percent; NULL = pass / fail, no score
+    approver_role    VARCHAR2(10 CHAR)   DEFAULT 'NONE' NOT NULL,
+    driver_yn        CHAR(1)             DEFAULT 'N' NOT NULL,
+    active_yn        CHAR(1)             DEFAULT 'Y' NOT NULL,
+    created_by       NUMBER(19),
+    created_at       TIMESTAMP           DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT pk_training PRIMARY KEY (training_id),
+    CONSTRAINT uq_training_code UNIQUE (code),
+    CONSTRAINT fk_training_creator FOREIGN KEY (created_by) REFERENCES employee (employee_id),
+    CONSTRAINT ck_training_approver CHECK (approver_role IN ('NONE','SV','QUALITY','TRAINING')),
+    CONSTRAINT ck_training_driver CHECK (driver_yn IN ('Y','N')),
+    CONSTRAINT ck_training_active CHECK (active_yn IN ('Y','N')),
+    CONSTRAINT ck_training_valid CHECK (validity_months IS NULL OR validity_months BETWEEN 1 AND 120),
+    CONSTRAINT ck_training_score CHECK (passing_score IS NULL OR passing_score BETWEEN 0 AND 100)
+);
+
+-- One certificate per person + training attempt. Statuses: FAILED (score under the passing
+-- score; kept as a record), PENDING -> ACTIVE / REJECTED, ACTIVE -> VOIDED / SUPERSEDED.
+-- At most one PENDING and one ACTIVE per person + training (service checks).
+-- Expires = trained_on + validity_months.
+CREATE TABLE training_cert (
+    tcert_id              NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    training_id           NUMBER(19)          NOT NULL,
+    employee_id           NUMBER(19)          NOT NULL,
+    trained_on            DATE                NOT NULL,
+    score                 NUMBER(5,1),
+    trainer_name          VARCHAR2(100 CHAR),
+    note                  VARCHAR2(1000 CHAR),
+    status                VARCHAR2(10 CHAR)   NOT NULL,
+    expires_on            DATE,
+    recorded_by           NUMBER(19)          NOT NULL,
+    recorded_at           TIMESTAMP           NOT NULL,
+    recorder_signature_id NUMBER(19)          NOT NULL,
+    decided_by            NUMBER(19),
+    decided_at            TIMESTAMP,
+    decision_note         VARCHAR2(1000 CHAR),
+    approver_signature_id NUMBER(19),
+    voided_by             NUMBER(19),
+    voided_at             TIMESTAMP,
+    void_note             VARCHAR2(1000 CHAR),
+    superseded_by_id      NUMBER(19),
+    CONSTRAINT pk_training_cert PRIMARY KEY (tcert_id),
+    CONSTRAINT fk_tcert_training FOREIGN KEY (training_id) REFERENCES training (training_id),
+    CONSTRAINT fk_tcert_emp      FOREIGN KEY (employee_id) REFERENCES employee (employee_id),
+    CONSTRAINT fk_tcert_rec      FOREIGN KEY (recorded_by) REFERENCES employee (employee_id),
+    CONSTRAINT fk_tcert_dec      FOREIGN KEY (decided_by)  REFERENCES employee (employee_id),
+    CONSTRAINT fk_tcert_void     FOREIGN KEY (voided_by)   REFERENCES employee (employee_id),
+    CONSTRAINT fk_tcert_recsig   FOREIGN KEY (recorder_signature_id) REFERENCES signature (signature_id),
+    CONSTRAINT fk_tcert_appsig   FOREIGN KEY (approver_signature_id) REFERENCES signature (signature_id),
+    CONSTRAINT fk_tcert_super    FOREIGN KEY (superseded_by_id) REFERENCES training_cert (tcert_id),
+    CONSTRAINT ck_tcert_status CHECK (status IN ('FAILED','PENDING','ACTIVE','REJECTED','VOIDED','SUPERSEDED'))
+);
+CREATE INDEX ix_tcert_emp ON training_cert (employee_id, training_id, status);
+
+CREATE TABLE station_training (
+    station_id   NUMBER(19)  NOT NULL,
+    training_id  NUMBER(19)  NOT NULL,
+    CONSTRAINT pk_station_training PRIMARY KEY (station_id, training_id),
+    CONSTRAINT fk_st_tr_station  FOREIGN KEY (station_id)  REFERENCES station (station_id),
+    CONSTRAINT fk_st_tr_training FOREIGN KEY (training_id) REFERENCES training (training_id)
+);
+
+
+-- ---------------------------------------------------------------------
+-- New hires (owner, 2026-12-05): people hired in the last 90 days get follow-ups on day
+-- 30, 60 and 90. Each follow-up has two parts, written separately: the supervisor's and
+-- that of a team leader who worked with them recently. Each part = comment, rating
+-- (ON_TRACK / NEEDS_SUPPORT / CONCERN) and the writer's drawn signature. One row per
+-- person + milestone, made when the first part is written. Nothing is deleted.
+-- ---------------------------------------------------------------------
+CREATE TABLE hire_followup (
+    followup_id      NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    employee_id      NUMBER(19)          NOT NULL,
+    milestone        NUMBER(3)           NOT NULL,     -- 30, 60 or 90 (days after hire)
+    sv_id            NUMBER(19),
+    sv_comment       VARCHAR2(2000 CHAR),
+    sv_rating        VARCHAR2(15 CHAR),
+    sv_signature_id  NUMBER(19),
+    sv_at            TIMESTAMP,
+    tl_id            NUMBER(19),
+    tl_comment       VARCHAR2(2000 CHAR),
+    tl_rating        VARCHAR2(15 CHAR),
+    tl_signature_id  NUMBER(19),
+    tl_at            TIMESTAMP,
+    CONSTRAINT pk_hire_followup PRIMARY KEY (followup_id),
+    CONSTRAINT uq_hire_followup UNIQUE (employee_id, milestone),
+    CONSTRAINT ck_hire_followup_ms CHECK (milestone IN (30, 60, 90)),
+    CONSTRAINT ck_hire_followup_svr CHECK (sv_rating IS NULL OR sv_rating IN ('ON_TRACK', 'NEEDS_SUPPORT', 'CONCERN')),
+    CONSTRAINT ck_hire_followup_tlr CHECK (tl_rating IS NULL OR tl_rating IN ('ON_TRACK', 'NEEDS_SUPPORT', 'CONCERN')),
+    CONSTRAINT fk_hire_followup_emp FOREIGN KEY (employee_id) REFERENCES employee (employee_id),
+    CONSTRAINT fk_hire_followup_sv  FOREIGN KEY (sv_id) REFERENCES employee (employee_id),
+    CONSTRAINT fk_hire_followup_tl  FOREIGN KEY (tl_id) REFERENCES employee (employee_id),
+    CONSTRAINT fk_hire_followup_svs FOREIGN KEY (sv_signature_id) REFERENCES signature (signature_id),
+    CONSTRAINT fk_hire_followup_tls FOREIGN KEY (tl_signature_id) REFERENCES signature (signature_id)
+);
+
+-- New-hire training sessions (owner, 2026-12-05): one session, many attendees, PDFs attached
+-- (attendance list, test results). Recorded by the Training Manager, HR or ADMIN.
+CREATE TABLE hire_training (
+    session_id    NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    held_on       DATE                NOT NULL,
+    topic         VARCHAR2(200 CHAR)  NOT NULL,
+    trainer_name  VARCHAR2(100 CHAR),
+    note          VARCHAR2(1000 CHAR),
+    active_yn     CHAR(1)             DEFAULT 'Y' NOT NULL,   -- 'N' = cancelled (kept)
+    created_by    NUMBER(19)          NOT NULL,
+    created_at    TIMESTAMP           NOT NULL,
+    CONSTRAINT pk_hire_training PRIMARY KEY (session_id),
+    CONSTRAINT ck_hire_training_active CHECK (active_yn IN ('Y', 'N')),
+    CONSTRAINT fk_hire_training_by FOREIGN KEY (created_by) REFERENCES employee (employee_id)
+);
+
+CREATE TABLE hire_training_attendee (
+    session_id   NUMBER(19)  NOT NULL,
+    employee_id  NUMBER(19)  NOT NULL,
+    CONSTRAINT pk_hire_training_att PRIMARY KEY (session_id, employee_id),
+    CONSTRAINT fk_hire_training_att_s FOREIGN KEY (session_id) REFERENCES hire_training (session_id),
+    CONSTRAINT fk_hire_training_att_e FOREIGN KEY (employee_id) REFERENCES employee (employee_id)
+);
+
+-- PDF files of a session (checked to be a PDF, at most 10 MB). "Removed" files are hidden, kept.
+CREATE TABLE hire_training_file (
+    file_id      NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    session_id   NUMBER(19)          NOT NULL,
+    kind         VARCHAR2(12 CHAR)   NOT NULL,     -- ATTENDANCE, TEST, OTHER
+    file_name    VARCHAR2(200 CHAR)  NOT NULL,
+    size_bytes   NUMBER(10)          NOT NULL,
+    content      BLOB                NOT NULL,
+    uploaded_by  NUMBER(19)          NOT NULL,
+    uploaded_at  TIMESTAMP           NOT NULL,
+    removed_yn   CHAR(1)             DEFAULT 'N' NOT NULL,
+    CONSTRAINT pk_hire_training_file PRIMARY KEY (file_id),
+    CONSTRAINT ck_hire_training_file_kind CHECK (kind IN ('ATTENDANCE', 'TEST', 'OTHER')),
+    CONSTRAINT ck_hire_training_file_rm CHECK (removed_yn IN ('Y', 'N')),
+    CONSTRAINT fk_hire_training_file_s FOREIGN KEY (session_id) REFERENCES hire_training (session_id),
+    CONSTRAINT fk_hire_training_file_by FOREIGN KEY (uploaded_by) REFERENCES employee (employee_id)
+);
+
 
 -- ---------------------------------------------------------------------
 -- ADP imports (employees, punches, plant structure) and clock punches
@@ -749,10 +1053,12 @@ CREATE TABLE adp_import (
     finished_at    TIMESTAMP,
     CONSTRAINT pk_adp_import PRIMARY KEY (import_id),
     CONSTRAINT fk_adp_import_user FOREIGN KEY (started_by) REFERENCES employee (employee_id),
-    CONSTRAINT ck_adp_import_kind CHECK (import_kind IN ('EMPLOYEES','PUNCHES','STRUCTURE')),
+    CONSTRAINT ck_adp_import_kind CHECK (import_kind IN ('EMPLOYEES','PUNCHES','STRUCTURE','WARNINGS')),
     CONSTRAINT ck_adp_import_src CHECK (source IN ('UPLOAD','FOLDER')),
     CONSTRAINT ck_adp_import_status CHECK (status IN ('RUNNING','OK','PARTIAL','FAILED'))
 );
+-- Warnings from HR's attendance CSV point at their import (table warning is above).
+ALTER TABLE warning ADD CONSTRAINT fk_warning_import FOREIGN KEY (import_id) REFERENCES adp_import (import_id);
 
 CREATE TABLE clock_punch (
     punch_id     NUMBER(19)     GENERATED BY DEFAULT AS IDENTITY,
@@ -883,6 +1189,10 @@ INSERT INTO app_setting (setting_key, setting_value, description) VALUES
 INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('VERSATILITY_I_PERCENT', '25', 'Versatility ranking: an I counts this percent of a U (owner, 2026-12-03)');
 INSERT INTO app_setting (setting_key, setting_value, description) VALUES
+    ('ABSENCE_SLOT_HOURS', '4', 'Planned absences: arrive / leave only every this many hours from the shift start (owner, 2026-12-05)');
+INSERT INTO app_setting (setting_key, setting_value, description) VALUES
+    ('WARNING_COUNT_MONTHS', '12', 'Warnings: a warning counts toward the next step for this many months after its incident (owner, 2026-12-05)');
+INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('ALLOW_SELF_APPROVAL', 'Y', 'Can an SV approve an assessment they recorded? Yes (owner, 2026-12-03)');
 INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('NEW_EMPLOYEE_DAYS', '90', 'Probation: end-of-shift questionnaire for people hired within this many days');
@@ -900,6 +1210,19 @@ INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('PUNCH_EARLY_MINUTES', '120', 'Punch counts for a shift from this long before start');
 INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('PUNCH_LATE_MINUTES', '240', 'Punch counts for a shift until this long after start');
+
+-- Default trainings (owner, 2026-12-05). The Training Manager changes their rules on screen
+-- and adds others. Approver NONE = a passed certificate is valid at once.
+INSERT INTO training (code, name, name_es, name_ko, validity_months, passing_score, approver_role, driver_yn) VALUES
+    ('FORKLIFT', 'Forklift driving', 'Manejo de montacargas', '지게차 운전', 36, 80, 'NONE', 'Y');
+INSERT INTO training (code, name, name_es, name_ko, validity_months, passing_score, approver_role, driver_yn) VALUES
+    ('CO2_WELDING', 'CO2 welding', 'Soldadura CO2', 'CO2 용접', 12, 80, 'NONE', 'N');
+INSERT INTO training (code, name, name_es, name_ko, validity_months, passing_score, approver_role, driver_yn) VALUES
+    ('BRAZING_INSPECTION', 'Brazing inspection', 'Inspección de soldadura fuerte', '브레이징 검사', 12, 80, 'NONE', 'N');
+INSERT INTO training (code, name, name_es, name_ko, validity_months, passing_score, approver_role, driver_yn) VALUES
+    ('ALUMINUM_BUFFING', 'Aluminum buffing', 'Pulido de aluminio', '알루미늄 버핑', 12, 80, 'NONE', 'N');
+INSERT INTO training (code, name, name_es, name_ko, validity_months, passing_score, approver_role, driver_yn) VALUES
+    ('CO2_INSPECTION', 'CO2 inspecting', 'Inspección de soldadura CO2', 'CO2 용접 검사', 12, 80, 'NONE', 'N');
 
 -- Shift times confirmed by the owner (2026-11-24).
 INSERT INTO shift (shift_code, name_en, name_es, name_ko, start_time, end_time) VALUES

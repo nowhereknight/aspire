@@ -29,7 +29,7 @@
     <header class="record-head">
         <img class="record-logo" src="<c:url value='/img/brand/ajin-usa-logo.svg'/>" alt="AJIN USA">
         <div>
-            <h1><c:out value="${row.name}"/></h1>
+            <h1><ic:icon name="user-check"/><c:out value="${row.name}"/></h1>
             <p><c:out value="${row.associateId}"/> &middot; <c:out value="${t['role.'.concat(row.role)]}"/><c:if test="${not empty row.shiftCode}"> &middot; <c:out value="${ui:local(t, shiftNames[row.shiftCode])}"/></c:if>
                 &middot; <c:out value="${ui:fmt2(t, 'diligence.period', fromText, toText)}"/></p>
         </div>
@@ -71,7 +71,7 @@
     </c:choose>
 
     <%-- Gaps left on rosters (shift ended). --%>
-    <h2><c:out value="${t['diligence.list.gaps']}"/></h2>
+    <h2 class="print-new-page"><c:out value="${t['diligence.list.gaps']}"/></h2>
     <c:choose>
         <c:when test="${empty row.gaps}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>
@@ -99,7 +99,7 @@
     </c:choose>
 
     <%-- Questionnaires left open (shift ended). --%>
-    <h2><c:out value="${t['diligence.list.quest']}"/></h2>
+    <h2 class="print-new-page"><c:out value="${t['diligence.list.quest']}"/></h2>
     <c:choose>
         <c:when test="${empty row.questionnaires}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>
@@ -120,7 +120,7 @@
     </c:choose>
 
     <%-- Edits after confirming (audit text, English: a record). --%>
-    <h2><c:out value="${t['diligence.list.edits']}"/></h2>
+    <h2 class="print-new-page"><c:out value="${t['diligence.list.edits']}"/></h2>
     <c:choose>
         <c:when test="${empty row.edits}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>
@@ -139,7 +139,7 @@
     </c:choose>
 
     <%-- People marked absent by hand. --%>
-    <h2><c:out value="${t['diligence.list.absences']}"/></h2>
+    <h2 class="print-new-page"><c:out value="${t['diligence.list.absences']}"/></h2>
     <c:choose>
         <c:when test="${empty row.absences}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>
@@ -159,7 +159,7 @@
     </c:choose>
 
     <%-- Assessments recorded, signed as TL, approved, rejected. --%>
-    <h2><c:out value="${t['diligence.list.certs']}"/></h2>
+    <h2 class="print-new-page"><c:out value="${t['diligence.list.certs']}"/></h2>
     <c:choose>
         <c:when test="${empty row.certs}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>

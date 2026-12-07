@@ -345,7 +345,8 @@ public class CertificationService {
      * assessments or approvals (the screen keeps its id for the user's session).
      */
     public long saveSignature(final CurrentUser user, String dataUrl) throws SQLException {
-        if (!(user.isTl() || user.isSv())) {
+        // TL / SV (certifications, warnings), QUALITY and the Training Manager (trainings, 2026-12-05).
+        if (!(user.isTl() || user.isSv() || user.isQuality() || user.isTraining())) {
             throw new UserException(NOT_ALLOWED);
         }
         final byte[] png = com.ajinusa.aspire.util.SignatureImage.decode(dataUrl);

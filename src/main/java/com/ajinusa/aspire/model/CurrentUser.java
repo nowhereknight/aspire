@@ -89,4 +89,6 @@ public final class CurrentUser {
     public boolean isQuality() { return Role.QUALITY.equals(role); }
     public boolean isSv() { return Role.SV.equals(role); }
     public boolean isTl() { return Role.TL.equals(role); }
+    public boolean isHr() { return Role.HR.equals(role); }
+    public boolean isTraining() { return Role.TRAINING.equals(role); }
 }

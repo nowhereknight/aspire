@@ -160,7 +160,33 @@ public class ReportService {
         public List<LineGroup> getLineGroups() { return lineGroups; }
         /** People, by name. */
         public List<Row> getRows() { return rows; }
+
+        // Ratio health bar (owner, 2026-12-07): qualified people / sections, as in the ILUO analysis.
+        /** People qualified (U/O, not expired) on at least one section shown. */
+        public int getQualifiedPeople() {
+            int n = 0;
+            for (Row r : rows) {
+                n += r.getQualifiedCount() > 0 ? 1 : 0;
+            }
+            return n;
+        }
+        private double ratioValue() { return columns.isEmpty() ? 0 : (double) getQualifiedPeople() / columns.size(); }
+        public String getRatio() { return String.format(java.util.Locale.ROOT, "%.2f", ratioValue()); }
+        /** good = 3 or more (green), warn = 2 to under 3 (yellow), bad = under 2 (red). */
+        public String getRatioState() {
+            double r = ratioValue();
+            return r >= RATIO_GOOD ? "good" : r >= RATIO_WARN ? "warn" : "bad";
+        }
+        /** Bar fill, percent of a 0-4 scale (full at 4). */
+        public String getRatioPercent() {
+            return String.format(java.util.Locale.ROOT, "%.2f", Math.min(100.0, 100.0 * ratioValue() / RATIO_SCALE));
+        }
     }
+
+    /** Ratio bands (owner, 2026-12-07): 3 and up green, 2 yellow, under 2 red; the bar runs 0 to 4. */
+    public static final int RATIO_GOOD = 3;
+    public static final int RATIO_WARN = 2;
+    public static final int RATIO_SCALE = 4;
 
     /**
      * The training matrix of a line (its main line is used for a subline) for one shift

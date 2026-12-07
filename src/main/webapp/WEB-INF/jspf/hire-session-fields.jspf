@@ -1,0 +1,10 @@
+<%-- The fields of a new-hire training session (owner, 2026-12-05): new (s empty) or edit. --%>
+<label for="sf-date"><c:out value="${t['hire.date']}"/></label>
+<input id="sf-date" name="heldOn" type="date" required value="<c:out value='${empty s ? today : s.heldOnText}'/>">
+<label for="sf-topic"><c:out value="${t['hire.topic']}"/></label>
+<input id="sf-topic" name="topic" type="text" maxlength="200" required value="<c:out value='${s.topic}'/>"
+       placeholder="<c:out value="${t['hire.topicHint']}"/>">
+<label for="sf-trainer"><c:out value="${t['hire.trainerOptional']}"/></label>
+<input id="sf-trainer" name="trainer" type="text" maxlength="100" value="<c:out value='${s.trainerName}'/>">
+<label for="sf-note"><c:out value="${t['training.note']}"/></label>
+<textarea id="sf-note" name="note" rows="3" maxlength="1000"><c:out value="${s.note}"/></textarea>

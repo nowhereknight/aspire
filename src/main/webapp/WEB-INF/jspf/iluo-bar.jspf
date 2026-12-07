@@ -1,0 +1,8 @@
+<%-- One ILUO level bar (reports/iluo.jsp): "bar" = IluoAnalysisService.Counts. Parts I, L, U, O sized
+     by js/chart-sizes.js; the number shows inside when there is room; tooltip = level, count, percent. --%>
+<div class="seg-bar iluo-bar" role="img" aria-label="<c:forEach items="${bar.segments}" var="sg" varStatus="st"><c:out value="${sg.level}"/> ${sg.count}${st.last ? '' : ', '}</c:forEach>">
+    <c:forEach items="${bar.segments}" var="sg">
+        <span class="seg iluo-${sg.level}" data-size="${sg.percent}" data-size-prop="flexBasis"
+              title="<c:out value="${sg.level}"/> &middot; <c:out value="${t['versatility.col.'.concat(fn:toLowerCase(sg.level))]}"/>: ${sg.count} (${sg.rounded}%)"><c:if test="${sg.roomy}">${sg.count}</c:if></span>
+    </c:forEach>
+</div>

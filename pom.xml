@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  ASPIRE: AJIN Skills Proficiency, ILUO Records & Evaluation
+  ASPIRE: AJIN Staffing, Placement, Instruction, Records & Evaluation
   Build:  mvn package   ->  target/aspire.war
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"

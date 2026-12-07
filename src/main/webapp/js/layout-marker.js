@@ -73,7 +73,7 @@
 
     // Where the pointer is, in percent of the picture (kept inside it).
     function pct(e) {
-        var r = stage.getBoundingClientRect();
+        var r = (stage.querySelector('.layout-img') || stage).getBoundingClientRect(); // the picture itself, not its frame
         return {
             x: Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)),
             y: Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100))

@@ -1,0 +1,14 @@
+<%-- One block of "Hires by month" columns (hire-report-graphs.jspf): monthKey = "all", a shift code or
+     "none"; monthParts = its months. Only "all" shows at first; the shift list swaps the blocks. --%>
+<div class="cols" data-month-block="<c:out value='${monthKey}'/>" ${monthKey == 'all' ? '' : 'hidden'} role="img"
+     aria-label="<c:out value="${t['hire.graph.months']}"/>: <c:forEach items="${monthParts}" var="mo" varStatus="st"><c:out value="${ui:datePattern(t, mo.key.concat('-01'), 'hire.monthShort')}"/> ${mo.count}${st.last ? '' : ', '}</c:forEach>">
+    <c:forEach items="${monthParts}" var="mo">
+        <div class="col" title="<c:out value="${ui:datePattern(t, mo.key.concat('-01'), 'hire.monthShort')}"/>: ${mo.count}">
+            <div class="col-plot">
+                <span class="col-value">${mo.count}</span>
+                <c:if test="${mo.count > 0}"><span class="col-bar" data-size="${mo.percent}" data-size-prop="height"></span></c:if>
+            </div>
+            <span class="col-label"><c:out value="${ui:datePattern(t, mo.key.concat('-01'), 'hire.monthTick')}"/></span>
+        </div>
+    </c:forEach>
+</div>

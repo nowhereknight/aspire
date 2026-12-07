@@ -10,7 +10,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <div class="no-print">
-    <h1><c:out value="${t['report.expiring']}"/></h1>
+    <h1><ic:icon name="calendar-clock"/><c:out value="${t['report.expiring']}"/></h1>
     <p class="lead"><c:out value="${ui:fmt1(t, 'report.expiringIntro', report.warningDays)}"/></p>
     <form method="get" action="<c:url value='/reports/expiring'/>" class="form filters">
         <div>

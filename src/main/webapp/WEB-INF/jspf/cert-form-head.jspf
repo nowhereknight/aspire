@@ -1,0 +1,19 @@
+<%-- "Section Certification Form" person card (owner's picture, 2026-12-07), shared by the roster's
+     certify pop-up and the end-of-shift questionnaire page. Set before including:
+       cfName      the person's name            cfSection   the section's name
+       cfStations  its stations (may be empty)  cfMeta      a line under them (optional)
+       cfPill      grey pill on the right        cfInfo1 / cfInfo2  the info lines under the card
+     The page title (icon + "Section Certification Form") is the page's own. --%>
+<div class="cf-person">
+    <span class="cf-person-icon"><ic:icon name="user"/></span>
+    <div class="cf-who">
+        <p class="cf-name"><c:out value="${cfName}"/></p>
+        <p class="cf-section"><c:out value="${cfSection}"/></p>
+        <c:if test="${not empty cfStations}"><p class="cf-stations"><c:out value="${cfStations}"/></p></c:if>
+        <c:if test="${not empty cfMeta}"><p class="cf-meta"><c:out value="${cfMeta}"/></p></c:if>
+    </div>
+    <c:if test="${not empty cfPill}"><span class="cf-pill"><c:out value="${cfPill}"/></span></c:if>
+</div>
+<c:if test="${not empty cfInfo1}">
+    <div class="cf-info"><ic:icon name="info"/><p><c:out value="${cfInfo1}"/><c:if test="${not empty cfInfo2}"><br><c:out value="${cfInfo2}"/></c:if></p></div>
+</c:if>

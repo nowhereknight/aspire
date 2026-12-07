@@ -22,7 +22,7 @@
   Drawings copied unchanged from Lucide (https://lucide.dev):
     shopping-cart, shirt, package, truck, banknote, badge-check, clipboard-check, triangle-alert, eraser, map, check, clock,
     network, user-check, layout-grid, circle-pause, settings, calendar-days, award, user-search, shield-alert,
-    sheet, file-clock, grid-3x3 (as "grid"), calendar-clock, house, chart-no-axes-column (as "chart-column"), globe, user, shield-check, map-pin, chevron-right, square-dashed, user-minus, circle-check, circle-play, file-plus, file-pen, octagon-pause, chevron-down, layers, circle-alert : ISC License, Copyright (c) 2026 Lucide Icons and Contributors
+    sheet, file-clock, grid-3x3 (as "grid"), calendar-clock, house, chart-no-axes-column (as "chart-column"), globe, user, shield-check, map-pin, chevron-right, square-dashed, user-minus, circle-check, circle-play, file-plus, file-pen, octagon-pause, chevron-down, layers, circle-alert, pencil, external-link, printer : ISC License, Copyright (c) 2026 Lucide Icons and Contributors
     flag: derived from Feather
     log-in, log-out, lock, arrow-left, arrow-right, users: derived from Feather
     eye, eye-off: Feather, MIT License, Copyright (c) 2013-present Cole Bemis
@@ -60,6 +60,38 @@
         <circle cx="9" cy="7" r="4" />
         <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </c:when>
+    <%-- Training icons (owner, 2026-12-05): Lucide forklift, flame, scan-search, disc-3, scan-eye. --%>
+    <c:when test="${name == 'forklift'}">
+        <path d="M12 12H5a2 2 0 0 0-2 2v5" />
+        <circle cx="13" cy="19" r="2" />
+        <circle cx="5" cy="19" r="2" />
+        <path d="M8 19h3m5-17v17h6M6 12V7c0-1.1.9-2 2-2h3l5 5" />
+    </c:when>
+    <c:when test="${name == 'flame'}">
+        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+    </c:when>
+    <c:when test="${name == 'scan-search'}">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+        <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+        <circle cx="12" cy="12" r="3" />
+        <path d="m16 16-1.9-1.9" />
+    </c:when>
+    <c:when test="${name == 'disc-3'}">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M6 12c0-1.7.7-3.2 1.8-4.2" />
+        <circle cx="12" cy="12" r="2" />
+        <path d="M18 12c0 1.7-.7 3.2-1.8 4.2" />
+    </c:when>
+    <c:when test="${name == 'scan-eye'}">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+        <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+        <circle cx="12" cy="12" r="1" />
+        <path d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0" />
     </c:when>
     <c:when test="${name == 'truck'}">
         <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" />
@@ -133,9 +165,65 @@
     <c:when test="${name == 'chevron-right'}">
         <path d="m9 18 6-6-6-6" />
     </c:when>
+    <%-- Weekend plan calendar (2026-12-05): Lucide chevron-left, sun (day shift), moon (night shift). --%>
+    <%-- Home "Needs attention" (owner's picture, 2026-12-05): a person inside scan corners = unfilled positions. --%>
+    <c:when test="${name == 'scan-user'}">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2" /><circle cx="12" cy="10" r="3" /><path d="M7 18a5 5 0 0 1 10 0" />
+    </c:when>
+    <c:when test="${name == 'chevron-left'}">
+        <path d="m15 18-6-6 6-6" />
+    </c:when>
+    <c:when test="${name == 'sun'}">
+        <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+    </c:when>
+    <c:when test="${name == 'moon'}">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </c:when>
+    <%-- Shifts and breaks (owner, 2026-12-07): Lucide plus. --%>
+    <c:when test="${name == 'plus'}">
+        <path d="M5 12h14" /><path d="M12 5v14" />
+    </c:when>
+    <%-- Line leaders (owner, 2026-12-07): Lucide link ("Follow parent line"). --%>
+    <c:when test="${name == 'link'}">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </c:when>
     <%-- Coverage finder (owner's design, 2026-12-04): Lucide chevron-down, layers, circle-alert. --%>
     <c:when test="${name == 'chevron-down'}">
         <path d="m6 9 6 6 6-6" />
+    </c:when>
+    <c:when test="${name == 'printer'}">
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+        <path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" />
+        <rect x="6" y="14" width="12" height="8" rx="1" />
+    </c:when>
+    <%-- Side bar menu button (2026-12-05): Lucide menu. --%>
+    <c:when test="${name == 'menu'}">
+        <path d="M4 12h16" />
+        <path d="M4 6h16" />
+        <path d="M4 18h16" />
+    </c:when>
+    <%-- Worker certifications page (owner's design, 2026-12-05): Lucide history, clipboard-pen. --%>
+    <c:when test="${name == 'history'}">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+        <path d="M12 7v5l4 2" />
+    </c:when>
+    <c:when test="${name == 'clipboard-pen'}">
+        <rect width="8" height="4" x="8" y="2" rx="1" />
+        <path d="M10.4 12.6a2 2 0 0 1 3 3L8 21l-4 1 1-4Z" />
+        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5.5" />
+        <path d="M4 13.5V6a2 2 0 0 1 2-2h2" />
+    </c:when>
+    <c:when test="${name == 'pencil'}">
+        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+        <path d="m15 5 4 4" />
+    </c:when>
+    <c:when test="${name == 'external-link'}">
+        <path d="M15 3h6v6" />
+        <path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     </c:when>
     <c:when test="${name == 'layers'}">
         <path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" />
@@ -164,6 +252,22 @@
     <c:when test="${name == 'arrow-right'}">
         <path d="M5 12h14" />
         <path d="m12 5 7 7-7 7" />
+    </c:when>
+    <c:when test="${name == 'arrow-left-right'}">
+        <path d="M8 3 4 7l4 4" />
+        <path d="M4 7h16" />
+        <path d="m16 21 4-4-4-4" />
+        <path d="M20 17H4" />
+    </c:when>
+    <c:when test="${name == 'user-round-minus'}">
+        <circle cx="9" cy="7" r="4" />
+        <path d="M3 21v-1a6 6 0 0 1 8.5-5.5" />
+        <circle cx="17.5" cy="17.5" r="4.5" />
+        <path d="M15.5 17.5h4" />
+    </c:when>
+    <c:when test="${name == 'x'}">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
     </c:when>
     <c:when test="${name == 'arrow-left'}">
         <path d="m12 19-7-7 7-7" />
@@ -196,6 +300,27 @@
         <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
         <path d="m9 14 2 2 4-4" />
     </c:when>
+    <%-- Lucide alarm-clock: overdue follow-ups (owner's picture, 2026-12-07). --%>
+    <c:when test="${name == 'alarm-clock'}">
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2 2" />
+        <path d="M5 3 2 6" />
+        <path d="m22 6-3-3" />
+        <path d="M6.38 18.7 4 21" />
+        <path d="M17.64 18.67 20 21" />
+    </c:when>
+    <%-- Lucide step-forward: "Skip" (owner's picture, 2026-12-07). --%>
+    <c:when test="${name == 'step-forward'}">
+        <path d="M6 4l10 8-10 8z" />
+        <line x1="19" x2="19" y1="4" y2="20" />
+    </c:when>
+    <%-- Door with an arrow out: "Close, assess later" (owner's picture, 2026-12-07; drawn for ASPIRE). --%>
+    <c:when test="${name == 'door-exit'}">
+        <path d="M3 4.5 10 3v18l-7-1.5z" />
+        <circle cx="7.5" cy="12" r="0.6" />
+        <path d="M13 12h8" />
+        <path d="m18 9 3 3-3 3" />
+    </c:when>
     <c:when test="${name == 'factory'}">
         <path d="M2 21V10l6 4v-4l6 4V4h5l3 17z" />
         <path d="M6 17h2M11 17h2M16 17h2" />
@@ -225,9 +350,45 @@
         <circle cx="12" cy="12" r="10" />
         <path d="m9 12 2 2 4-4" />
     </c:when>
+    <c:when test="${name == 'clock-alert'}">
+        <path d="M12 6v6l4 2" />
+        <path d="M16 21.16a10 10 0 1 1 5-13.516" />
+        <path d="M20 11.5v6" />
+        <path d="M20 21.5h.01" />
+    </c:when>
+    <c:when test="${name == 'list-lines'}">
+        <path d="M4 5h16" />
+        <path d="M4 10h16" />
+        <path d="M4 15h16" />
+        <path d="M4 20h16" />
+    </c:when>
+    <c:when test="${name == 'clipboard-star'}">
+        <rect width="8" height="4" x="8" y="2" rx="1" />
+        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+        <path d="m12 10.5 1.15 2.33 2.57.37-1.86 1.81.44 2.56L12 16.36l-2.3 1.21.44-2.56-1.86-1.81 2.57-.37z" />
+    </c:when>
     <c:when test="${name == 'circle-play'}">
         <circle cx="12" cy="12" r="10" />
         <path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" />
+    </c:when>
+    <c:when test="${name == 'file-text'}">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+        <path d="M10 9H8" />
+        <path d="M16 13H8" />
+        <path d="M16 17H8" />
+    </c:when>
+    <c:when test="${name == 'calendar-x'}">
+        <path d="M8 2v4" />
+        <path d="M16 2v4" />
+        <rect width="18" height="18" x="3" y="4" rx="2" />
+        <path d="M3 10h18" />
+        <path d="m14 14-4 4" />
+        <path d="m10 14 4 4" />
+    </c:when>
+    <c:when test="${name == 'rotate-ccw'}">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
     </c:when>
     <c:when test="${name == 'file-pen'}">
         <path d="M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5" />
@@ -244,6 +405,22 @@
         <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
         <path d="M22 21H7" />
         <path d="m5 11 9 9" />
+    </c:when>
+    <%-- Trainings and warnings (2026-12-05; Lucide graduation-cap, file-warning, upload). --%>
+    <c:when test="${name == 'graduation-cap'}">
+        <path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" />
+        <path d="M22 10v6" />
+        <path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+    </c:when>
+    <c:when test="${name == 'file-warning'}">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+    </c:when>
+    <c:when test="${name == 'upload'}">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" x2="12" y1="3" y2="15" />
     </c:when>
     <c:when test="${name == 'map'}">
         <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" />
@@ -267,6 +444,13 @@
         <circle cx="11" cy="11" r="8" />
         <path d="m21 21-4.35-4.35" />
         <path d="M8 11h6" />
+    </c:when>
+    <c:when test="${name == 'trash-2'}">
+        <path d="M3 6h18" />
+        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
     </c:when>
     <c:when test="${name == 'info'}">
         <circle cx="12" cy="12" r="10" />
@@ -332,6 +516,13 @@
         <rect width="18" height="18" x="3" y="4" rx="2" />
         <path d="M3 10h18" />
         <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
+    </c:when>
+    <c:when test="${name == 'calendar-check'}">
+        <path d="M8 2v4" />
+        <path d="M16 2v4" />
+        <rect width="18" height="18" x="3" y="4" rx="2" />
+        <path d="M3 10h18" />
+        <path d="m9 16 2 2 4-4" />
     </c:when>
     <c:when test="${name == 'award'}">
         <path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" />

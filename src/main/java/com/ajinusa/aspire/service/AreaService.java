@@ -128,6 +128,10 @@ public class AreaService {
         public int getLinesWithoutArea() { return linesWithoutArea; }
         /** Active area + shift pairs with no supervisor, or one who left. */
         public int getMissingSupervisors() { return missingSupervisors; }
+
+        private final Map<String, Boolean> night = new LinkedHashMap<String, Boolean>();
+        /** Shift code -> runs past midnight (moon icon in the headings; else sun). */
+        public Map<String, Boolean> getNight() { return night; }
     }
 
     public View view() throws SQLException {
@@ -181,7 +185,12 @@ public class AreaService {
                     svByShift.get(sv.getShiftCode()).add(sv);
                 }
             }
-            return new View(shifts, areas, active, lines, svByShift, noArea, missing);
+            View v = new View(shifts, areas, active, lines, svByShift, noArea, missing);
+            for (ShiftOption s : shifts) {
+                com.ajinusa.aspire.util.ShiftClock clock = shiftDao.clock(conn, s.getCode());
+                v.night.put(s.getCode(), clock != null && com.ajinusa.aspire.dao.PlanDao.isNight(clock));
+            }
+            return v;
         }
     }
 

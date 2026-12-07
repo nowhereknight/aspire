@@ -1,6 +1,7 @@
 <%-- Days worked per section in the last 12 months (Phase 6 worker record): confirmed rosters,
-     marked present, any slot that day. Set "daysWorked" (ReportDao.DaysWorked list). --%>
-<h2><c:out value="${t['report.daysWorked']}"/></h2>
+     marked present, any slot that day. Set "daysWorked" (ReportDao.DaysWorked list).
+     dwNoHeading = true: the page draws its own heading (worker page card, 2026-12-05). --%>
+<c:if test="${not dwNoHeading}"><h2><c:out value="${t['report.daysWorked']}"/></h2></c:if>
 <c:choose>
     <c:when test="${empty daysWorked}"><p class="hint"><c:out value="${t['report.noDaysWorked']}"/></p></c:when>
     <c:otherwise>

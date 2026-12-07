@@ -1,5 +1,5 @@
-<%-- Start of every signed-in page: <head>, white top bar (AJIN USA logo + ASPIRE,
-     menu, language, name, change password, sign out; same style as the uniform app),
+<%-- Start of every signed-in page: <head>, the side bar on the left (AJIN USA logo + ASPIRE,
+     time bar, menu, language, name, change password, sign out; owner, 2026-12-05; no top bar),
      one-time messages, and the opening <main>. The including page declares the
      c, fn and ui taglibs and sets pageTitle. user and csrfToken come from AuthFilter;
      t (screen text) and langLinks from RequestSetupFilter; flash / flashError from
@@ -20,75 +20,32 @@
 <%-- bodyClass (optional, set by the page): "fit-screen" = the page fits one screen
      (owner, 2026-12-03: home and roster list; no page scrolling on a big enough screen,
      the panels inside scroll instead). --%>
-<body class="<c:out value='${bodyClass}'/>">
-<header class="topbar">
-    <%-- One row (owner, 2026-12-03, to save height): logo (= home), menu, language, me. --%>
-    <a class="brand" href="<c:url value='/home'/>" title="<c:out value="${t['nav.home']}"/>">
-        <img class="brand-logo" src="<c:url value='/img/brand/ajin-usa-logo.svg'/>" alt="AJIN USA">
+<body class="has-sidebar <c:out value='${bodyClass}'/>">
+<%-- Side bar on the left (owner, 2026-12-05; replaces the top bar): logo (= home), the time bar,
+     Home and the groups, then language and "me" at the bottom. Each group folds open in place
+     (<details>); the group of the page you are on is open, the page you are on a light blue pill.
+     Icons only by default; it opens over the page while the mouse is on it (laptop) or after a
+     tap (iPad: the first tap only opens it), and closes when the mouse leaves or on a tap
+     elsewhere (js/nav-menu.js). Each person only sees the entries their role allows. --%>
+<c:set var="inFloor" value="${fn:startsWith(navPath, '/roster')}"/>
+<%-- Certifications group (owner, 2026-12-05): certifications, approvals, coverage finder,
+     single points of failure. --%>
+<c:set var="inCerts" value="${fn:startsWith(navPath, '/certs') or fn:startsWith(navPath, '/coverage')
+        or fn:startsWith(navPath, '/trainings')}"/>
+<%-- Warnings group (owner, 2026-12-05): SV, HR, ADMIN. --%>
+<c:set var="inWarnings" value="${fn:startsWith(navPath, '/warnings')}"/>
+<c:set var="inHires" value="${fn:startsWith(navPath, '/newhires')}"/>
+<c:set var="inReports" value="${fn:startsWith(navPath, '/reports')}"/>
+<c:set var="inPlant" value="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section'
+        or navPath == '/admin/structure/import' or navPath == '/admin/leaders' or navPath == '/admin/drivers' or navPath == '/admin/areas'
+        or navPath == '/admin/shifts' or navPath == '/admin/calendar' or navPath == '/admin/area-map' or navPath == '/admin/structure/layouts'}"/>
+<c:set var="inUsers" value="${fn:startsWith(navPath, '/admin/user') or navPath == '/admin/import'
+        or navPath == '/admin/punch-import'}"/>
+<aside class="sidebar" id="sidebar">
+    <a class="brand side-brand" href="<c:url value='/home'/>" title="<c:out value="${t['nav.home']}"/>">
+        <span class="brand-mark"><img class="brand-logo" src="<c:url value='/img/brand/ajin-usa-logo.svg'/>" alt="AJIN USA"></span>
         <span class="brand-name"><c:out value="${t['app.name']}"/></span>
     </a>
-    <nav class="nav" aria-label="<c:out value="${t['nav.label']}"/>">
-        <%-- Drop-down groups (owner, 2026-11-30): Daily roster (everyone), Plant structure
-             and Users (ADMIN). <details> opens and closes without script; js/nav-menu.js
-             closes the others when one opens and all of them on a tap elsewhere. --%>
-        <%-- Home first, each heading with its icon (owner, 2026-12-04); the page you are on = light blue pill. --%>
-        <a class="nav-home ${navPath == '/home' or empty navPath ? 'current' : ''}" href="<c:url value='/home'/>" title="<c:out value="${t['nav.home']}"/>"><ic:icon name="house"/><span class="nav-text"><c:out value="${t['nav.home']}"/></span></a>
-        <c:set var="inFloor" value="${fn:startsWith(navPath, '/roster') or fn:startsWith(navPath, '/certs')
-                or fn:startsWith(navPath, '/coverage')}"/>
-        <details class="nav-group ${inFloor ? 'current' : ''}">
-            <summary title="<c:out value="${t['nav.roster']}"/>"><ic:icon name="calendar-days"/><span class="nav-text"><c:out value="${t['nav.roster']}"/></span></summary>
-            <div class="nav-menu">
-                <%-- Each entry has an icon in a light square (owner, 2026-12-02). --%>
-                <a href="<c:url value='/roster'/>" class="${fn:startsWith(navPath, '/roster') and navPath != '/roster/attendance' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="calendar-days"/></span><c:out value="${t['nav.roster']}"/></a>
-                <%-- Attendance list (owner, 2026-12-05): TL, SV, ADMIN. --%>
-                <c:if test="${user.tl or user.sv or user.admin}">
-                    <a href="<c:url value='/roster/attendance'/>" class="${navPath == '/roster/attendance' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-check"/></span><c:out value="${t['attendance.title']}"/></a>
-                </c:if>
-                <a href="<c:url value='/certs'/>" class="${fn:startsWith(navPath, '/certs') and navPath != '/certs/approvals' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="award"/></span><c:out value="${t['nav.certs']}"/></a>
-                <a href="<c:url value='/certs/approvals'/>" class="${navPath == '/certs/approvals' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="clipboard-check"/></span><c:out value="${t['nav.approvals']}"/></a>
-                <a href="<c:url value='/coverage'/>" class="${navPath == '/coverage' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-search"/></span><c:out value="${t['nav.coverage']}"/></a>
-                <a href="<c:url value='/coverage/risks'/>" class="${navPath == '/coverage/risks' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="shield-alert"/></span><c:out value="${t['nav.risks']}"/></a>
-            </div>
-        </details>
-        <%-- Reports (Phase 6; everyone): line training matrix, expiring certifications. --%>
-        <details class="nav-group ${fn:startsWith(navPath, '/reports') ? 'current' : ''}">
-            <summary title="<c:out value="${t['nav.reports']}"/>"><ic:icon name="chart-column"/><span class="nav-text"><c:out value="${t['nav.reports']}"/></span></summary>
-            <div class="nav-menu">
-                <a href="<c:url value='/reports/matrix'/>" class="${navPath == '/reports/matrix' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="grid"/></span><c:out value="${t['report.matrix']}"/></a>
-                <a href="<c:url value='/reports/versatility'/>" class="${navPath == '/reports/versatility' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="award"/></span><c:out value="${t['versatility.title']}"/></a>
-                <a href="<c:url value='/reports/expiring'/>" class="${navPath == '/reports/expiring' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="calendar-clock"/></span><c:out value="${t['report.expiring']}"/></a>
-                <%-- TL/SV due diligence (Phase 9): ADMIN, SV and TL only. --%>
-                <c:if test="${user.admin or user.sv or user.tl}"><a href="<c:url value='/reports/diligence'/>" class="${fn:startsWith(navPath, '/reports/diligence') ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-check"/></span><c:out value="${t['diligence.title']}"/></a></c:if>
-            </div>
-        </details>
-        <c:if test="${user.admin}">
-            <c:set var="inPlant" value="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section'
-                    or navPath == '/admin/structure/import' or navPath == '/admin/leaders' or navPath == '/admin/drivers' or navPath == '/admin/areas'
-                    or navPath == '/admin/shifts' or navPath == '/admin/area-map'}"/>
-            <c:set var="inUsers" value="${fn:startsWith(navPath, '/admin/user') or navPath == '/admin/import'
-                    or navPath == '/admin/punch-import' or navPath == '/admin/settings'}"/>
-            <details class="nav-group ${inPlant ? 'current' : ''}">
-                <summary title="<c:out value="${t['nav.structure']}"/>"><ic:icon name="factory"/><span class="nav-text"><c:out value="${t['nav.structure']}"/></span></summary>
-                <div class="nav-menu">
-                    <a href="<c:url value='/admin/structure'/>" class="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="network"/></span><c:out value="${t['nav.structure']}"/></a>
-                    <a href="<c:url value='/admin/structure/import'/>" class="${navPath == '/admin/structure/import' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="file-import"/></span><c:out value="${t['nav.structureImport']}"/></a>
-                    <a href="<c:url value='/admin/leaders'/>" class="${navPath == '/admin/leaders' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="user-check"/></span><c:out value="${t['nav.leaders']}"/></a>
-                    <a href="<c:url value='/admin/drivers'/>" class="${navPath == '/admin/drivers' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="truck"/></span><c:out value="${t['nav.drivers']}"/></a>
-                    <a href="<c:url value='/admin/areas'/>" class="${navPath == '/admin/areas' or navPath == '/admin/area-map' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="layout-grid"/></span><c:out value="${t['nav.areas']}"/></a>
-                    <a href="<c:url value='/admin/shifts'/>" class="${navPath == '/admin/shifts' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="circle-pause"/></span><c:out value="${t['nav.shifts']}"/></a>
-                </div>
-            </details>
-            <details class="nav-group ${inUsers ? 'current' : ''}">
-                <summary title="<c:out value="${t['nav.users']}"/>"><ic:icon name="users"/><span class="nav-text"><c:out value="${t['nav.users']}"/></span></summary>
-                <div class="nav-menu">
-                    <a href="<c:url value='/admin/users'/>" class="${fn:startsWith(navPath, '/admin/user') ? 'current' : ''}"><span class="nav-icon"><ic:icon name="users"/></span><c:out value="${t['nav.users']}"/></a>
-                    <a href="<c:url value='/admin/import'/>" class="${navPath == '/admin/import' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="sheet"/></span><c:out value="${t['nav.adpImport']}"/></a>
-                    <a href="<c:url value='/admin/punch-import'/>" class="${navPath == '/admin/punch-import' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="file-clock"/></span><c:out value="${t['nav.punchImport']}"/></a>
-                    <a href="<c:url value='/admin/settings'/>" class="${navPath == '/admin/settings' ? 'current' : ''}"><span class="nav-icon"><ic:icon name="settings"/></span><c:out value="${t['nav.settings']}"/></a>
-                </div>
-            </details>
-        </c:if>
-    </nav>
     <%-- Time bar (owner, 2026-11-30): now, the running shift and how far into it we are.
          On a development server (aspire/devClock) a tester can move the time with the
          slider; only their own session sees the moved time (AppClock). Read-only elsewhere. --%>
@@ -133,13 +90,109 @@
             </c:if>
         </div>
     </c:if>
+    <nav class="side-nav" aria-label="<c:out value="${t['nav.label']}"/>">
+        <a class="side-link ${navPath == '/home' or empty navPath ? 'current' : ''}" href="<c:url value='/home'/>"><ic:icon name="house"/><span><c:out value="${t['nav.home']}"/></span></a>
+        <details class="side-group ${inFloor ? 'current' : ''}"${inFloor ? ' open' : ''}>
+            <summary class="side-link"><ic:icon name="calendar-days"/><span><c:out value="${t['nav.roster']}"/></span></summary>
+            <div class="side-menu">
+                <a href="<c:url value='/roster'/>" class="${fn:startsWith(navPath, '/roster') and navPath != '/roster/attendance' and navPath != '/roster/absences' and navPath != '/roster/weekend' ? 'current' : ''}"><ic:icon name="calendar-days"/><span><c:out value="${t['nav.roster']}"/></span></a>
+                <%-- Attendance list (owner, 2026-12-05): TL, SV, ADMIN. --%>
+                <c:if test="${user.tl or user.sv or user.admin}">
+                    <a href="<c:url value='/roster/attendance'/>" class="${navPath == '/roster/attendance' ? 'current' : ''}"><ic:icon name="user-check"/><span><c:out value="${t['attendance.title']}"/></span></a>
+                </c:if>                <%-- Phase 11 (owner, 2026-12-05): planned absences (TL/SV/ADMIN see; SV/ADMIN record)
+                     and the weekend plan (SV/ADMIN). --%>
+                <c:if test="${user.tl or user.sv or user.admin}">
+                    <a href="<c:url value='/roster/absences'/>" class="${navPath == '/roster/absences' ? 'current' : ''}"><ic:icon name="calendar-clock"/><span><c:out value="${t['nav.absences']}"/></span></a>
+                </c:if>
+                <c:if test="${user.sv or user.admin}">
+                    <a href="<c:url value='/roster/weekend'/>" class="${navPath == '/roster/weekend' ? 'current' : ''}"><ic:icon name="calendar-check"/><span><c:out value="${t['nav.weekendPlan']}"/></span></a>
+                </c:if>
+            </div>
+        </details>
+        <details class="side-group ${inCerts ? 'current' : ''}"${inCerts ? ' open' : ''}>
+            <summary class="side-link"><ic:icon name="award"/><span><c:out value="${t['nav.certsGroup']}"/></span></summary>
+            <div class="side-menu">
+                <a href="<c:url value='/certs'/>" class="${fn:startsWith(navPath, '/certs') and navPath != '/certs/approvals' ? 'current' : ''}"><ic:icon name="award"/><span><c:out value="${t['nav.certs']}"/></span></a>
+                <a href="<c:url value='/certs/approvals'/>" class="${navPath == '/certs/approvals' ? 'current' : ''}"><ic:icon name="clipboard-check"/><span><c:out value="${t['nav.approvals']}"/></span></a>
+                <a href="<c:url value='/coverage'/>" class="${navPath == '/coverage' ? 'current' : ''}"><ic:icon name="user-search"/><span><c:out value="${t['nav.coverage']}"/></span></a>
+                <a href="<c:url value='/coverage/risks'/>" class="${navPath == '/coverage/risks' ? 'current' : ''}"><ic:icon name="shield-alert"/><span><c:out value="${t['nav.risks']}"/></span></a>
+                <%-- Trainings (owner, 2026-12-05): everyone may look; the Training Manager records. --%>
+                <a href="<c:url value='/trainings'/>" class="${fn:startsWith(navPath, '/trainings') ? 'current' : ''}"><ic:icon name="graduation-cap"/><span><c:out value="${t['training.title']}"/></span></a>
+            </div>
+        </details>
+        <%-- Reports (Phase 6; everyone). --%>
+        <details class="side-group ${inReports ? 'current' : ''}"${inReports ? ' open' : ''}>
+            <summary class="side-link"><ic:icon name="chart-column"/><span><c:out value="${t['nav.reports']}"/></span></summary>
+            <div class="side-menu">
+                <a href="<c:url value='/reports/matrix'/>" class="${navPath == '/reports/matrix' ? 'current' : ''}"><ic:icon name="grid"/><span><c:out value="${t['report.matrix']}"/></span></a>
+                <a href="<c:url value='/reports/versatility'/>" class="${navPath == '/reports/versatility' ? 'current' : ''}"><ic:icon name="award"/><span><c:out value="${t['versatility.title']}"/></span></a>
+                <%-- ILUO analysis (owner, 2026-12-07; moved here from Certifications): everyone signed in. --%>
+                <a href="<c:url value='/reports/iluo'/>" class="${navPath == '/reports/iluo' ? 'current' : ''}"><ic:icon name="chart-column"/><span><c:out value="${t['analysis.title']}"/></span></a>
+                <a href="<c:url value='/reports/expiring'/>" class="${navPath == '/reports/expiring' ? 'current' : ''}"><ic:icon name="calendar-clock"/><span><c:out value="${t['report.expiring']}"/></span></a>
+                <%-- TL/SV due diligence (Phase 9): ADMIN, SV and TL only. --%>
+                <c:if test="${user.admin or user.sv or user.tl}"><a href="<c:url value='/reports/diligence'/>" class="${fn:startsWith(navPath, '/reports/diligence') ? 'current' : ''}"><ic:icon name="user-check"/><span><c:out value="${t['diligence.title']}"/></span></a></c:if>
+            </div>
+        </details>
+        <c:if test="${user.admin}">
+            <details class="side-group ${inPlant ? 'current' : ''}"${inPlant ? ' open' : ''}>
+                <summary class="side-link"><ic:icon name="factory"/><span><c:out value="${t['nav.structure']}"/></span></summary>
+                <div class="side-menu">
+                    <a href="<c:url value='/admin/structure'/>" class="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section' or navPath == '/admin/structure/layouts' ? 'current' : ''}"><ic:icon name="network"/><span><c:out value="${t['nav.structure']}"/></span></a>
+                    <a href="<c:url value='/admin/structure/import'/>" class="${navPath == '/admin/structure/import' ? 'current' : ''}"><ic:icon name="file-import"/><span><c:out value="${t['nav.structureImport']}"/></span></a>
+                    <a href="<c:url value='/admin/leaders'/>" class="${navPath == '/admin/leaders' ? 'current' : ''}"><ic:icon name="user-check"/><span><c:out value="${t['nav.leaders']}"/></span></a>
+                    <a href="<c:url value='/admin/drivers'/>" class="${navPath == '/admin/drivers' ? 'current' : ''}"><ic:icon name="truck"/><span><c:out value="${t['nav.drivers']}"/></span></a>
+                    <a href="<c:url value='/admin/areas'/>" class="${navPath == '/admin/areas' or navPath == '/admin/area-map' ? 'current' : ''}"><ic:icon name="layout-grid"/><span><c:out value="${t['nav.areas']}"/></span></a>
+                    <a href="<c:url value='/admin/shifts'/>" class="${navPath == '/admin/shifts' ? 'current' : ''}"><ic:icon name="circle-pause"/><span><c:out value="${t['nav.shifts']}"/></span></a>
+                    <a href="<c:url value='/admin/calendar'/>" class="${navPath == '/admin/calendar' ? 'current' : ''}"><ic:icon name="calendar-days"/><span><c:out value="${t['nav.calendar']}"/></span></a>
+                </div>
+            </details>
+            <details class="side-group ${inUsers ? 'current' : ''}"${inUsers ? ' open' : ''}>
+                <summary class="side-link"><ic:icon name="users"/><span><c:out value="${t['nav.users']}"/></span></summary>
+                <div class="side-menu">
+                    <a href="<c:url value='/admin/users'/>" class="${fn:startsWith(navPath, '/admin/user') ? 'current' : ''}"><ic:icon name="users"/><span><c:out value="${t['nav.users']}"/></span></a>
+                    <a href="<c:url value='/admin/import'/>" class="${navPath == '/admin/import' ? 'current' : ''}"><ic:icon name="sheet"/><span><c:out value="${t['nav.adpImport']}"/></span></a>
+                    <a href="<c:url value='/admin/punch-import'/>" class="${navPath == '/admin/punch-import' ? 'current' : ''}"><ic:icon name="file-clock"/><span><c:out value="${t['nav.punchImport']}"/></span></a>
+                </div>
+            </details>
+        </c:if>
+        <%-- New hires (owner, 2026-12-05): 30/60/90-day follow-ups and initial training sessions.
+             TL, SV, Training Manager, HR, ADMIN. --%>
+        <c:if test="${user.tl or user.sv or user.training or user.hr or user.admin}">
+            <details class="side-group ${inHires ? 'current' : ''}"${inHires ? ' open' : ''}>
+                <summary class="side-link"><ic:icon name="user-plus"/><span><c:out value="${t['hire.title']}"/></span></summary>
+                <div class="side-menu">
+                    <a href="<c:url value='/newhires'/>" class="${navPath == '/newhires' or navPath == '/newhires/hire' ? 'current' : ''}"><ic:icon name="user-plus"/><span><c:out value="${t['hire.title']}"/></span></a>
+                    <a href="<c:url value='/newhires/trainings'/>" class="${navPath == '/newhires/trainings' or navPath == '/newhires/training' ? 'current' : ''}"><ic:icon name="graduation-cap"/><span><c:out value="${t['hire.sessions']}"/></span></a>
+                </div>
+            </details>
+        </c:if>
+        <%-- Warnings: last in the menu (owner, 2026-12-05). --%>
+        <c:if test="${user.sv or user.hr or user.admin}">
+            <details class="side-group ${inWarnings ? 'current' : ''}"${inWarnings ? ' open' : ''}>
+                <summary class="side-link"><ic:icon name="file-warning"/><span><c:out value="${t['warning.title']}"/></span></summary>
+                <div class="side-menu">
+                    <a href="<c:url value='/warnings'/>" class="${navPath == '/warnings' or navPath == '/warnings/warning' ? 'current' : ''}"><ic:icon name="file-warning"/><span><c:out value="${t['warning.title']}"/></span></a>
+                    <c:if test="${user.sv}">
+                        <a href="<c:url value='/warnings/new'/>" class="${navPath == '/warnings/new' ? 'current' : ''}"><ic:icon name="file-pen"/><span><c:out value="${t['warning.issue']}"/></span></a>
+                    </c:if>
+                    <c:if test="${user.hr or user.admin}">
+                        <a href="<c:url value='/warnings/import'/>" class="${navPath == '/warnings/import' ? 'current' : ''}"><ic:icon name="upload"/><span><c:out value="${t['warning.import']}"/></span></a>
+                    </c:if>
+                </div>
+            </details>
+        </c:if>
+    </nav>
     <%-- Language and "me" menus (owner, 2026-12-03): drop-downs like the menu groups
          (js/nav-menu.js closes them the same way). --%>
-    <div class="who">
+    <div class="who side-foot">
+        <%-- Settings (ADMIN): just above the language menu (owner, 2026-12-07; was in the Users group). --%>
+        <c:if test="${user.admin}">
+            <a class="side-link ${navPath == '/admin/settings' ? 'current' : ''}" href="<c:url value='/admin/settings'/>"><ic:icon name="settings"/><span><c:out value="${t['nav.settings']}"/></span></a>
+        </c:if>
         <c:if test="${not empty langLinks}">
             <details class="nav-group menu-right lang-menu">
                 <c:forEach items="${langLinks}" var="l"><c:if test="${l.current}"><c:set var="langNow" value="${l.code}"/></c:if></c:forEach>
-                <summary aria-label="<c:out value="${t['nav.language']}"/>"><ic:icon name="globe"/><c:out value="${fn:toUpperCase(langNow)}"/></summary>
+                <summary aria-label="<c:out value="${t['nav.language']}"/>" title="<c:out value="${t['nav.language']}"/>"><ic:icon name="globe"/><span class="nav-text"><c:out value="${fn:toUpperCase(langNow)}"/></span></summary>
                 <div class="nav-menu">
                     <c:forEach items="${langLinks}" var="l">
                         <c:choose>
@@ -162,7 +215,7 @@
             </div>
         </details>
     </div>
-</header>
+</aside>
 <main class="page">
 <c:if test="${not empty flash}">
     <%-- One-time message (owner's design, 2026-12-04): icon, bold title (when "<key>.title"
@@ -180,4 +233,3 @@
 <c:if test="${not empty flashError}">
     <p class="error" role="alert"><c:out value="${ui:msg(t, flashError)}"/></p>
 </c:if>
-<%@ include file="/WEB-INF/jspf/needs-attention.jspf" %>

@@ -39,6 +39,8 @@ public class LeadersServlet extends BaseServlet {
         req.setAttribute("areaId", areaId);
         try {
             req.setAttribute("m", new LeadershipService(dataSource()).matrix(model, areaId));
+            // Sun / moon per shift (owner's picture, 2026-12-07).
+            req.setAttribute("night", new com.ajinusa.aspire.service.ShiftService(dataSource()).nightMap());
         } catch (SQLException e) {
             throw new ServletException(e);
         }

@@ -399,7 +399,9 @@ public class DriverService {
         int placed = 0;
         for (Long lineId : spotLines(conn, day, mainLines, all)) {
             DriverDao.Driver d = dao.assigned(conn, lineId, day.getShiftCode());
-            if (d != null && !withRows.contains(lineId)) {
+            // Forklift training (owner, 2026-12-05): a driver without a valid one is not placed.
+            if (d != null && !withRows.contains(lineId)
+                    && TrainingService.missingForDriver(conn, d.getEmployeeId(), day.getWorkDate()).isEmpty()) {
                 dao.insertRow(conn, day, lineId, d.getEmployeeId(), 0, length, "ASSIGNED", false, actorId,
                         auditDao.now());
                 placed++;
@@ -485,6 +487,18 @@ public class DriverService {
                 rosters().rosterText(conn, day) + (day.isConfirmed() ? " (confirmed)" : "") + ": " + what);
     }
 
+    /**
+     * Forklift drivers must hold the trainings marked "forklift drivers" (owner, 2026-12-05),
+     * valid on the roster's work date.
+     */
+    private static void requireForklift(Connection conn, long employeeId, String name, RosterDay day)
+            throws SQLException {
+        List<String> missing = TrainingService.missingForDriver(conn, employeeId, day.getWorkDate());
+        if (!missing.isEmpty()) {
+            throw new UserException("drivers.noTraining", name, String.join(", ", missing));
+        }
+    }
+
     /** "Place <assigned driver>" on a spot that does not have them (assigned after the roster started). */
     public boolean placeAssigned(final CurrentUser user, final long rosterId, final long lineId)
             throws SQLException {
@@ -499,6 +513,7 @@ public class DriverService {
                 if (d == null) {
                     throw new UserException("drivers.noneAssigned");
                 }
+                requireForklift(conn, d.getEmployeeId(), d.getName(), day);
                 for (DriverDao.RowAt r : dao.rows(conn, rosterId)) {
                     if (r.lineId == lineId && r.row.getEmployeeId() == d.getEmployeeId()) {
                         return false; // already there: nothing to do
@@ -609,6 +624,7 @@ public class DriverService {
                 if (spare == null) {
                     throw new UserException("drivers.notASpare");
                 }
+                requireForklift(conn, spare.getEmployeeId(), spare.getName(), day);
                 List<String> lines = new ArrayList<String>();
                 Map<Long, String> names = rosters().lineNames(conn);
                 for (DriverDao.RowAt o : dao.rowsOfDriver(conn, day.getWorkDate(), day.getShiftCode(),

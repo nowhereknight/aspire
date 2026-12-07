@@ -136,6 +136,22 @@ public final class RosterEntry {
     /** True if the slot covers this minute of the shift. */
     public boolean covers(int minute) { return minute >= slotStart && minute < slotEnd; }
 
+    // Planned absences (owner, 2026-12-05; Phase 11): while planned out, the person does not
+    // count on the section (the empty-spot and critical checks see the gap).
+    private final List<PlannedAbsence> absences = new ArrayList<PlannedAbsence>();
+
+    public List<PlannedAbsence> getAbsences() { return absences; }
+
+    /** Planned out at this minute of the shift. */
+    public boolean isAwayAt(int minute) {
+        for (PlannedAbsence a : absences) {
+            if (a.covers(minute)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** "Current qualified": active, not expired, level U or O. */
     public boolean isQualified() { return levelCode != null && levelQualified && !expired; }
     /** Yellow "needs supervision": active, not expired, level L. */

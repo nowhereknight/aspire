@@ -1,4 +1,4 @@
-# ASPIRE: AJIN Skills Proficiency, ILUO Records & Evaluation
+# ASPIRE: AJIN Staffing, Placement, Instruction, Records & Evaluation
 
 **Status:** phases 0-6 built and tested (plant structure, sign-in, ADP employee import,
 certifications with team leader and supervisor signatures, daily roster with rotations,

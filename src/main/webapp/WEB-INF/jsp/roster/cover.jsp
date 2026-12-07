@@ -12,7 +12,7 @@
 <c:set var="r" value="${plan.roster}"/>
 
 <p><a class="back-link" href="<c:url value='${back}'/>#breaks"><ic:icon name="arrow-left"/><c:out value="${r.line.name}"/> &middot; <c:out value="${r.dateText}"/></a></p>
-<h1><c:out value="${t['cover.title']}"/>: <c:out value="${r.line.name}"/></h1>
+<h1><ic:icon name="users"/><c:out value="${t['cover.title']}"/>: <c:out value="${r.line.name}"/></h1>
 <p class="lead">
     <strong><c:out value="${ui:local(t, plan.window.name)}"/></strong>
     <c:out value="${ui:ampm(t, plan.window.startTime)}"/>&ndash;<c:out value="${ui:ampm(t, plan.window.endTime)}"/> &middot; <c:out value="${r.dateText}"/>

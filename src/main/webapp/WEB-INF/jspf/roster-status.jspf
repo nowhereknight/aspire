@@ -8,10 +8,11 @@
 <c:choose>
     <c:when test="${empty rs.day}"><span class="badge grey"><c:out value="${t['roster.notStarted']}"/></span></c:when>
     <c:when test="${rs.day.notRunning}"><span class="badge paused"><ic:icon name="circle-pause"/><c:out value="${t['rosterStatus.NOT_RUN']}"/></span></c:when>
-    <c:when test="${rs.day.confirmed}"><span class="badge confirmed"><ic:icon name="circle-check"/><c:out value="${t['rosterStatus.CONFIRMED']}"/></span></c:when>
+    <%-- Complete (owner, 2026-12-05; no confirming): every place filled, everyone marked. --%>
+    <c:when test="${rs.done}"><span class="badge confirmed"><ic:icon name="circle-check"/><c:out value="${t['rosterStatus.CONFIRMED']}"/></span></c:when>
     <c:otherwise><span class="badge draft"><ic:icon name="file-pen"/><c:out value="${t['rosterStatus.DRAFT']}"/></span></c:otherwise>
 </c:choose>
-<%-- Past the confirmation deadline (shift start + ROSTER_CONFIRM_MINUTES) and not confirmed. --%>
+<%-- Past the deadline (shift start + ROSTER_CONFIRM_MINUTES) and not complete. --%>
 <c:if test="${rs.late}"><span class="rs-due"><ic:icon name="clock"/><c:out value="${ui:fmt1(t, 'roster.overdueAt', ui:ampm(t, rs.dueText))}"/></span></c:if>
 </span>
 <%-- Empty spots and absences (owner, 2026-11-30). --%>

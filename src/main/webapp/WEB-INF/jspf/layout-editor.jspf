@@ -6,8 +6,8 @@
 <c:set var="layArea" value="${empty lay.line}"/>
 <c:set var="layOwnerName" value="${layArea ? 'area' : 'line'}"/>
 <c:set var="layOwnerId" value="${layArea ? lay.area.areaId : lay.line.lineId}"/>
-<section class="layout-editor" id="layout">
-    <h2><c:out value="${layArea ? t['layout.areaTitle'] : t['layout.title']}"/></h2>
+<section class="layout-editor line-card" id="layout">
+    <div class="line-card-head"><h2><ic:icon name="map"/><c:out value="${layArea ? t['layout.areaTitle'] : t['layout.title']}"/></h2></div>
     <p class="hint"><c:out value="${layArea ? t['layout.areaHelp'] : t['layout.lineHelp']}"/></p>
 
     <%-- Line picture: a line with no picture of its own can use another line's (owner,
@@ -15,7 +15,9 @@
          picture, from the other line's page; here it is shown read only. --%>
     <c:set var="layShared" value="${not layArea and not empty lay.sharedFromLine}"/>
     <c:if test="${not layArea and (layShared or (empty lay.image and not empty pictureSources))}">
-        <form method="post" action="<c:url value='/admin/layout'/>" class="form filters">
+        <%-- Owner's design (2026-12-05): "Image source" + "Save image source", and on the right
+             "Edit source layout" (the line whose picture this one uses). --%>
+        <form method="post" action="<c:url value='/admin/layout'/>" class="form filters layout-source">
             <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
             <input type="hidden" name="action" value="share">
             <input type="hidden" name="line" value="<c:out value='${lay.line.lineId}'/>">
@@ -31,9 +33,12 @@
                     </c:forEach>
                 </select>
             </div>
-            <button type="submit" class="button secondary"><c:out value="${t['common.save']}"/></button>
+            <button type="submit" class="button secondary"><c:out value="${t['layout.saveSource']}"/></button>
+            <c:if test="${layShared}">
+                <a class="layout-source-edit" href="<c:url value='/admin/line'><c:param name='id' value='${lay.sharedFromLine.lineId}'/></c:url>#layout"><ic:icon name="external-link"/><c:out value="${t['layout.editSource']}"/></a>
+            </c:if>
         </form>
-        <p class="hint"><c:out value="${t['layout.lineShareHelp']}"/></p>
+        <c:if test="${not layShared}"><p class="hint"><c:out value="${t['layout.lineShareHelp']}"/></p></c:if>
     </c:if>
     <c:if test="${not layArea and not empty lay.sharedWithLines}">
         <c:set var="shareNames" value=""/>
@@ -41,9 +46,13 @@
         <p class="notice"><c:out value="${ui:fmt1(t, 'layout.lineAlsoUsedBy', shareNames)}"/></p>
     </c:if>
 
-    <c:if test="${layShared}">
-        <p class="notice"><c:out value="${ui:fmt1(t, 'layout.lineUsesPictureOf', lay.sharedFromLine.name)}"/>
-            <a href="<c:url value='/admin/line'><c:param name='id' value='${lay.sharedFromLine.lineId}'/></c:url>#layout"><c:out value="${ui:fmt1(t, 'layout.editOf', lay.sharedFromLine.name)}"/></a></p>
+    <%-- A line using another line's picture: a key to the colours instead of a notice
+         (owner's design, 2026-12-05): this line's stations blue, the other line's grey. --%>
+    <c:if test="${layShared and not empty lay.image}">
+        <p class="layout-key">
+            <span><span class="layout-key-box own"></span><c:out value="${ui:fmt1(t, 'layout.keyOwn', lay.line.name)}"/></span>
+            <span><span class="layout-key-box other"></span><c:out value="${t['layout.keyOther']}"/></span>
+        </p>
     </c:if>
 
     <%-- The editor. On a line using another line's picture it lists only this line's
@@ -118,9 +127,13 @@
                 </c:when>
                 <c:otherwise>
                     <c:forEach items="${lay.legendSections}" var="ls">
-                        <%-- Sections of another line using this picture carry its name. --%>
+                        <%-- Sections of another line using this picture carry its name. Heading = "Section 1
+                             stations" and "2 of 2 stations marked" (owner's design, 2026-12-05). --%>
                         <c:set var="lsName" value="${ls.lineId == lay.line.lineId ? ls.name : lay.lineNames[ls.lineId].concat(': ').concat(ls.name)}"/>
-                        <tr class="group"><th colspan="3"><c:out value="${lsName}"/></th></tr>
+                        <c:set var="lsMarked" value="${0}"/>
+                        <c:forEach items="${lay.stations[ls.sectionId]}" var="lst"><c:if test="${not empty lay.spotOf[lst.stationId]}"><c:set var="lsMarked" value="${lsMarked + 1}"/></c:if></c:forEach>
+                        <tr class="group"><th colspan="2"><c:out value="${ui:fmt1(t, 'layout.sectionStations', lsName)}"/></th>
+                            <th class="layout-count"><c:out value="${ui:fmt2(t, 'layout.markedCount', lsMarked, fn:length(lay.stations[ls.sectionId]))}"/></th></tr>
                         <c:forEach items="${lay.stations[ls.sectionId]}" var="lst">
                             <c:set var="lsp" value="${lay.spotOf[lst.stationId]}"/>
                             <tr>

@@ -10,7 +10,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <p><a class="back-link" href="<c:url value='/admin/areas'/>"><ic:icon name="arrow-left"/><c:out value="${t['nav.areas']}"/></a></p>
-<h1><c:out value="${layout.area.name}"/></h1>
+<h1><ic:icon name="layout-grid"/><c:out value="${layout.area.name}"/></h1>
 
 <%-- Own picture, or the same as another area's (same building). --%>
 <form method="post" action="<c:url value='/admin/layout'/>" class="form filters">

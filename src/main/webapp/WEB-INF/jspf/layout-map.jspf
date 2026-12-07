@@ -21,9 +21,10 @@
             <c:choose>
                 <c:when test="${layArea and not layEdit and not empty layStatus}">
                     <%-- Roster list: the box shows a card with the roster status (hover or tap).
-                         A line whose roster is confirmed is green (owner, 2026-12-01). --%>
+                         A line whose roster is complete is green (owner, 2026-12-01; complete =
+                         every place filled and everyone marked, 2026-12-05). --%>
                     <c:set var="spRs" value="${layStatus[sp.rosterLineId]}"/>
-                    <c:set var="spOk" value="${not empty spRs and not empty spRs.day and spRs.day.confirmed}"/>
+                    <c:set var="spOk" value="${not empty spRs and spRs.done}"/>
                     <%-- Paused, "won't start now" (owner, 2026-12-04): super light green box. --%>
                     <c:set var="spPaused" value="${not empty spRs and not empty spRs.day and spRs.day.notRunning}"/>
                     <button type="button" class="layout-spot line-spot${sp.dim ? ' dim' : ''}${sp.shape ? ' shape' : ''}${spOk ? ' confirmed' : ''}${spPaused ? ' paused' : ''}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"

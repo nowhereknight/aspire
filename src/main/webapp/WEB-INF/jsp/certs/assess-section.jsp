@@ -8,7 +8,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <p><a class="back-link" href="<c:url value='/certs/worker'><c:param name='id' value='${worker.employeeId}'/></c:url>"><ic:icon name="arrow-left"/><c:out value="${worker.lastName}"/>, <c:out value="${worker.firstName}"/></a></p>
-<h1><c:out value="${t['certs.recordAssessment']}"/></h1>
+<h1><ic:icon name="clipboard-pen"/><c:out value="${t['certs.recordAssessment']}"/></h1>
 <p class="lead"><c:out value="${ui:fmt2(t, 'certs.chooseSection', worker.associateId, worker.lastName.concat(', ').concat(worker.firstName))}"/></p>
 
 <c:forEach items="${choices}" var="ls">

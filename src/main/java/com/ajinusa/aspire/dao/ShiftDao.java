@@ -139,6 +139,25 @@ public class ShiftDao {
         }
     }
 
+    /** True when a roster ran through this break (roster_break_run): it is part of that record. */
+    public boolean breakUsed(Connection conn, long breakId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM roster_break_run WHERE break_id = ?")) {
+            ps.setLong(1, breakId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1) > 0;
+            }
+        }
+    }
+
+    /** Removes a break window (only one no roster used, see breakUsed). */
+    public void deleteBreak(Connection conn, long breakId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM shift_break WHERE break_id = ?")) {
+            ps.setLong(1, breakId);
+            ps.executeUpdate();
+        }
+    }
+
     /** All shifts (active or not) with their times: code, name, start, end. */
     public List<String[]> shiftTimes(Connection conn) throws SQLException {
         List<String[]> out = new ArrayList<String[]>();

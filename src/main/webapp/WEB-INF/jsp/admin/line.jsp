@@ -7,24 +7,28 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <p><a class="back-link" href="<c:url value='/admin/structure'/>"><ic:icon name="arrow-left"/><c:out value="${t['structure.title']}"/></a></p>
-<h1><c:out value="${line.name}"/></h1>
-<c:if test="${not empty line.parentName}">
-    <p><c:out value="${t['structure.parent']}"/>:
-        <a href="<c:url value='/admin/line'><c:param name='id' value='${line.parentLineId}'/></c:url>"><c:out value="${line.parentName}"/></a></p>
-</c:if>
-
-<%-- The line's settings are only SHOWN here; "Edit line" opens a pop-up to change them
-     (owner, 2026-12-01: minimal page, same as "Edit section"). --%>
-<dl class="facts">
-    <dt><c:out value="${t['structure.model']}"/></dt><dd><c:out value="${empty line.shownModelsText ? '-' : line.shownModelsText}"/></dd>
-    <dt><c:out value="${t['structure.partType']}"/></dt><dd><c:out value="${empty line.shownPartType ? '-' : line.shownPartType}"/></dd>
-    <dt><c:out value="${t['common.status']}"/></dt>
-    <dd><span class="badge ${line.active ? 'green' : 'grey'}"><c:out value="${line.active ? t['common.active'] : t['common.inactive']}"/></span></dd>
-</dl>
-<p class="button-row"><button type="button" class="button secondary small" data-open-dialog="line-dialog"><c:out value="${t['structure.editLine']}"/></button>
-    <%-- Layout report of this line (owner, 2026-12-05): picture + sections and stations, printable. --%>
-    <a class="button secondary small" href="<c:url value='/admin/structure/layouts'><c:param name='line' value='${line.lineId}'/></c:url>"><ic:icon name="clipboard-check"/><c:out value="${t['layoutPrint.lineButton']}"/></a></p>
-
+<%-- Header (owner's design, 2026-12-05): name + status pill, "Model: X · Part type: Y" (and the
+     line above for a subline) under it; "Edit line" (pop-up) and "Print layout" on the right.
+     The line's settings are only SHOWN here; "Edit line" changes them (owner, 2026-12-01). --%>
+<div class="line-head">
+    <div>
+        <div class="line-title">
+            <h1><ic:icon name="network"/><c:out value="${line.name}"/></h1>
+            <span class="badge ${line.active ? 'confirmed' : 'grey'}"><c:out value="${line.active ? t['common.active'] : t['common.inactive']}"/></span>
+        </div>
+        <p class="line-facts">
+            <c:if test="${not empty line.parentName}"><c:out value="${t['structure.parent']}"/>:
+                <a href="<c:url value='/admin/line'><c:param name='id' value='${line.parentLineId}'/></c:url>"><c:out value="${line.parentName}"/></a> &middot; </c:if>
+            <c:out value="${t['structure.model']}"/>: <c:out value="${empty line.shownModelsText ? '-' : line.shownModelsText}"/>
+            &middot; <c:out value="${t['structure.partType']}"/>: <c:out value="${empty line.shownPartType ? '-' : line.shownPartType}"/>
+        </p>
+    </div>
+    <div class="line-head-actions">
+        <%-- Layout report of this line (owner, 2026-12-05): picture + sections and stations, printable. --%>
+        <a class="button secondary" href="<c:url value='/admin/structure/layouts'><c:param name='line' value='${line.lineId}'/></c:url>"><ic:icon name="clipboard-check"/><c:out value="${t['layoutPrint.lineButton']}"/></a>
+        <button type="button" class="button secondary" data-open-dialog="line-dialog"><ic:icon name="pencil"/><c:out value="${t['structure.editLine']}"/></button>
+    </div>
+</div>
 <%-- The pop-up: model and part type (main lines only) and active / inactive. --%>
 <dialog class="popup popup-small" id="line-dialog" aria-labelledby="line-dialog-title">
     <h2 id="line-dialog-title"><c:out value="${t['structure.editLine']}"/></h2>
@@ -66,55 +70,26 @@
 </dialog>
 <script src="<c:url value='/js/open-dialog.js'/>" defer></script>
 
-<%-- Roster groups (owner, 2026-12-04; e.g. the ROOF lines): separate main lines filled in one
-     go on ONE roster, each with its own line button; one Confirm for all. Main lines only. --%>
-<c:if test="${empty line.parentLineId}">
-    <section class="roster-group" id="roster-group">
-        <h2><c:out value="${t['structure.rosterGroup']}"/></h2>
-        <c:choose>
-            <c:when test="${not empty groupMembers}">
-                <%-- Other lines join this one: it cannot join another group itself. --%>
-                <p><c:out value="${t['structure.rosterGroupLead']}"/></p>
-                <ul class="chips">
-                    <c:forEach items="${groupMembers}" var="gm">
-                        <li><a href="<c:url value='/admin/line'><c:param name='id' value='${gm.lineId}'/></c:url>#roster-group"><c:out value="${gm.name}"/></a></li>
-                    </c:forEach>
-                </ul>
-                <p class="hint"><c:out value="${t['structure.rosterGroupLeadHint']}"/></p>
-            </c:when>
-            <c:otherwise>
-                <form method="post" action="<c:url value='/admin/line'/>" class="form inline-form">
-                    <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
-                    <input type="hidden" name="id" value="<c:out value='${line.lineId}'/>">
-                    <input type="hidden" name="action" value="rosterGroup">
-                    <label for="group-with"><c:out value="${t['structure.rosterTogetherWith']}"/></label>
-                    <select id="group-with" name="with">
-                        <option value=""><c:out value="${t['structure.rosterOwn']}"/></option>
-                        <c:forEach items="${groupChoices}" var="gc">
-                            <option value="${gc.lineId}" ${gc.lineId == groupWith ? 'selected' : ''}><c:out value="${gc.name}"/></option>
-                        </c:forEach>
-                    </select>
-                    <button type="submit" class="button secondary small"><c:out value="${t['common.save']}"/></button>
-                </form>
-                <p class="hint"><c:out value="${t['structure.rosterGroupHelp']}"/></p>
-            </c:otherwise>
-        </c:choose>
-    </section>
-</c:if>
-
+<%-- Roster group: no longer shown here (owner, 2026-12-05: deprecated on screen). The logic stays:
+     LineServlet action rosterGroup / StructureService.setCrewWith, and groups already set keep working. --%>
 
 <c:if test="${not empty sublines}">
-    <h2><c:out value="${t['structure.sublines']}"/></h2>
+    <section class="line-card">
+    <div class="line-card-head"><h2><ic:icon name="network"/><c:out value="${t['structure.sublines']}"/></h2></div>
     <ul class="chips">
         <c:forEach items="${sublines}" var="s">
             <li class="${s.active ? '' : 'inactive'}"><a href="<c:url value='/admin/line'><c:param name='id' value='${s.lineId}'/></c:url>"><c:out value="${s.name}"/></a></li>
         </c:forEach>
     </ul>
+    </section>
 </c:if>
 
-<h2><c:out value="${t['structure.sections']}"/></h2>
-<%-- Add a section (owner, 2026-12-02); its name and the rest are then edited on its own page. --%>
-<p><button type="button" class="button secondary small" data-open-dialog="add-section-dialog">+ <c:out value="${t['structure.addSection']}"/></button></p>
+<section class="line-card" id="sections">
+<div class="line-card-head">
+    <h2><ic:icon name="layers"/><c:out value="${t['structure.sections']}"/></h2>
+    <%-- Add a section (owner, 2026-12-02); its name and the rest are then edited on its own page. --%>
+    <button type="button" class="button secondary" data-open-dialog="add-section-dialog">+ <c:out value="${t['structure.addSection']}"/></button>
+</div>
 <dialog class="popup popup-small" id="add-section-dialog" aria-labelledby="add-section-title">
     <h2 id="add-section-title"><c:out value="${t['structure.addSection']}"/></h2>
     <p class="hint"><c:out value="${line.name}"/></p>
@@ -164,6 +139,7 @@
         </table>
     </c:otherwise>
 </c:choose>
+</section>
 
 <%-- Layout picture: where each station is (owner, 2026-12-01). --%>
 <c:set var="lay" value="${layout}"/>

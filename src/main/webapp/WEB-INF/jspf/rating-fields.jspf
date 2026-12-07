@@ -1,7 +1,8 @@
 <%-- The four rated items (Quality, Safety, Cycle time, Follows standard work), each
      Good / OK / Needs work, all required. Asked on EVERY assessment and questionnaire
      (owner, 2026-11-30). The page sets "items" and "ratings" (CertificationService). --%>
-<p class="hint"><c:out value="${t['eval.firstHelp']}"/></p>
+<%-- Inside a .cert-form (Section Certification Form) this line is a big heading under a rule. --%>
+<p class="hint rating-help"><c:out value="${t['eval.firstHelp']}"/></p>
 <c:forEach items="${items}" var="item">
     <fieldset>
         <legend><c:out value="${t['eval.item.'.concat(item)]}"/></legend>

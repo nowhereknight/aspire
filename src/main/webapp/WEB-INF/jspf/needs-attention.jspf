@@ -1,94 +1,41 @@
-<%-- "Needs attention" (owner's design, 2026-12-04), on the HOME PAGE only of a TL/SV (owner,
-     2026-12-04; worked out in HomeServlet, so on other pages there is nothing to show):
-     a card for their rosters on the running shift not confirmed by the deadline, and a card for
-     their rosters with empty spots or people absent. Collapsible: tap the heading. Always
-     OPEN when the home page loads (owner, 2026-12-04; closing it is not remembered). The big number of each
-     title is coloured: the title is split around it, so the word order stays the translator's. --%>
+<%-- "Needs attention" (owner's picture, 2026-12-05; replaces the two big cards): a white strip at
+     the bottom of the home page's Daily roster card, for a TL/SV (worked out in HomeServlet):
+     "(i) Needs attention | 10 overdue rosters · 42 unfilled positions", the numbers orange, each a
+     link (overdue = the roster list; unfilled / absent = that roster, or the list for several
+     lines). Nothing overdue, no empty spot, nobody absent (attentionOk) = a green strip
+     "Congratulations, no alerts" instead. Included inside .hero-tile in home.jsp. --%>
 <c:if test="${not empty lateRosters or not empty alertRosters}">
     <c:set var="attListUrl"><c:url value='/roster'><c:param name='date' value='${moment.workDateText}'/><c:param name='shift' value='${moment.shiftCode}'/></c:url></c:set>
-    <%-- Folded away (owner, 2026-12-04): the heading still says "7 overdue rosters · 3 unfilled positions". --%>
     <c:set var="attLateN" value="${fn:length(lateRosters)}"/>
-    <c:set var="attSumEmpty" value="${0}"/>
-    <c:set var="attSumAbsent" value="${0}"/>
+    <c:set var="attEmpties" value="${0}"/>
+    <c:set var="attAbsents" value="${0}"/>
     <c:forEach items="${alertRosters}" var="attRow">
-        <c:set var="attSumEmpty" value="${attSumEmpty + attRow.emptyCount}"/>
-        <c:set var="attSumAbsent" value="${attSumAbsent + attRow.absentCount}"/>
+        <c:set var="attEmpties" value="${attEmpties + attRow.emptyCount}"/>
+        <c:set var="attAbsents" value="${attAbsents + attRow.absentCount}"/>
     </c:forEach>
-    <details class="attention" open data-attention>
-        <summary class="attention-head"><h2><c:out value="${t['home.needsAttention']}"/></h2>
-            <span class="attention-sum">
-                <c:if test="${attLateN > 0}"><span class="overdue"><c:out value="${ui:fmt1(t, attLateN == 1 ? 'home.attOverdueOne' : 'home.attOverdue', attLateN)}"/></span></c:if>
-                <c:choose>
-                    <c:when test="${attSumEmpty > 0}"><span class="staffing"><c:out value="${ui:fmt1(t, attSumEmpty == 1 ? 'home.attUnfilledOne' : 'home.attUnfilled', attSumEmpty)}"/></span></c:when>
-                    <c:when test="${attSumAbsent > 0}"><span class="staffing"><c:out value="${ui:fmt1(t, attSumAbsent == 1 ? 'home.attAbsentOne' : 'home.attAbsent', attSumAbsent)}"/></span></c:when>
-                </c:choose>
-            </span>
-        </summary>
-        <div class="attention-cards">
-            <c:if test="${not empty lateRosters}">
-                <c:set var="attN" value="${fn:length(lateRosters)}"/>
-                <c:set var="attTitle" value="${ui:fmt1(t, attN == 1 ? 'home.attOverdueOne' : 'home.attOverdue', attN)}"/>
-                <c:set var="attNText" value="${''.concat(attN)}"/>
-                <section class="attention-card overdue" role="alert">
-                    <span class="attention-icon"><ic:icon name="calendar-days"/></span>
-                    <div class="attention-body">
-                        <h3><c:out value="${fn:substringBefore(attTitle, attNText)}"/><span class="attention-num"><c:out value="${attNText}"/></span><c:out value="${fn:substringAfter(attTitle, attNText)}"/></h3>
-                        <p><c:out value="${ui:fmt1(t, 'home.attOverdueDue', ui:ampm(t, moment.confirmByText))}"/></p>
-                        <a class="button" href="${attListUrl}"><c:out value="${t['home.attOverdueGo']}"/></a>
-                    </div>
-                </section>
+    <%-- One line with alerts: straight to its roster; several: the roster list. --%>
+    <c:set var="attStaffUrl" value="${attListUrl}"/>
+    <c:if test="${fn:length(alertRosters) == 1}">
+        <c:set var="attStaffUrl"><c:url value='/roster/line'><c:param name='line' value='${alertRosters[0].line.lineId}'/><c:param name='date' value='${moment.workDateText}'/><c:param name='shift' value='${moment.shiftCode}'/></c:url></c:set>
+    </c:if>
+    <div class="hero-attention" role="alert">
+        <span class="hero-attention-title"><ic:icon name="info"/><c:out value="${t['home.needsAttention']}"/></span>
+        <span class="hero-attention-items">
+            <%-- Each item has a yellow icon before it (owner's picture, 2026-12-05; icons only, same layout). --%>
+            <c:if test="${attLateN > 0}">
+                <a href="${attListUrl}"><ic:icon name="calendar-clock"/><c:out value="${ui:fmt1(t, attLateN == 1 ? 'home.attOverdueOne' : 'home.attOverdue', attLateN)}"/></a>
             </c:if>
-            <c:if test="${not empty alertRosters}">
-                <c:set var="attEmpties" value="${0}"/>
-                <c:set var="attAbsents" value="${0}"/>
-                <c:forEach items="${alertRosters}" var="attRow">
-                    <c:set var="attEmpties" value="${attEmpties + attRow.emptyCount}"/>
-                    <c:set var="attAbsents" value="${attAbsents + attRow.absentCount}"/>
-                </c:forEach>
-                <c:set var="attN" value="${attEmpties > 0 ? attEmpties : attAbsents}"/>
-                <c:set var="attNText" value="${''.concat(attN)}"/>
-                <c:set var="attTitle" value="${attEmpties > 0 ? ui:fmt1(t, attN == 1 ? 'home.attUnfilledOne' : 'home.attUnfilled', attN) : ui:fmt1(t, attN == 1 ? 'home.attAbsentOne' : 'home.attAbsent', attN)}"/>
-                <c:set var="attWorst" value="${alertRosters[0]}"/>
-                <c:set var="attLineText" value="${fn:length(alertRosters) > 1 ? ui:fmt2(t, fn:length(alertRosters) == 2 ? 'home.attMoreLinesOne' : 'home.attMoreLines', attWorst.line.name, fn:length(alertRosters) - 1) : attWorst.line.name}"/>
-                <%-- One line: straight to its roster; several: the roster list. --%>
-                <c:set var="attStaffUrl" value="${attListUrl}"/>
-                <c:if test="${fn:length(alertRosters) == 1}">
-                    <c:set var="attStaffUrl"><c:url value='/roster/line'><c:param name='line' value='${attWorst.line.lineId}'/><c:param name='date' value='${moment.workDateText}'/><c:param name='shift' value='${moment.shiftCode}'/></c:url></c:set>
-                </c:if>
-                <section class="attention-card staffing" role="alert">
-                    <span class="attention-icon"><ic:icon name="triangle-alert"/></span>
-                    <div class="attention-body">
-                        <h3><c:out value="${fn:substringBefore(attTitle, attNText)}"/><span class="attention-num"><c:out value="${attNText}"/></span><c:out value="${fn:substringAfter(attTitle, attNText)}"/></h3>
-                        <p><c:out value="${attLineText}"/><c:if test="${attEmpties > 0 and attAbsents > 0}"> &middot; <c:out value="${ui:fmt1(t, attAbsents == 1 ? 'home.attAbsentOne' : 'home.attAbsent', attAbsents)}"/></c:if></p>
-                        <a class="button secondary" href="${attStaffUrl}"><c:out value="${t['home.attStaffGo']}"/></a>
-                    </div>
-                </section>
+            <c:if test="${attEmpties > 0}">
+                <a href="${attStaffUrl}"><ic:icon name="scan-user"/><c:out value="${ui:fmt1(t, attEmpties == 1 ? 'home.attUnfilledOne' : 'home.attUnfilled', attEmpties)}"/></a>
             </c:if>
-        </div>
-    </details>
+            <c:if test="${attAbsents > 0}">
+                <a href="${attStaffUrl}"><ic:icon name="user-round-minus"/><c:out value="${ui:fmt1(t, attAbsents == 1 ? 'home.attAbsentOne' : 'home.attAbsent', attAbsents)}"/></a>
+            </c:if>
+        </span>
+    </div>
 </c:if>
-<%-- Attendance list (owner, 2026-12-05; no ADP API): how many people on this TL/SV's rosters of
-     the running shift are marked, and the way to the list (HomeServlet sets attHome). --%>
-<c:if test="${not empty attHome}">
-    <section class="attention-card att-home ${attHome.marked < attHome.total ? 'todo' : 'done'}">
-        <span class="attention-icon"><ic:icon name="user-check"/></span>
-        <div class="attention-body">
-            <h3><c:out value="${t['attendance.title']}"/></h3>
-            <p><c:out value="${attHome.total == 0 ? t['attendance.homeNobody'] : attHome.marked < attHome.total
-                    ? ui:fmt2(t, 'attendance.homeText', attHome.marked, attHome.total) : t['attendance.homeDone']}"/></p>
-            <a class="button ${attHome.marked < attHome.total ? '' : 'secondary'}" href="<c:url value='/roster/attendance'/>"><c:out value="${t['attendance.homeOpen']}"/></a>
-        </div>
-    </section>
-</c:if>
-<%-- Nothing overdue, no empty spot, nobody absent (owner, 2026-12-04): a green "Congratulations"
-     instead, on the home page of a TL/SV who runs a line on the shift running now
-     (HomeServlet sets attentionOk). --%>
 <c:if test="${attentionOk}">
-    <section class="attention-ok" role="status">
-        <span class="attention-ok-icon"><ic:icon name="circle-check"/></span>
-        <div>
-            <h2><c:out value="${t['home.attOkTitle']}"/></h2>
-            <p><c:out value="${t['home.attOkText']}"/></p>
-        </div>
-    </section>
+    <div class="hero-attention ok" role="status">
+        <span class="hero-attention-title"><ic:icon name="circle-check"/><c:out value="${t['home.attOkTitle']}"/></span>
+    </div>
 </c:if>

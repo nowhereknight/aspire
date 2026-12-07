@@ -47,6 +47,11 @@
         <function-signature>java.lang.String longDate(com.ajinusa.aspire.web.Messages, java.lang.String)</function-signature>
     </function>
     <function>
+        <name>datePattern</name>
+        <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
+        <function-signature>java.lang.String datePattern(com.ajinusa.aspire.web.Messages, java.lang.String, java.lang.String)</function-signature>
+    </function>
+    <function>
         <name>ampm</name>
         <function-class>com.ajinusa.aspire.web.ElFunctions</function-class>
         <function-signature>java.lang.String ampm(com.ajinusa.aspire.web.Messages, java.lang.String)</function-signature>

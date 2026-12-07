@@ -10,7 +10,7 @@
 <c:set var="pageTitle" value="${t['structure.title']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['structure.title']}"/></h1>
+<h1><ic:icon name="network"/><c:out value="${t['structure.title']}"/></h1>
 <p class="lead"><c:out value="${t['structure.intro']}"/></p>
 <%-- "+ Add line" replaces the Structure import button (owner, 2026-12-05; the import stays in
      the menu). "Print layouts" prints the layout of every active line the filters show. --%>

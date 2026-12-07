@@ -45,6 +45,9 @@ public class WorkerCertsServlet extends BaseServlet {
             req.setAttribute("canAssess", !service.assessableSections(user(req), id).isEmpty());
             // Days worked per section, last 12 months (Phase 6 worker record).
             req.setAttribute("daysWorked", new com.ajinusa.aspire.service.ReportService(dataSource()).daysWorked(id));
+            // Training certificates (owner, 2026-12-05).
+            req.setAttribute("trainingCerts",
+                    new com.ajinusa.aspire.service.TrainingService(dataSource()).personCerts(user(req), id));
         } catch (UserException e) {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;

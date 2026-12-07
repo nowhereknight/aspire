@@ -1,0 +1,19 @@
+<%-- One follow-up's state as a pill (owner, 2026-12-05). Uses "f" (HireFollowup): done = the
+     worse rating written; otherwise due / overdue / upcoming with the date, and "1 of 2" when one
+     part is written. --%>
+<c:choose>
+    <c:when test="${f.done}">
+        <span class="badge rating ${fn:toLowerCase(f.worstRating)}"><ic:icon name="check"/><c:out value="${t['hire.rating.'.concat(f.worstRating)]}"/></span>
+    </c:when>
+    <c:when test="${f.overdue}">
+        <span class="badge red"><c:out value="${t['hire.state.OVERDUE']}"/></span>
+        <br><span class="hint inline"><c:out value="${f.dueDateText}"/><c:if test="${f.partsDone == 1}"> &middot; <c:out value="${t['hire.oneOfTwo']}"/></c:if></span>
+    </c:when>
+    <c:when test="${f.open}">
+        <span class="badge pending-approval"><c:out value="${t['hire.state.DUE']}"/></span>
+        <br><span class="hint inline"><c:out value="${f.dueDateText}"/><c:if test="${f.partsDone == 1}"> &middot; <c:out value="${t['hire.oneOfTwo']}"/></c:if></span>
+    </c:when>
+    <c:otherwise>
+        <span class="hint inline"><c:out value="${f.dueDateText}"/></span>
+    </c:otherwise>
+</c:choose>

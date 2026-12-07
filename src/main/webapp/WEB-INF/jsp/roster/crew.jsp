@@ -14,7 +14,7 @@
 <c:set var="r" value="${move.roster}"/>
 
 <p><a class="back-link" href="<c:url value='${back}'/>"><ic:icon name="arrow-left"/><c:out value="${r.line.name}"/> &middot; <c:out value="${r.dateText}"/></a></p>
-<h1><c:out value="${ui:fmt1(t, titleKey, move.target.name)}"/></h1>
+<h1><ic:icon name="users"/><c:out value="${ui:fmt1(t, titleKey, move.target.name)}"/></h1>
 <p class="hint"><c:out value="${move.starting ? t['crew.startIntro'] : t['crew.intro']}"/></p>
 <c:if test="${not empty timeProblem}"><p class="error" role="alert"><c:out value="${ui:msg(t, timeProblem)}"/></p></c:if>
 

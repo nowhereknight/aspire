@@ -40,6 +40,8 @@ public final class ShiftBreak {
     public int getEndMin() { return endMin; }
     /** True if the window lies inside the shift and is not empty. */
     public boolean isUsable() { return startMin >= 0 && endMin > startMin; }
+    /** How long the break lasts in minutes (0 when the window is not usable). */
+    public int getMinutes() { return isUsable() ? endMin - startMin : 0; }
 
     public boolean contains(int minute) {
         return minute >= startMin && minute < endMin;

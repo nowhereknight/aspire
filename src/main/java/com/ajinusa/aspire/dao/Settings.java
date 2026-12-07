@@ -28,6 +28,10 @@ public final class Settings {
     public static final String VERSATILITY_O_PERCENT = "VERSATILITY_O_PERCENT";
     public static final String VERSATILITY_L_PERCENT = "VERSATILITY_L_PERCENT";
     public static final String VERSATILITY_I_PERCENT = "VERSATILITY_I_PERCENT";
+    /** Planned absences (owner, 2026-12-05): arrive / leave only every this many hours from the shift start (4). */
+    public static final String ABSENCE_SLOT_HOURS = "ABSENCE_SLOT_HOURS";
+    /** Warnings count toward the next step for this many months (owner, 2026-12-05). */
+    public static final String WARNING_COUNT_MONTHS = "WARNING_COUNT_MONTHS";
 
     private Settings() {
     }

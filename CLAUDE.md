@@ -1,8 +1,15 @@
-# ASPIRE: AJIN Skills Proficiency, ILUO Records & Evaluation
+# ASPIRE: AJIN Staffing, Placement, Instruction, Records & Evaluation
 
 Project name chosen 2026-11-20. Short name `aspire`: WAR file `aspire.war`, URL
 `https://ajinmes.towamc.com:8443/aspire` (check with IT that the path is free).
 On-screen header: "ASPIRE" (same in English, Spanish and Korean).
+Full name changed 2026-12-07 (owner; was "AJIN Skills Proficiency, ILUO Records & Evaluation"):
+`app.fullName` in the 3 message files, worded as on the owner's logos (es "AJIN · Sistema de
+Personal, Instrucción, Registros y Evaluación", ko "AJIN · 생산 인력 배치·교육·기록·평가 시스템").
+New white logo per language (ILUO squares + the full name, first letters yellow): originals
+`design/img-originals/aspire-logo-white[-es|-ko]-original-2026-12-07.png`, web copies
+`img/brand/aspire-logo-white[-es|-ko].png`, all cut the same and scaled to 1000x270 (faint specks
+dropped); the sign-in page picks one by `lang`.
 
 ## Purpose (owner, 2026-12-01)
 
@@ -86,8 +93,9 @@ Treat the scripts as the source of truth for the data model; never change data b
 
 ## Roles and permissions
 
-Roles in `employee.role_code`: OPERATOR (no sign-in), TL, SV, QUALITY, ADMIN.
-ADMIN and QUALITY are plant-wide. TL and SV scope (owner, 2026-11-24; built):
+Roles in `employee.role_code`: OPERATOR (no sign-in), TL, SV, QUALITY, ADMIN, and since
+2026-12-05 **HR** (warnings: uploads the attendance file, sees and cancels every warning) and
+**TRAINING** (Training manager: training types and certificates). ADMIN and QUALITY are plant-wide. TL and SV scope (owner, 2026-11-24; built):
 
 - Lines are assigned to **TLs** (`leader_line`, TL rows only). A TL leads them on the TL's
   own shift (`employee.shift_code`), so a TL with lines needs a shift. A line can have a
@@ -129,6 +137,13 @@ ADMIN and QUALITY are plant-wide. TL and SV scope (owner, 2026-11-24; built):
 | Void an active certification             | no          | own lines   | all     | no    |
 | Coverage finder, matrix, worker record   | yes         | yes         | yes     | yes   |
 | Plant structure, areas, imports, users, settings| no   | no          | no      | yes   |
+| Warnings: issue + serve (own shift)      | no          | yes         | no      | no (sees all) |
+| Trainings: certificates                  | no          | approve if chosen | void, approve if chosen | manage types only |
+
+HR: HR attendance file, sees and cancels every warning. TRAINING: creates training types,
+records certificates, voids. TLs, QUALITY and TRAINING never see warnings.
+New hires (2026-12-05): TL / SV see their shift's and write their follow-up part; TRAINING, HR
+and ADMIN see all and record new-hire training sessions; QUALITY no.
 
 - Self-approval (an SV approving an assessment they recorded themselves) is controlled
   by setting `ALLOW_SELF_APPROVAL`: **allowed** (owner, 2026-12-03; seeded `Y`; ADMIN can
@@ -217,6 +232,22 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   approval (by, when, SV signature), valid from / until, notes incl. void; printed landscape,
   `@page record`, headings repeat, rows never split); browser print / save as PDF (no library);
   printed date + printed by.
+- **Certification page design** (owner's picture, 2026-12-05; `certs/cert.jsp`,
+  `jspf/cert-signatures.jspf`): title "Certification record" + status pill (pending = amber
+  "Pending approval" with a clock), "Line · Section" under it, "Print record" (printer icon) on
+  the right; two white cards side by side, "Record details" (worker + ID chip, stations, assessed
+  level "U · name", assessed by + when, note, decision, dates, void) and "Assessment results" (the
+  four ratings as green Good / grey OK / red Needs work pills); then a "Signatures" card, two
+  columns, each signature in a light box with who + when, a missing one on a pending cert =
+  "Awaiting signature" + who must sign (`sign.awaiting*`). No section layout block. Dates stay
+  yyyy-MM-dd. Action boxes (sign, approve / reject, void) unchanged below.
+- **Worker page design** (owner's picture, 2026-12-05; `certs/worker.jsp`): person icon, name,
+  "Employee active" pill (`worker.status.*`), "Employee ID · department · Shift" under it,
+  "Record assessment" (clipboard-pen) + "Print record" on the right; a "Current certifications"
+  card (award icon; Line, Section with its stations under it, Qualification "O · name", Status,
+  Approved, Expires, "View record >"); then "Certification history" (history icon) and "Work
+  experience" (days worked, `days-worked.jspf` with `dwNoHeading`) side by side. Dates stay
+  yyyy-MM-dd. Icons `history`, `clipboard-pen` added.
 - Reject needs a note. Recertification = a new assessment → approval (same flow).
 - **Void** (SV of that line, or QUALITY): reason from `void_reason` is required
   (QUALITY_ESCAPE, FAILED_QC_TRAINING, PROCESS_CHANGE, OTHER; OTHER needs a note).
@@ -229,6 +260,53 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
 ## Daily roster ("who worked where")
 
 - One `roster_day` per work date + shift + line. Statuses DRAFT → CONFIRMED.
+- **No "Roster not started", no "Confirm roster"** (owner, 2026-12-05; replaces the notes below
+  on confirming and on starting only lines with history):
+  - At each shift start EVERY active main line gets its roster (`startShiftRosters`; roster
+    group members skipped, "won’t start now" rosters left alone), filled with the people of the
+    line's last roster on that shift that had people (`RosterDao.lastWithCrewBefore`: not
+    NOT_RUN, any status), each person where they were LAST (latest slot, so swaps and moves
+    carry over), people marked present first, never more than a section takes; none = empty.
+    "Not started" remains only for days with no roster (future days: "Start roster"; past:
+    "Roster was not made this day").
+  - **Complete** (shown "Complete", else "In progress"; `RosterService.done`): every section
+    that must be staffed has someone placed (as the old confirm rule; optional ones may be
+    empty), every driver spot has a driver placed, and everyone placed (sections, cover,
+    drivers) is marked present or absent (nobody "Attendance pending"). **Overdue** = past the
+    deadline (`ROSTER_CONFIRM_MINUTES`) and not complete, worked out live (`late(day, doneNow,
+    deadline)`; `OverviewRow/RosterView.isDone`).
+  - `ShiftStartJob` also runs `recordDone(yesterday)` every minute: complete DRAFT rosters
+    become CONFIRMED by nobody (`confirmed_by` NULL, `confirmed_at` = when complete; audit
+    ROSTER_CONFIRM "done ...", "LATE" when late), once. So everything that used confirmed
+    rosters (days worked, coverage history, due diligence on time / late, edits audited after)
+    keeps working. A complete roster can still be cleared while its shift runs.
+  - The Confirm button and servlet action are gone; `RosterService.confirm` stays for the
+    unit tests only. Message texts say "complete" instead of "confirmed". 216 unit tests +
+    Tomcat page check.
+- **Move / Swap** (owner, 2026-12-05: an easier way to change people already placed, also main
+  line <-> subline; `RosterService.swap`, action `swap` on `/roster/line`, pop-up `#roster-swap`
+  in `roster.jsp`, `js/roster-swap.js`): each placed person has a "Move / Swap" button (TL/SV of
+  the section). The pop-up lists every section of the roster the user may change, grouped by line
+  (main line, then sublines), with who is on it: "Move here" (sections with room) or tap a person =
+  the two trade places in ONE step (room is checked after both moves, so full one-person sections
+  can swap). "Starting": **From now** (default while the shift runs; a slot across now is split,
+  the earlier part stays as the record, attendance goes with the person) or **Whole shift** (fix a
+  placement mistake; default before the shift and after it ends). Critical sections still take U/O
+  only (`requireQualified`); audited ROSTER_EDIT once complete. Form field `target` =
+  "<section>" (move) or "<section>-<assignment>" (swap). The "..." > Change page stays.
+  **Changed (owner, 2026-12-05):** ONE "Move / Swap" button in the SECTION HEAD (white outline; two
+  people on the section = the pop-up asks "Who moves?" first). After a move/swap onto a section
+  where the person has no certification (non-critical; critical ones are refused), the certify
+  pop-up opens as after "Add all" (`SwapResult.moved` -> `toCertify` -> session `rosterAddToCertify`).
+  **No overlap (owner, 2026-12-07):** the attendance badges in the head never shrink; Move / Swap and
+  the fold arrow are one unit (`.head-actions`); the name keeps at least 180 px, and when the row is
+  too narrow the badges / button go to a second row. Section heads are a darker light blue `#e2ebf6`
+  (owner, 2026-12-07: they blended with the background).
+- **Roster rows (owner, 2026-12-05):** no green U/O level badge for now (the green "O" was taken for
+  attendance; L / not certified / pending badges stay). Under each name a white outline button
+  "Mark absent" (icon `user-round-minus`), or "Mark present" (`user-check`) once marked absent
+  (`roster.markAbsentShort/markPresentShort`); the Present button on the right shows only while
+  attendance is pending. The "Place taken..." line under a full section is gone.
 - **Rosters start by themselves at each shift start** (owner, 2026-11-30; `ShiftStartJob`,
   every minute, real time; `RosterService.startShiftRosters`): for the running shift's work
   date, every active main line with a confirmed roster on that shift before gets its new
@@ -291,6 +369,22 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   manages the section, by the end of the shift. **They no longer block confirming**
   (2026-11-30: rosters are confirmed at the start); open ones stay flagged on the roster.
   Screens: `/roster/questionnaires?roster=`, `/roster/questionnaire?roster=&employee=&section=`.
+  **List page design** (owner's picture, 2026-12-07): "Back to roster", title + icon, "Line · Dec 7,
+  2026 · Day shift"; white "Questionnaires" card, "n of m answered" on the right; table Team member
+  (name, ID under) | Section (stations under) | Questionnaire | Status (amber "To answer") | blue
+  "Answer questionnaire ->"; info box "When a questionnaire is needed" (`eval.when1/2`).
+  **"Section Certification Form"** (owner's pictures, 2026-12-07; `certForm.title`): the questionnaire
+  page AND the roster's certify pop-up share `jspf/cert-form-head.jspf`: clipboard in a light square +
+  title, a light blue person card (name, section, stations; grey pill on the right: "No certification
+  for this section" / "Assessment waiting for approval" / the questionnaire kind; the questionnaire adds
+  "ID · date · shift"), info lines, then "How does this person perform on this job?" as a heading under
+  a rule (`.cert-form .rating-help`). Pop-up foot: pending hint as an info line, blue "Save assessment"
+  (clipboard-check) + slate "Skip" (`step-forward`); "Close, assess later" slate (`door-exit`, drawn for
+  ASPIRE). **One person: no Skip button** (owner: same as Close). Don't put form radios in `.area-card`
+  (its input rule styles radios).
+  **Signature box** (owner's picture, 2026-12-07; `jspf/signature-pad.jspf`, every signing form): pencil
+  in a light square, title + "Sign with your finger or mouse." (`sign.here`), light blue box with a line
+  to sign on (CSS only, not in the PNG), "Clear signature" link (`sign.clearLong`) on the right.
 - **Flags** on the roster screen:
   - RED: critical section with fewer than `section.min_qualified` qualified people present,
     **capped at the people the section takes (1 or 2)** (owner, 2026-12-04;
@@ -382,6 +476,9 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
     (later drafts emptied); "Its own roster" (or moving to another group) splits them back
     (`splitFromGroup`, also used by `removeSharedCrews`). Audited LINE_CREW. Local groups set
     2026-12-04: LQ2 S.ROOF FRT + RR; MQ4a RAIL ROOF + MVa RAIL ROOF + MVa SUNROOF. 213 unit tests.
+    **Hidden on screen since 2026-12-05** (owner: "deprecated", keep the logic): the line page no
+    longer shows the "Roster group" box; the code (servlet action, service, groups already set,
+    the group roster) is unchanged.
   - **Several rosters at once:** REGULAR slots clash on the SAME roster only (`busy()`); COVER
     slots still clash on any roster. Look-ups list people on another line's roster as
     pickable with "Also on the X roster" (`PickPerson.alsoLine`, JSON `also`,
@@ -408,7 +505,8 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   Present above Absent (`.att-buttons`); every section card and the driver card FOLDS
   (chevron or tap on the head, `js/section-fold.js`, remembered in the browser tab; a jump to
   `#section-<id>` opens it); no "Find cover" button. **Attendance is in the card's HEAD**
-  (`.section-status`, one badge per person, name added when 2; clock-in time under the name),
+  (`.section-status`, one badge per person, NO names since 2026-12-05 (owner; name = tooltip,
+  driver card too); clock-in time under the name),
   so it shows when folded. A card where everyone is PRESENT and nothing is wrong
   (`data-all-present`: no empty spot, not short; driver card: no driver missing now) folds BY
   ITSELF, i.e. as soon as the last person is marked Present. A fold/open by hand is kept for
@@ -433,9 +531,34 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   roster". Then "On no roster yet": ACTIVE operators of the shift (or no shift) on no roster and
   driving on none; marked here into `attendance_mark` (audited ATTENDANCE_MARK); placing them
   later carries the mark (`RosterDao.insertEntry`, after a clock-in which wins); a roster mark
-  later updates an existing list mark. "Find a person" box filters the page. Local DB:
+  later updates an existing list mark. Local DB:
   `dev\migrate-local-2026-12-05.sql` (backup `aspiredb-2026-12-05-before-attendance-list.zip`).
-  214 unit tests + Tomcat page check.
+  **Second version (owner's design, 2026-12-05; replaces the "Attendance by line" cards below):**
+  three sections. (1) **"Regular attendance"** = ONE table of everyone on the user's started
+  rosters, Employee | Line (the section's line, sublines by name) | Section | Attendance | Mark
+  attendance (Present + Absent); filters Search (employee), Line, Team leaders (the section line's
+  TL on the shift, `RosterSection.managerName`; "No team leader"), Attendance status; sortable
+  headings (name default, line, section, attendance); all in `js/attendance.js`, no reload, kept
+  in the browser tab; a tap comes back to that row (`#att-emp-<id>`). No "Mark all present" button
+  on the page any more (servlet action kept). **Forklift drivers** placed on those rosters are
+  rows too (owner, 2026-12-05; `Person.driver`, Section column "Forklift driver" with a truck;
+  Line = the line(s) they drive for, listed once per driver; action `markDriver` ->
+  `DriverService.setAttendance`, i.e. every roster of the date + shift). (2) **"Empty rosters"** = rosters with nobody placed,
+  not started or won’t start now: a card each (chevron opens its sections, "Shares roster with",
+  tag, white "Open roster"); the Line filter applies. (3) **"Employees without a roster"** as before
+  but ONLY the shift's assembly department (AM Assembly = day, PM Assembly = night,
+  `AdpEmployeeParser.shiftFromDepartment`; `markUnplaced` refuses others) and no Department
+  filter or column (owner, 2026-12-05).
+  **Owner's design (2026-12-05):** "Attendance by line" = filters Search (line or employee),
+  Roster status (draft / confirmed / not started), Attendance (pending / present / absent) in
+  `js/attendance.js` (no reload; kept in the browser tab with the folds); one folding card per
+  started roster (chips "n present / n pending / n absent", Open roster, Mark all present) with
+  a table Employee | Section | Status | Mark attendance (Present + Absent always shown, the
+  current one filled green / red); then "Rosters not started" (and "won’t start now") with Open
+  roster. "Employees without a roster" (count) = server-side filters `?fq=` (name or employee
+  ID, IDs not shown), `dept` ("none" = no department), `fatt`, Clear filters, sortable Employee /
+  Department, batches (`AttendanceServlet.freeList`, pager). Every tap sends `back` = the same
+  address, so filters and batch stay. 215 unit tests + Tomcat page check.
 - **"Line won’t start now"** (owner, 2026-12-04): the "not running" button and texts now say the
   line has not started yet and that the TL must come back and set the roster when it starts;
   "The line runs after all" reads "Line started: set the roster" (`roster.notRunning*`,
@@ -476,6 +599,163 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   are separate from rosters:** they belong to the person + section; removing or moving
   someone on a roster never touches them. `back` addresses: `BaseServlet.safeBack`
   (inside the app only).
+
+## Warnings (owner, 2026-12-05; built, 234 unit tests + Tomcat page check)
+
+`WarningService`, `WarningImportService`, `WarningDao`, `model.Warning`, table `warning`;
+`/warnings` (list: search, kind, status, sortable, batches; "n waiting to be served"),
+`/warnings/new` (SV), `/warnings/warning?id=` (detail, serve, cancel, print),
+`/warnings/signature?id=` (worker's drawing), `/warnings/import` (HR/ADMIN; `?sample=1` = sample
+CSV made from 5 active operators). Side-bar group "Warnings" (file-warning) and the home "People"
+group / tile are LAST (owner, 2026-12-05: at the bottom of the menu).
+- **Kinds:** DISCIPLINARY and NEGLIGENCE (issued by an SV) share ONE ladder; ATTENDANCE (from HR's
+  file only) has its own. **Levels fixed** (owner: nobody picks): VERBAL counseling, FIRST, SECOND,
+  THIRD written, TERMINATION = the step after the highest non-cancelled warning of that ladder with
+  an incident within `WARNING_COUNT_MONTHS` (setting, seeded 12, range 1-60) before the new
+  incident; TERMINATION stays TERMINATION.
+- **SV scope = shift** (team members have no home line; like planned absences): people of the SV's
+  own shift or with no shift. An SV issues to OPERATOR / TL only, never to themselves. Reason, date
+  of incident (not future) and plan for improvement required.
+- **Serving** (TO_SERVE -> SERVED, guarded): the plan (editable, required); the worker either says
+  agree / does not agree (required) + optional comment and signs on the screen (PNG kept in
+  `warning.worker_signature`, served only to people who may see the warning), or **refuses to sign
+  with a reason** (required); the SV signs (`signature` table, `SignatureParam`). Audited
+  WARNING_ADD / WARNING_SERVE / WARNING_CANCEL / WARNING_IMPORT.
+- **Cancel** (HR / ADMIN, note required, any status but cancelled): kept, no longer counts.
+- **Edit / Delete while TO_SERVE** (owner, 2026-12-07; `WarningService.update/delete`, `mayChange`,
+  `Warning.isCanChange`, actions `update` / `delete` on `/warnings/warning`, pop-ups `#edit-dialog` /
+  `#delete-dialog`): HR / ADMIN any; an SV one they could serve (own shift or no shift), NOT one from
+  HR's file. Edit = kind (disciplinary / negligence; HR's stay attendance), date of incident, reason,
+  plan (optional on HR's); the level is worked out again with this warning left out
+  (`WarningDao.highestLevel(..., exceptId)`); later warnings keep their levels. Delete = the row is
+  REMOVED (only unserved ones; my choice), audit WARNING_DELETE keeps kind, level, date and reason; a
+  deleted HR row can be imported again. Audited WARNING_UPDATE (what changed). Served =
+  `warning.servedNoChange`. 241 unit tests.
+- **No new warning while one waits** (owner, 2026-12-07; `WarningDao.olderToServe`): an SV cannot ADD a
+  warning for a person who has one TO_SERVE (`WarningService.issue` refuses `warning.previousNotServed`;
+  the issue form shows `warning.previousToServeNew` with a link to the oldest one and its Save button is
+  disabled) until it is served, cancelled or deleted. HR's file is not blocked (my choice), so
+  **served in order** still applies: a warning cannot be SERVED while an earlier one (smaller id) of the
+  person is TO_SERVE (`Warning.getOlderToServeId`; the page shows `warning.previousToServe` + link instead
+  of the serve form; service `warning.servePreviousFirst`). 242 unit tests.
+- **HR file** (owner: one row = one warning, "may change"): columns in `WarningImportService`
+  (`ID_NAMES`, `DATE_NAMES` (ISO, M/d/yyyy, M/d/yy), optional `TYPE_NAMES`, `TEXT_NAMES`); rows
+  added oldest incident first at the next attendance step; unknown / terminated IDs skipped and
+  listed; a row already imported (SHA-256 fingerprint in `warning.import_key`) creates nothing.
+  Logged in `adp_import` (kind WARNINGS). Upload only (no drop folder yet).
+
+## Trainings (owner, 2026-12-05; built)
+
+`TrainingService`, `TrainingDao`, `model.Training`, `model.TrainingCert`, tables `training`,
+`training_cert`, `station_training`; `/trainings` (list), `/trainings/training?id=` (rules,
+stations, certificates, Edit / Record pop-ups), `/trainings/cert?id=` (detail, approve / reject,
+void, print). In the Certifications side-bar group (graduation-cap).
+- **Training types** (TRAINING or ADMIN): name (en, optional es / ko), description, valid for
+  1-120 months (empty = never expires), passing score 0-100 % (empty = pass / fail), approved by
+  NONE (valid at once) / SV (of the person's shift) / QUALITY / TRAINING (another training manager),
+  "needed by forklift drivers" (`driver_yn`), active. Code made up from the name. Seeded (01): Forklift
+  driving (36 months, drivers), CO2 welding, Brazing inspection, Aluminum buffing, CO2 inspecting
+  (12 months), all 80 %, approver NONE. Audited TRAINING_ADD / TRAINING_UPDATE.
+- **Score box** (owner's picture, 2026-12-07; `.score-field` in `trainings/training.jsp`, `js/score-check.js`):
+  "Enter score" with a "%" end and an info line "Passing score: 80%. Scores below 80% are saved as Not
+  passed."; while typing, a score under the passing score turns the box light red with a red warning
+  (`training.scoreBelow`: "out of 100, e.g. 100, not 10"). A warning only: it can still be saved.
+- **Certificates** (recorded by TRAINING only, who signs): score under the passing score = FAILED
+  (kept); passed = ACTIVE, or PENDING when an approver is set (one PENDING per person + training);
+  expires = training date + validity; a new ACTIVE supersedes the old one. Approver signs to approve,
+  note to reject; nobody decides their own. Void: TRAINING or QUALITY, note. Audited
+  TRAINING_CERT_ADD / _APPROVE / _REJECT / _VOID. Worker page shows a "Trainings" card.
+  `CertificationService.saveSignature` now also allows QUALITY and TRAINING.
+- **Stations need trainings** (owner: "applied to the operator of that section"; ADMIN, section page
+  table "Trainings each station needs", `SectionServlet` action `trainings`, audited
+  STATION_TRAINING): a section with a station needing a training (`TrainingService.needsTrainings`)
+  works like a critical one: only people U/O on the section (`roster.trainedNotQualified`) AND holding
+  every needed training valid on the work date (`roster.missingTraining`), in every way of placing
+  (`RosterService.requireQualified` / `mayWork`); its add box offers only that pool
+  (`RosterDao.qualifiedPool` filters by holders), "No certified people are available" and "Certify
+  T/M" as on critical sections.
+- **Forklift drivers** need a valid `driver_yn` training: not placed when the roster starts,
+  "Place" and spare "Replace" refused (`drivers.noTraining`).
+- List (owner, 2026-12-05): an icon per built-in training (`Training.getIcon`: forklift, flame,
+  scan-search, disc-3, scan-eye; others graduation-cap), blue "Open" and an "Edit" pop-up on every
+  row (TRAINING / ADMIN; `training-form.jspf` takes `tfp` = id prefix), "+ New training" on top.
+- Not yet: coverage finder, training matrix and single points of failure ignore trainings.
+- Local DB: `dev\migrate-local-2026-12-05d.sql` (backup `aspiredb-2026-12-05-before-warnings-trainings.zip`).
+  No HR or Training manager user exists locally: ADMIN sets a role on the Users screen.
+
+## New hires (owner, 2026-12-05; built, 237 unit tests)
+
+`HireService`, `HireDao`, `model.NewHire`, `model.HireFollowup`, `model.HireTraining`, tables
+`hire_followup`, `hire_training`, `hire_training_attendee`, `hire_training_file`; `/newhires` (list),
+`/newhires/hire?id=` (one person, printable), `/newhires/trainings` (sessions; `?new=1` opens the
+New session pop-up, `data-open-on-load` in `js/open-dialog.js`), `/newhires/training?id=` (one session),
+`/newhires/file?id=` (a PDF, shown inline). Side-bar group "New hires" (user-plus) just before
+Warnings; home "People" group (last) gets "New hires" with "n follow-ups waiting for you"
+(`HireService.dueForMe`, TL/SV). Who sees (owner): TL, SV (own shift or no-shift people only),
+Training Manager, HR, ADMIN; QUALITY and operators no. Nobody sees their own entry.
+- **List** = ACTIVE operators/TLs hired within `NEW_EMPLOYEE_DAYS` (90), plus up to 30 days more
+  while a follow-up is still open; filters search, shift, show (all / follow-up due / no training);
+  columns 30 / 60 / 90-day follow-up state and initial training (number of sessions).
+  **Sortable headings** (owner, 2026-12-07; `?sort=&dir=`, `NewHiresServlet.SORT_KEYS` name, hired
+  (default, newest first), shift (no shift last), f30 / f60 / f90 (most urgent first: overdue, due,
+  upcoming, done, then date), training (sessions); ties newest hire, then name).
+  **"Generate report"** (owner, 2026-12-07; `/newhires/report`, `newhires/report.jsp`): the same
+  people, filters and order as ONE landscape table (person, ID, department, shift, hired; each
+  follow-up's due date, state and both parts: rating, who, when, comment; training sessions with
+  date, topic, PDFs attached); filters used under the title; printed date + printed by; browser
+  print / save as PDF (no library). 238 unit tests.
+  **Graphs** (owner, 2026-12-07; `model.NewHireStats`, `jspf/hire-report-graphs.jspf`, plain HTML/CSS)
+  on the report, first printed page: tiles (people, with initial training + %, follow-ups overdue,
+  done), "Follow-ups by status" (one split bar per milestone, done green / due yellow / overdue red /
+  upcoming grey, legend), "Ratings given" (bars), "Hires by month" (columns, `hire.monthShort`).
+  Follow the report's filters. **Redrawn from the owner's picture (2026-12-07):** heading "New-hire
+  training & follow-ups"; 4 white tiles with an icon in a light square (overdue tile light red, red
+  number); cards Follow-ups by status (bars Overdue brick red / Due yellow / Upcoming pale grey-blue /
+  Done green, numbers centred, legend "Done (0)" when empty), Ratings given (count pills), Hires by
+  month (blue columns, "August–December 2026"). Also on the **New hires list** as a folding section
+  above the filters (`details.hire-graphs-fold`, OPEN at first (owner, 2026-12-07), a fold by hand
+  remembered in the browser tab by `js/details-remember.js`, `graphsInFold` hides the inner heading).
+  Print CSS keeps it on page 1. **"Hires by month" shift list** (owner, 2026-12-07): All shifts / each
+  shift / No shift (only shifts with hires; hidden when just one), switches column blocks in place
+  (`NewHireStats.getMonthsByShift`, same months for every shift, `jspf/hire-month-cols.jspf`,
+  `[data-month-shift]` in `js/chart-sizes.js`). "Add people" lists (session page + New session pop-up) show name +
+  hire date only (no employee ID), "No training yet" at the right edge.
+- **Printed reports: each section on a new page** (owner, 2026-12-07; print class `print-new-page` =
+  break before, put on every section after the first): ILUO analysis (header + certified bar, then the
+  ratio chart, then each team leader), due diligence per person (each list after the first). The new-hire
+  report already breaks after its graphs; the other reports are one table each.
+- **Blank first printed page fixed** (2026-12-07): a named landscape page (`page: record` / `matrix` /
+  `layouts`) on an inner box made the browser print an empty portrait page 1; now the whole document
+  takes that page (`html:has(...)` rule at the end of `css/app.css`), for every landscape printout.
+- **Follow-ups at 30, 60, 90 days** (owner: comments + rating + signatures): two parts each,
+  **supervisor** (since 2026-12-07, owner: "only those directly linked to that SV" = the AREA SV of a
+  line + shift where the person was marked PRESENT in the last 30 days, `HirePage.getSupervisors`,
+  refused `hire.notYourSv`, nobody = `hire.noSupervisor`; was any SV of their shift) and **a team
+  leader who worked with them** (my choice:
+  the effective TL of a line + shift where the person was marked PRESENT on a roster in the last 30
+  days, `HireService.RECENT_DAYS`). Each part = rating On track / Needs support / Concern + comment +
+  the writer's own drawn signature; written once (guarded `... IS NULL`), audited NEWHIRE_FOLLOWUP.
+  Opens 7 days before the day, overdue 7 days after (`HireFollowup.OPEN_DAYS_BEFORE / GRACE_DAYS`;
+  my choice). Done = both parts; the pill shows the worse rating. Terminated people: no writing.
+- **Home call to action** (owner, 2026-12-07; `jspf/hire-due.jspf`, `HireService.dueList/writeMany`,
+  POST `/newhires/followups` = `HireFollowupsServlet`, `js/hire-due.js`): a TL / SV with follow-up parts
+  to write gets a "New-hire follow-ups" card under Shift attendance ("n to write", red "n overdue", the
+  first 5 people with follow-up + due date, "+ n more"), and "Write follow-ups" opens ONE pop-up with
+  every part due (overdue first, then oldest due date): rating + comment per person, ONE signature for
+  all. Blank rows stay for later; a half-filled row refuses the whole save (`hire.bulkRowIncomplete`);
+  each row is saved through `writeFollowup` (same checks, audit), failures listed (`hire.bulkSavedSome`).
+  The servlet works the due list out again (the form never decides who writes what). 243 unit tests.
+  **Card layout (owner's picture, 2026-12-07):** icon square, title + grey "n to write" pill, line under
+  it, blue "Write follow-ups" (pencil); table Team member | Milestone | Due date ("Nov 12, 2026") |
+  white "Write" per row (opens the pop-up at that person, `data-hire-row-target`), grouped under an
+  ORANGE "Overdue · n" band (`alarm-clock`) and a light amber "Due · n" band (`calendar-clock`). No red.
+- **Initial training sessions** (owner: one session, many people; recorded by Training Manager, HR,
+  ADMIN): date (may be ahead = a planned slot), topic, trainer (optional), note; attendees ticked from
+  the recent hires (no-training ones marked) or looked up (`/roster/people`, HR allowed); PDFs:
+  Attendance list / Test results / Other, at most 10 MB, checked by content (`%PDF-`), stored as
+  BLOB; removing a file hides it (kept). Untick "Session took place" = cancelled (kept, no longer
+  counts). Audited HIRE_TRAINING_ADD / _UPDATE / _ATTENDEE / _FILE.
+- Local DB: `dev\migrate-local-2026-12-05e.sql` (backup `aspiredb-2026-12-05-before-new-hires.zip`).
 
 ## Coverage finder
 
@@ -552,6 +832,36 @@ Column names live only in the parser classes.
 
 ## Reports (read only)
 
+- **ILUO analysis** (owner, 2026-12-07; `/reports/iluo?area=&shift=` (moved from `/certs/analysis` to
+  the Reports group the same day), `IluoAnalysisService`, `IluoAnalysisServlet`, `reports/iluo.jsp`,
+  `jspf/iluo-bar.jspf` (now unused); everyone signed in, printable). Filters area (0 = lines in no
+  area; a subline follows its line) and shift (lists send themselves). **Overall = certified vs not
+  certified PEOPLE** (owner): base = ACTIVE operators of the shift chosen + no-shift ones (all when no
+  shift); certified = U/O on a section of the lines shown (`Result.getCertified/Uncertified`). Tiles:
+  certified, not certified, expiring soon, critical sections short; one bar certified vs not. Then a
+  FOLDING SECTION PER TEAM LEADER (per shift; the effective TL from the management matrix, sublines
+  follow the line above; "No team leader" last; area SVs named; header = Ratio, lines, critical short)
+  with a row per line: I / L / U / O certifications, qualified people, sections, **Ratio = qualified
+  people / sections** (owner: "1 person per section", comparable across lines and TLs; a TL = lines
+  summed; under 1.00 amber), training matrix link; a Total row. No level bar per line (owner).
+  **"Ratio by team leader" chart** (owner, 2026-12-07; above the TL sections): a column per TL section
+  (same order), height = ratio, dashed green line at the healthy ratio `IluoAnalysisService.HEALTHY_RATIO`
+  = 3 (fixed in code, not a setting); green at or above it, blue below; top = the next whole number
+  above the highest ratio, at least 4; a column jumps to that TL's section; scrolls sideways when many.
+  Terminated people never count here nor in the training matrix (both read ACTIVE employees only).
+  **Header and level columns (owner's pictures, 2026-12-07):** title + subtitle, white outline "Print";
+  an "Operator qualifications" card (n active operators; certified + GREEN one-decimal % pill
+  "Qualified on at least one section" | not certified + grey pill), an ORANGE "Critical sections short"
+  card ("11 of 11", orange only when > 0; the TL header's critical-short tag is orange on this page too),
+  and a "How counts are calculated" info box (replaces the intro). The "Expiring soon" tile is gone.
+  I / L / U / O columns = letter badges (I slate, L orange, U blue, O purple), a light tint down each
+  column, grey zeros, numbers above zero in a pill of the level's colour (`.lv-*` in `css/app.css`). Counted like the versatility
+  ranking (ACTIVE certs of ACTIVE operators, active sections and lines, not expired); a line on a
+  shift counts that shift's people plus no-shift people, so with every shift shown a no-shift
+  person appears under each shift's TL (the plant tiles count each cert once). My choices (not
+  asked): who may see, the columns, critical short = U/O people of that shift below `min_qualified`.
+  Bars sized by `js/chart-sizes.js`. Test `IluoAnalysisServiceTest`; 240 unit tests.
+
 - **Line training matrix:** employees (rows) × sections (columns), ILUO symbol per cell,
   expired/pending marked; filter by shift; bottom rows = qualified count vs `min_qualified`.
   Printable (A4/Letter landscape) with print date and printed-by.
@@ -568,7 +878,15 @@ Column names live only in the parser classes.
   (colour per level; expiring soon = orange edge; expired = struck through + "!"), "→U" = an
   assessment waiting; "Qualified on" per person; footer = qualified count (U/O, not expired) and
   minimum (critical only, red when below). Voided/rejected/superseded certs are history, not shown.
-  Printed landscape (`@page matrix`). `/reports/expiring?line=` = ACTIVE certs expiring within
+  Printed landscape (`@page matrix`). **Owner's picture (2026-12-07):** full-width page; light blue
+  heading rows, line names centred over their sections with a divider between lines (`.mx-start`), a
+  Shift column, names blue and bold, striped rows, critical columns cream with an orange "Critical"
+  pill (footer pink, red when below), each level as a pill (`.mx-pill`; O dark green, U light green,
+  L yellow, I grey; plain system font so "O" is not drawn small), last column "Qualified sections".
+  **Ratio health bar** in the header (`ReportService.Matrix.getRatio/getRatioState/getRatioPercent`):
+  people qualified on at least one section shown / sections; bar 0-4 with ticks at 2 and 3; 3 and up
+  green "Healthy", 2 to under 3 yellow "Low", under 2 red "Critical" (`RATIO_GOOD/WARN/SCALE`).
+  `/reports/expiring?line=` = ACTIVE certs expiring within
   EXPIRY_WARNING_DAYS or expired (not renewed), by main line, soonest first, "Renewal waiting"
   when a PENDING exists for the same person + section. Worker page and whole printed record
   (`?worker=`) end with **days worked per section, last 12 months** (`jspf/days-worked.jspf`;
@@ -628,6 +946,14 @@ Column names live only in the parser classes.
   (Critical / Optional tags) and their stations (critical marked; "not on the picture" when it
   has no box). Lines with no picture get "No layout picture" and still the table. Printed date +
   printed by; browser print / save as PDF. 215 unit tests + Tomcat page check.
+- **Line page design** (owner's picture, 2026-12-05; `admin/line.jsp`, `jspf/layout-editor.jspf`):
+  header = name + status pill, "Model: X · Part type: Y" (and the line above), "Print layout" and
+  "Edit line" (pencil) on the right; white cards with an icon heading (`.line-card`): Sublines,
+  Sections ("+ Add section" on the right), Line layout (also on the area picture page). Line
+  layout: "Image source" + "Save image source", "Edit source layout" link when the picture is
+  another line's, a colour key (this line's stations blue / other line's grey), and the station
+  list per section headed "Section 1 stations · n of m stations marked", "Mark box" / "Move box"
+  outline buttons and "Remove box" as quiet text (`.text-button`). Icons `pencil`, `external-link` added.
 - **One person per section on a roster** (owner, 2026-12-03; `section.max_people` 1 or 2,
   default 1, DB check `ck_section_maxp`): a few sections take a second person: quiet
   "+ Add second person" link on the section page (ADMIN; "Remove second person" undoes it;
@@ -707,7 +1033,14 @@ Column names live only in the parser classes.
   is split by line (owner, 2026-12-01): main line's sections, then each subline's, each part
   headed by the line name and that line's picture (skipped if none; `layoutOf` map); section
   chips light up their stations on hover/tap; a station's card = details + who is on its
-  section ("Show on layout" removed 2026-12-03, owner: deprecated). Pictures are centred; line pictures at most 1100x640 px;
+  section ("Show on layout" removed 2026-12-03, owner: deprecated). Pictures are centred; line pictures at most 1100x640 px
+  (the frame `.layout-stage` carries the same 1100 px cap, fix 2026-12-05: wide pictures had a
+  frame wider than the picture, so boxes drifted to the right; checked in headless Edge;
+  hardened 2026-12-07: `js/layout-map.js` `fitStage` sets the frame to the picture's shown width
+  on load / resize / zoom, and the editors (`picRect`, `layout-marker.js`) measure on the picture
+  itself, not the frame and its border. Cva F.APR's boxes were checked against the original
+  picture: they are STORED off to the right (saved before the fix), so they are re-placed
+  with "Move box", not by code);
   boxes fairly solid; every box always shows its name on top: station name ("S101") on
   line pictures, line name on area pictures). Roster list (owner, 2026-12-01): area pictures shown open;
   pointing at (or tapping) a line shows a card with its roster status, the same badges as
@@ -718,6 +1051,34 @@ Column names live only in the parser classes.
   same (owner, 2026-12-01) for the running shift if the person works it, else their first
   led shift today ("Roster status: Day shift, date" above the pictures).
 - **Shifts** (confirmed 2026-11-24): Day 06:30-18:30, Night 18:30-06:30.
+- **Shifts and breaks screen** (owner's picture, 2026-12-07; `admin/shifts.jsp`, `ShiftsServlet`): a white
+  card per shift (sun / moon, name, time pill), ONE table English | Spanish | Korean | Starts | Ends |
+  Duration | In use | bin, one "Save day shift" (action `saveShift`, `ShiftService.saveShift`, all or
+  nothing, a problem names the break, only changed breaks audited SHIFT_BREAK_UPDATE). "+ Add break"
+  opens a pop-up (action `add`). **Delete break** (bin, pop-up; action `delete`,
+  `ShiftService.deleteBreak`, row removed, audited SHIFT_BREAK_DELETE) is REFUSED when a roster ran
+  through that break (`roster_break_run`, part of that day's record): untick "In use" instead (my choice).
+- **Areas screen** (owner's pictures, 2026-12-07; `admin/areas.jsp`, `js/area-lines.js`): amber banners
+  (shift assignments needing a supervisor, lines in no area); card "Areas and supervisors" (sun / moon
+  headings, names only in the lists, "Unassigned" or a supervisor who left = amber box, "No longer
+  active" under it; Layout = green "Uploaded" / "Not uploaded" / "Same as", "Edit layout" link; footer
+  hint + Save areas); card "Add area" (one row); card "Lines in each area" (factory icon, search + area
+  filter without reload, hidden rows still saved; main lines bold, sublines "└" with "Inherits X" in
+  italics; supervisor columns: name, amber "Needs reassignment" when they left, amber "Unassigned";
+  footer "Supervisor assignments come from Areas." + Save lines). Same saving as before.
+- **Line leaders screen** (owner's picture, 2026-12-07; `admin/leaders.jsp`): one white card; search (no
+  reload, `js/row-filter.js`) + area + model lists (these reload as before); sun / moon headings
+  (`ShiftService.nightMap`, request attribute `night`); each main line and its sublines boxed together
+  (one `tbody.lead-group` each); names only in the lists; empty main line = amber "Unassigned" with a
+  person icon; empty subline = "Follow parent line" with a link icon + "Current leader: ..." (amber
+  "Unassigned" when none); a subline with its own TL = blue "Assigned directly"; "Supervisor: ..."
+  under each (from the area). Icon + amber edge follow the list as it changes (`js/pick-state.js`,
+  `.pick-wrap`). Same saving as before.
+- **Forklift drivers screen** (owner's pictures, 2026-12-07; `admin/drivers.jsp`): big forklift heading;
+  card "Driver pool | n drivers" (add row with search icon, table Driver (name + ID under) | Shift (sun /
+  moon) | Assigned lines as chips (or "Spare") | "Remove from pool" in dark red); card "Drivers by
+  line" (search + All assignments / Missing a driver / Fully assigned, no reload; empty = amber "No
+  driver assigned" with an icon; footer hint + Save drivers). Same saving as before.
 - Loaded with a **structure CSV import** (line code, line name, parent line code,
   section code, section name, station code, station name, model, part type); upsert by
   codes; rows missing from the file are NOT deactivated automatically (ADMIN does that on screen).
@@ -750,7 +1111,17 @@ Settled 2026-11-24 (owner): shift times; punch report by 06:40 / 18:40; assessme
 section (no station checks); critical per station; probation `NEW_EMPLOYEE_DAYS` = 90.
 **Settings screen** (`/admin/settings`, `SettingsService`): ADMIN edits app_setting values,
 each checked (range or Y/N), audited `SETTING_UPDATE`; names/help in 3 languages
-(`setting.<KEY>`, `.help`).
+(`setting.<KEY>`, `.help`). **Owner's picture (2026-12-07):** jump list of groups on the left, a white
+card per group (`SettingsService.GROUPS`: Certifications & approvals, Versatility ranking, New hires &
+warnings, Rosters & planned absences, Sign-in security (incl. IDLE_TIMEOUT_MINUTES, not in the picture),
+ADP & clock-ins), a row per setting: name + tag, help, worked example (first shift's start:
+"6:30 AM shift → due at 7:00 AM", absence times, clock-in window; `SettingsService.examples`) | box +
+unit (`settings.unit.*`); versatility = I / L / U (100 %, fixed, "Baseline") / O boxes + "An O section
+counts 1.5×"; yes/no = Allow / Don’t allow; one "Save changes". **Tags "In use" / "Pending"**
+(`Setting.isInUse`): IMPORT_POLL_MINUTES is Pending until IT sets `aspire/adpImportDir`;
+PUNCH_EARLY/LATE_MINUTES until a clock-in file was ever imported (`PunchDao.any`); the reason shows
+under it. Every other setting is In use. **Settings sits at the bottom of the side bar, just above
+the language menu** (ADMIN; no longer in the Users group).
 
 ## Build phases
 
@@ -764,6 +1135,7 @@ each checked (range or Y/N), audited `SETTING_UPDATE`; names/help in 3 languages
 5. **Punch import + coverage finder** and single-point-of-failure dashboard.
 6. **Reports:** line matrix, worker record (print), expiring, pending approvals.
 
+Phase 11 (planned absences + weekend schedule) added and built 2026-12-05, see below.
 Phases 7-10 (owner, 2026-12-03: the "later" ideas, in this order). Each starts by asking
 the owner the open questions listed under it. **Phases 7, 8, 9 and 10 done 2026-12-03.**
 
@@ -960,6 +1332,96 @@ the owner the open questions listed under it. **Phases 7, 8, 9 and 10 done 2026-
       rank. Shift filter includes no-shift people. Plant-wide lists every ACTIVE operator
       (0 = "Needs training"); with a line/area only people with a cert there. The search only
       narrows the list (ranks kept). Area = `LineLeaders.area` (subline follows its line).
+11. **Planned absences and weekend line schedule** (owner, 2026-12-05; **built 2026-12-05**, 222 unit
+    tests + Tomcat page check; local DB `dev\migrate-local-2026-12-05b.sql`, backup
+    `aspiredb-2026-12-05-before-phase11.zip`). Decided (owner):
+    - **Weekend per shift** (owner, 2026-12-05): day shift = the Saturday and Sunday day shifts;
+      night shift (a shift running past midnight, `PlanDao.isNight`) = the Friday and Saturday night
+      shifts (work date = the evening it starts), so Sunday night is a working shift.
+      `PlanDao.isWeekend(date, night)`, `isDayOff(conn, date, shift)`. Holidays: both shifts.
+    - **Days off** = the shift's weekend and the **plant calendar** (holidays and shutdowns, ADMIN,
+      `/admin/calendar`, menu Plant structure > "Plant calendar", `CalendarServlet`,
+      `admin/calendar.jsp`, table `plant_day_off`; add a range of at most 60 days with a reason,
+      remove = a normal day again; audited PLANT_DAY_OFF). **Per shift with a reason since 2026-12-07**
+      (owner: "mark a normal weekday as holiday or cancel production, e.g. severe weather"):
+      `plant_day_off` key = work date + shift, `reason_code` HOLIDAY / SHUTDOWN / WEATHER / OUTAGE / OTHER
+      (`PlanDao.REASONS`, texts `plan.off.<code>`; OTHER needs the note `reason`), shifts ticked in
+      the form (`plan.pickShift`), no past dates (`plan.past`). ADMIN only, also from the weekend plan's
+      Day view: **"Cancel production"** on a working day (pop-up: reason, note, shifts; action
+      `cancelProduction` -> `PlanService.addHolidays`) and **"Back to normal production"** on such a day
+      (action `restore` -> `removeHoliday`, `plan.restored`). Rosters already made for those shifts
+      become "won’t start now" unless someone is marked present or the roster is confirmed (left
+      running, named, `plan.daysOffLeftRunning`); restoring does NOT restart rosters already paused
+      (their TL taps "Line started"). Calendar cells show an orange tag per shift off (one tag when
+      every shift shown has the same reason, `CalDay.isAllOffAlike`, sun / moon from `Calendar.night`).
+      Local DB: `dev\migrate-local-2026-12-07.sql` (backup `aspiredb-2026-12-07-before-calendar-per-shift.zip`).
+      On a day off lines are **not running by
+      default**: at the shift start (`startShiftRosters`, `PlanDao.isDayOff`) every line NOT on the
+      plan gets a NOT_RUN roster ("won’t start now", no alarms; audit ROSTER_NOT_RUNNING "day off,
+      not on the weekend plan"). A line that runs anyway: the TL taps "Line started · Set roster"
+      as before (**no flag**).
+    - **Weekend plan** (`/roster/weekend?date=&shift=`, menu Daily roster, home item for SV/ADMIN;
+      `WeekendPlanServlet`, `roster/weekend.jsp`, `PlanService`, `PlanDao`, table `line_run_plan`):
+      the **SV ticks the lines of their areas for their shift** (`user.leads`), ADMIN any main line
+      (roster-group members left out). **Calendar** (owner's pictures, 2026-12-05; replaced the date
+      box + day-off chips): `?view=month|week|day&date=&shift=<code>|all` (default month; SV = own
+      shift, ADMIN = all), toolbar Today / ‹ › / title / shift list / Month-Week-Day / Plant calendar;
+      grid Sunday first (`PlanService.calendar`, `CalDay`, `CalEntry`). Per day + shift: blue
+      **"Normal Production Day"** when more than half of the user's lines run, else an ORANGE chip
+      (month: the names in one line; week: "n lines running" + one name per row) with the running
+      lines in the owner's order **LQ2 > NX4a > MQ4a Dash > CVa > MVa**, then A-Z
+      (`PlanService.PRIORITY` = words all in the name, e.g. "mq4a"+"dash"); none running = nothing.
+      A line runs = its roster runs (not NOT_RUN); no roster yet = every line on a working day, the
+      planned ones on a day off. All shifts shown = sun / moon icon before the text. Tap a day (or a
+      chip, or the week view's big number) = Day view: one card per shift with the summary and the
+      tick boxes (days off only; working day = `plan.workingDay`). **Day view cards (owner's picture,
+      2026-12-07):** sun / moon + shift name; a working day = light blue band "All lines run as usual"
+      (or "n of m lines running") + blue "Normal production" pill, the planning note under it; a day
+      off = "Weekend" or the reason tag, live "n of m lines planned to run", "Select the lines...",
+      search box + filter (all / planned / not planned), table Runs / Line / Roster (plain text),
+      pages of 10 with Previous / Next and Save (`js/plan-table.js`; hidden rows still sent; the Runs
+      heading box ticks the rows shown). **Past days and legend (owner, 2026-12-07):** days before the
+      running work date (`CalDay.isPast`, `firstPlannable`) show their chips GREY (read only); the Day
+      view title has a "Past day" / "Current day" / "Future day" tag (`isCurrent`); under the calendar a
+      legend card (`.cal-legend`): Line schedule (most lines run blue, only listed lines orange, no lines
+      run outline, past day grey) | Weekend shifts (each shift shown with sun / moon and its weekend) |
+      "Select a day to plan which lines run." `ui:datePattern(t, iso, key)`
+      formats dates with a pattern from messages (`plan.cal.monthTitle`, `dow`, `short`,
+      `shortYear`). Icons `chevron-left`, `sun`, `moon` added. Only days off (`plan.notDayOff`) and not before the running work date
+      (`plan.past`, read only). Saving after the rosters exist: a NOT_RUN roster now planned starts
+      (`runsAfterAll`); a running roster un-planned becomes NOT_RUN (`markNotRunning`) unless
+      someone is marked present or it is complete (left running, named in the message). Audited
+      LINE_RUN_PLAN.
+    - **Planned absences** (`/roster/absences`, menu Daily roster + home item, TL/SV/ADMIN see;
+      **SV and ADMIN record and cancel**; `AbsencesServlet`, `roster/absences.jsp`,
+      `js/absence-form.js`, `AbsenceService`, `AbsenceDao`, `model.PlannedAbsence`, table
+      `planned_absence`): kinds **Arrive late** (arrival time), **Leave early** (leaving time),
+      **Out and back** (from / back at), each on one work date + shift (default the person's own),
+      and **Whole day(s)** (first / last date, at most 60). An SV records people of their own shift
+      or with no shift (`absence.otherShift`). Times inside the shift, no past dates, no overlap
+      with another absence of the person (`absence.overlap`). Cancel = status CANCELLED (kept).
+      Audited ABSENCE_ADD / ABSENCE_CANCEL. List = a week back to 120 days ahead, ACTIVE only.
+      **4-hour slots** (owner, 2026-12-05, "may change"): arrive / leave / out / back only every
+      `ABSENCE_SLOT_HOURS` (setting, seeded 4, range 1-12) from the shift start, inside the shift
+      (days 10:30 AM, 2:30 PM; nights 10:30 PM, 2:30 AM). The form's time boxes are lists
+      (value = minutes from the shift start, clock time per shift in `data-t-<shift>`,
+      `AbsenceService.slots()`; `js/absence-form.js` relabels on shift change); the shift list
+      defaults to the recorder's own shift. Server: `onSlot` -> `absence.badTimes`. **Out and back
+      = ONE slot long** (owner, 2026-12-05): one "Time out" list of windows from a slot to the next
+      (4 h: only 10:30 AM–2:30 PM days, 10:30 PM–2:30 AM nights, so it is chosen already,
+      `data-pick-single`); the server sets back = from + step (any "back" sent is ignored).
+      **Excuses** (owner, 2026-12-05; `planned_absence.reason_code`, `PlannedAbsence.REASONS`, texts
+      `absence.reason.<code>`): Doctor’s appointment, Immigration appointment, Personal, Other;
+      required (`absence.pickReason`); "Other" opens a text box, required (`absence.otherNeedsNote`,
+      kept in `note`; other reasons store no note). List column "Reason". Older rows: no reason.
+      Local DB: `dev\migrate-local-2026-12-05c.sql` (backup `aspiredb-2026-12-05-before-absence-reasons.zip`).
+    - **On the roster: their spot shows empty then** (`RosterService.sections` loads
+      `AbsenceDao.forShift` onto `RosterEntry.getAbsences`; `count()` skips people `isAwayAt` the
+      time when counting present people; absence edges are cuts in `gaps()`), so the empty-spot and
+      critical checks see the gap; "Nobody placed" is not affected. A yellow note under the name
+      (`jspf/absence-text.jspf`: "Arrives 9:00 AM", "Leaves 3:00 PM", "Out 10:00 AM–12:00 PM",
+      "Day off (planned)"). **Whole days off are left off the copied crew** (`copyCrew`, counted as
+      skipped).
 Finish each phase with passing tests before starting the next. Pilot on 2-3 lines
 after phase 4.
 
@@ -1170,6 +1632,12 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
 - Long lists load in batches (`PageRequest` 10/20/50, default 20;
   `OFFSET ? ROWS FETCH NEXT ? ROWS ONLY`), sorted on the server with fixed sort keys.
 - Use sentence case in the UI.
+- **No `style="..."` in pages, nor inline `<script>`:** the Content-Security-Policy (`RequestSetupFilter`,
+  `default-src 'self'`) makes the browser ignore them. Sizes worked out on the server go in data
+  attributes and a script sets them (`js/chart-sizes.js` `data-size` / `data-size-prop`,
+  `js/progress-bar.js`). Screenshots of a saved page miss this: add the same policy as a
+  `<meta http-equiv="Content-Security-Policy">` to the saved copy before checking (bug found 2026-12-07:
+  the new-hire graph bars had no size in the browser).
 - **Visual style = the uniform app's** (`css/app.css` is based on it): AJIN USA logo
   (`img/brand/`), navy `#1d4e89` / blue `#1546a8` / logo yellow `#fbc707`, white top
   bar (menu on its own row), split navy sign-in page with yellow button, pill
@@ -1200,7 +1668,39 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   "Submission deadline was 7:00 AM", "Review overdue rosters" = roster list) and "3 unfilled
   positions" (orange number = empty spots, else people absent; worst line "+ n more lines" and
   absent count; "View line staffing" = that roster, or the list for several lines). The home page
-  has no heading (home-head removed) and no alert table any more. Language menu has a
+  has no heading (home-head removed) and no alert table any more.
+  **Owner's picture 2026-12-05 (second; replaces the cards described next):** "Needs attention" is
+  a white STRIP at the bottom of the Daily roster card (`jspf/needs-attention.jspf`, included in
+  `.hero-tile` in `home.jsp`, no longer in `top.jspf`): info icon "Needs attention" | "10 overdue
+  rosters · 42 unfilled positions" (· "n employees absent"), orange links (roster list / that
+  roster), each with a YELLOW icon before it (owner's picture, 2026-12-05: icons only, same layout):
+  `calendar-clock`, `scan-user` (new: person in scan corners), `user-round-minus`; the info icon
+  yellow too. AJIN logo bigger (2026-12-05): closed side bar mark 44 px wide, open logo 170 px. Nothing wrong (`attentionOk`) = green strip "Congratulations, no alerts". The Daily
+  roster button is blue again. "Shift attendance" (`jspf/shift-attendance.jspf`) = smaller white
+  card under it, "17 pending" orange / "All marked" green.
+  **Owner's picture 2026-12-07:** "Needs attention" wording BLACK, icons orange-gold `#d18b0a`. Shift
+  attendance: "n pending" in a light orange pill (green when all marked), "x of y marked on your
+  rosters" with the percent at the right, a PROGRESS BAR again (`data-progress`, `js/progress-bar.js`
+  now included by the card), then "n of m attendance lists complete:" with a green chip per roster
+  where everyone is marked (`AttendanceList.getComplete()` / `getToMark()`, links to the roster; 8
+  shown, "+ n more"; "none yet"). **Empty rosters count as absent** (owner, 2026-12-07): a roster
+  not started or with nobody on its sections (e.g. cleared; not "won’t start now") adds one ABSENT
+  person per non-optional section to the card's total, NEVER to "marked" (owner: Meadows showed 100 %
+  with empty rosters), so they show as pending until someone is placed (`AttendanceList.getHomeTotal/
+  HomeMarked/HomeAbsent/HomeListCount`, `LineList.getEmptyPlaces`); the empty rosters count in "n of m
+  lists complete"; a line "n absent, including m sections on empty rosters" (`attendance.homeEmptyAbsent`). The attendance list page itself is unchanged. The 3D pictures
+  overdue.png / absent.png are no longer shown (attendance-list.png still is, styles 2 and 3).
+  **Owner's design 2026-12-05 (first, history):** both cards have ORANGE numbers, icons `calendar-clock` (orange)
+  and `square-dashed`, white outline buttons "Review rosters" / "View staffing"; "Due at 7:00 AM";
+  "6 lines affected · 21 employees absent" (one line = its name). Then a full-width **"Shift
+  attendance"** card (`.att-home`, after the two cards, also when nothing needs attention): big
+  `user-check` icon | "17 pending" (or "All marked", green), "3 of 20 marked on your rosters", a
+  progress bar (`data-progress`, `js/progress-bar.js`) | blue "Mark attendance" (white "Open
+  attendance list" when all are marked) -> `/roster/attendance`. The Daily roster card is light
+  blue with a white outline "Open roster". In home styles 2 and 3 the overdue, staffing and
+  shift attendance cards show the owner's 3D pictures (`img/home/overdue.png`, `absent.png`,
+  `attendance-list.png`, originals in `design/img-originals/home/`, replaced by the owner's new
+  versions 2026-12-05; web copies trimmed to 260 px high) instead of the line icons (style 1). Icons `printer`, `pencil`, `external-link` added to `icon.tag`. Language menu has a
   globe icon, the "me" menu a person icon; top bar and time bar made shorter (owner, 2026-12-04;
   last block of `css/app.css`).
 - **Home page styles** (owner, 2026-12-04, trying three; none discarded): under the Daily roster
@@ -1220,7 +1720,8 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   "Overdue · Due at 7:00 AM" (`roster.overdueAt`), then "Empty spots: n | Absent: n" with square-dashed
   / user-minus icons on a yellow highlight, a zero in grey (no red badges). "No certified people are
   available ..." (`.notice.no-certified`) is a yellow warning, not the green notice. Roster list
-  panel a bit wider (5:6 with the pictures).
+  panel a bit wider (5:6 with the pictures). The roster list table has no People column (owner,
+  2026-12-07): Line | Status | Open; the area-picture cards still show the people count.
 - **Sign-in alerts** (owner's design, 2026-12-04; `.signin-alert ok|bad`): coloured bar on the left,
   round green tick / red "!" mark, bold text. **"Caps Lock is on."** (`signin.capsLock`, amber
   `.signin-alert caps`, `js/caps-lock.js`) under the sign-in password and every
@@ -1309,6 +1810,41 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
 - **Tablets** (owner, 2026-12-04: the ADMIN menu wrapped to 2 rows on an iPad): headings' words are
   in `span.nav-text` (tooltip = the name); up to 1400 px the menu is tighter (smaller logo, padding,
   "me" name cut at 130 px); below 1100 px icons only (words kept for screen readers).
+- **Side bar replaces the top menu** (owner, 2026-12-05; `top.jspf`, CSS block "Side bar", `js/nav-menu.js`):
+  the menu is a white bar on the LEFT (248 px, fixed): logo (= home), Home, then the groups
+  (Daily roster, Reports, Plant structure, Users), each folding open in place (`details.side-group`;
+  the group of the current page is open, the current page a light blue pill). The top bar keeps
+  the time bar, language and "me" menus on one row. Below 1280 px the side bar slides in from
+  the left with a menu button (☰, icon `menu`) in the top bar; backdrop / Escape close it.
+  Hidden when printing. The notes below on the top menu and its tablet rules are history.
+  **Round 2 (owner, 2026-12-05): icons only, no top bar.** The time bar (shift, date, progress
+  track, clock, dev "Test time") and the language / "me" menus moved INTO the side bar (bottom),
+  so there is no top bar any more. Closed = a 72 px strip of icons (AJIN mark, clock + time, menu
+  icons, globe, person) at every screen width; open = 312 px OVER the page (was 280: the bigger
+  logo cut "ASPIRE", owner 2026-12-05) (the page does not
+  move). Laptop: opens while the mouse is on it, closes 0.2 s after it leaves (not while a box
+  inside is in use, e.g. the Test time date). iPad: the first tap only opens it (does not follow
+  the link); a tap elsewhere or Escape closes it (`js/nav-menu.js`, CSS block "Side bar, round 2").
+  The menu button and slide-in backdrop are gone.
+  **Certifications group** (owner, 2026-12-05): Certifications, Approvals, Coverage finder and
+  Single points of failure moved out of Daily roster into their own side-bar group (`award`,
+  `nav.certsGroup`, open on `/certs*` and `/coverage*`, flag `inCerts`). Trainings joined it
+  (2026-12-05, `/trainings*`); a "Warnings" group (SV / HR / ADMIN, flag `inWarnings`) holds
+  Warnings, Issue warning (SV) and HR attendance file (HR / ADMIN).
+- **Info announcements** (owner's picture, 2026-12-07): every plain `.notice` (and `.info-box`, which
+  adds a bold title line: `<div class="info-box"><ic:icon name="info"/><div><strong>Title</strong><p>Text</p></div></div>`)
+  is a light blue rounded box with a blue info icon on the left (`img/icons/info.svg` via CSS
+  `::before`; no inline styles). `.notice.warn` and `.notice.no-certified` keep their colours, no icon.
+  User page: "Shift set by ADP" info box; operators get a "Password" card (lock icon, "Operators don’t
+  sign in." + how to set one); the "Supervisor and lines led are for team leaders only" note is gone.
+- **Page headings with icons** (owner, 2026-12-05): every page `<h1>` starts with its menu icon
+  (`<ic:icon name="..."/>` inside the h1, blue, CSS `h1 > svg.icon:first-child`); not on sign-in,
+  error, print pages, the roster page and the worker page (own header designs). Table headings
+  (`thead`) are a darker blue `#d3e1f3`. Signature pad "Clear" has the `eraser` icon.
+- **Planned absences list** (owner, 2026-12-05): filters Search (employee, ID, reason note,
+  recorded by), Kind, Reason, Shift (whole days match any shift); sortable When / Employee /
+  Absence / Reason / Recorded by (`AbsenceService.SORT_KEYS`, default When); batches 10/20/50
+  (`AbsenceService.page`, in memory like `ApprovalList`).
 - **Top menu (owner, 2026-11-30; `top.jspf`):** drop-down buttons
   (`<details>` with a chevron; `js/nav-menu.js` keeps one open and closes on an outside
   tap or Escape): **Daily roster** (everyone: daily roster, certifications, approvals),
@@ -1320,6 +1856,9 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   navy panel right with slanted edge, languages (yellow pill), white ASPIRE logo
   (`img/brand/aspire-logo-white.png`) and `img/signin/signin-hero.png`. Phones and
   any tablet held upright: navy strip on top, no picture. No tagline.
+  The ASPIRE logo is lined up with the middle of the AJIN USA logo (owner, 2026-12-07;
+  `js/signin-align.js`, on load and resize, side-by-side layout only; only moved down, so on
+  short screens it stays just under the language buttons).
   Web copies are made from the owner's originals in `design/img-originals/`
   (kept out of the WAR); the logo copy has the stray pixels inside U/O removed and
   navy lettering turned white.

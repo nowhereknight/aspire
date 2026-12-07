@@ -33,6 +33,49 @@
         m.style.height = m.getAttribute('data-h') + '%';
     });
 
+    // ---------------------------------------------------------------- frame = picture
+    // The boxes are placed in percent of the frame (.layout-stage), so the frame must be
+    // exactly as wide as the picture shown (fix 2026-12-07, owner: boxes drifted right on
+    // Cva F.APR). Whenever the picture loads or changes size (window, zoom), the frame is
+    // let go, the picture measured, and the frame set to that width.
+    function fitStage(stage) {
+        var img = stage.querySelector('.layout-img');
+        if (!img || !img.complete || !img.naturalWidth) {
+            return;
+        }
+        stage.style.width = '';
+        var w = img.getBoundingClientRect().width;
+        var cs = getComputedStyle(stage);
+        var extra = cs.boxSizing === 'border-box'
+            ? parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth)
+              + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+            : 0;
+        if (Math.abs(stage.clientWidth - w) > 0.5) {
+            stage.style.width = (w + extra) + 'px';
+        }
+    }
+    document.querySelectorAll('.layout-stage').forEach(function (stage) {
+        var img = stage.querySelector('.layout-img');
+        if (!img) {
+            return;
+        }
+        var busy = false;
+        function refit() {
+            if (busy) {
+                return;
+            }
+            busy = true;
+            fitStage(stage);
+            busy = false;
+        }
+        img.addEventListener('load', refit);
+        refit();
+        if (window.ResizeObserver) {
+            new ResizeObserver(function () { requestAnimationFrame(refit); }).observe(img);
+        }
+        window.addEventListener('resize', refit);
+    });
+
     // ---------------------------------------------------------------- sections light up
     var pinnedSection = null;
 
@@ -198,6 +241,11 @@
         return;
     }
     var stage = editMap.querySelector('.layout-stage');
+    // Positions are measured on the PICTURE itself (fix 2026-12-07): the frame has a 1 px
+    // border and, if it were ever wider than the picture, boxes would be saved off to one side.
+    function picRect() {
+        return (stage.querySelector('.layout-img') || stage).getBoundingClientRect();
+    }
     var draw = editMap.querySelector('.layout-draw');
     var idField = form.querySelector('[data-draw-id]');
     var text = form.querySelector('[data-draw-text]');
@@ -323,7 +371,7 @@
     // older ones (so each new side comes out straight), then the closest. Returns the
     // point plus which guides it snapped to (gx / gy, or null).
     function snapToGuides(p) {
-        var r = stage.getBoundingClientRect();
+        var r = picRect();
         var best = { x: null, dx: GUIDE_PX + 1, y: null, dy: GUIDE_PX + 1 };
         for (var i = corners.length - 1; i >= 0; i--) {
             var c = corners[i];
@@ -371,7 +419,7 @@
         if (corners.length < 3) {
             return false;
         }
-        var r = stage.getBoundingClientRect();
+        var r = picRect();
         var dx = (p.x - corners[0].x) / 100 * r.width;
         var dy = (p.y - corners[0].y) / 100 * r.height;
         return Math.sqrt(dx * dx + dy * dy) <= SNAP_PX;
@@ -467,7 +515,7 @@
 
     // Where the pointer is, in percent of the picture (kept inside it).
     function pct(e) {
-        var r = stage.getBoundingClientRect();
+        var r = picRect();
         return {
             x: Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)),
             y: Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100))

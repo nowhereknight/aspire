@@ -105,6 +105,12 @@
             close();
             saveDraft();
             showAddAll();
+            // data-go-on-pick="/aspire/warnings/new?employee=" (owner, 2026-12-05): open that page
+            // for the person picked (their history and next warning step show there).
+            var go = input.getAttribute('data-go-on-pick');
+            if (go) {
+                window.location.href = go + encodeURIComponent(p.id);
+            }
         }
 
         /** Moves the highlight by step (+1 / -1), skipping greyed-out people. */

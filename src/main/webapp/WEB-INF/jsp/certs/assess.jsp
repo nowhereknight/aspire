@@ -13,7 +13,7 @@
     <c:when test="${not empty back}"><c:url var="backUrl" value="${back}"/><p><a class="back-link" href="<c:out value='${backUrl}'/>"><ic:icon name="arrow-left"/><c:out value="${t['nav.roster']}"/></a></p></c:when>
     <c:otherwise><p><a class="back-link" href="<c:url value='/certs/assess'><c:param name='employee' value='${worker.employeeId}'/></c:url>"><ic:icon name="arrow-left"/><c:out value="${t['certs.otherSection']}"/></a></p></c:otherwise>
 </c:choose>
-<h1><c:out value="${t['certs.recordAssessment']}"/></h1>
+<h1><ic:icon name="clipboard-pen"/><c:out value="${t['certs.recordAssessment']}"/></h1>
 <dl class="facts">
     <dt><c:out value="${t['certs.worker']}"/></dt><dd><c:out value="${worker.associateId}"/> &middot; <c:out value="${worker.lastName}"/>, <c:out value="${worker.firstName}"/></dd>
     <dt><c:out value="${t['structure.col.name']}"/></dt><dd><c:out value="${line.name}"/></dd>

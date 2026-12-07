@@ -68,6 +68,40 @@ public class RosterDao {
         }
     }
 
+    /**
+     * The line's most recent roster for this shift before the date on which people worked
+     * (owner, 2026-12-05: a new roster reuses the workers of last time): not "won’t start now",
+     * with at least one regular slot that is not overtime. Null = none (the roster starts empty).
+     */
+    public RosterDay lastWithCrewBefore(Connection conn, long lineId, String shift, LocalDate date)
+            throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(daySelect()
+                + "WHERE r.line_id = ? AND r.shift_code = ? AND r.work_date < ? AND r.status <> 'NOT_RUN' "
+                + "AND EXISTS (SELECT 1 FROM roster_assignment a WHERE a.roster_id = r.roster_id "
+                + "AND a.kind = 'REGULAR' AND a.source <> 'OVERTIME') "
+                + "ORDER BY r.work_date DESC FETCH FIRST 1 ROWS ONLY")) {
+            ps.setLong(1, lineId);
+            ps.setString(2, shift);
+            ps.setDate(3, Date.valueOf(date));
+            return one(ps);
+        }
+    }
+
+    /** Started rosters (DRAFT) with a work date from this day on: checked for "done" every minute. */
+    public List<RosterDay> draftsFrom(Connection conn, LocalDate from) throws SQLException {
+        List<RosterDay> out = new ArrayList<RosterDay>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                daySelect() + "WHERE r.work_date >= ? AND r.status = 'DRAFT' ORDER BY r.roster_id")) {
+            ps.setDate(1, Date.valueOf(from));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(toDay(rs));
+                }
+            }
+        }
+        return out;
+    }
+
     /** All rosters of one work date + shift, by line_id. */
     public Map<Long, RosterDay> forDay(Connection conn, LocalDate date, String shift) throws SQLException {
         Map<Long, RosterDay> out = new HashMap<Long, RosterDay>();
@@ -122,12 +156,20 @@ public class RosterDao {
         }
     }
 
-    /** DRAFT -> CONFIRMED. Returns rows changed (0 = already confirmed). */
-    public int confirm(Connection conn, long rosterId, long by, Timestamp at) throws SQLException {
+    /**
+     * DRAFT -> CONFIRMED. Returns rows changed (0 = already confirmed). Since 2026-12-05
+     * (owner) nobody confirms: ASPIRE records it here, by = null, the first time the roster is
+     * done (every place filled, everyone marked); confirmed_at = when it was done.
+     */
+    public int confirm(Connection conn, long rosterId, Long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE roster_day SET status = 'CONFIRMED', confirmed_by = ?, confirmed_at = ? "
                 + "WHERE roster_id = ? AND status = 'DRAFT'")) {
-            ps.setLong(1, by);
+            if (by == null) {
+                ps.setNull(1, java.sql.Types.NUMERIC);
+            } else {
+                ps.setLong(1, by);
+            }
             ps.setTimestamp(2, at);
             ps.setLong(3, rosterId);
             return ps.executeUpdate();
@@ -685,6 +727,27 @@ public class RosterDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     out.computeIfAbsent(rs.getLong(1), k -> new HashSet<Long>()).add(rs.getLong(2));
+                }
+            }
+        }
+        // Trainings (owner, 2026-12-05): a section whose stations need trainings keeps only people
+        // holding every one of them, valid on the date.
+        TrainingDao trainings = new TrainingDao();
+        Map<Long, Set<Long>> need = trainings.requiredBySection(conn, sectionIds);
+        if (!need.isEmpty()) {
+            Set<Long> all = new HashSet<Long>();
+            for (Set<Long> s : need.values()) {
+                all.addAll(s);
+            }
+            Map<Long, Set<Long>> holders = trainings.holders(conn, all, onDate);
+            for (Map.Entry<Long, Set<Long>> e : need.entrySet()) {
+                Set<Long> pool = out.get(e.getKey());
+                if (pool == null) {
+                    continue;
+                }
+                for (Long t : e.getValue()) {
+                    Set<Long> h = holders.get(t);
+                    pool.retainAll(h == null ? java.util.Collections.<Long>emptySet() : h);
                 }
             }
         }

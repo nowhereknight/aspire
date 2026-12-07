@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="<c:url value='/css/app.css'/>">
     <script src="<c:url value='/js/password-toggle.js'/>" defer></script>
     <script src="<c:url value='/js/caps-lock.js'/>" defer></script>
+    <script src="<c:url value='/js/signin-align.js'/>" defer></script>
 </head>
 <body class="signin">
 <div class="signin-split">
@@ -67,8 +68,10 @@
 
     <aside class="signin-panel">
         <nav class="signin-lang" aria-label="<c:out value="${t['nav.language']}"/>"><%@ include file="/WEB-INF/jspf/lang-switch.jspf" %></nav>
-        <img class="panel-logo" src="<c:url value='/img/brand/aspire-logo-white.png'/>"
-             alt="<c:out value="${t['app.name']}"/> - <c:out value="${t['app.fullName']}"/>" width="1000" height="333">
+        <%-- One logo per language (owner, 2026-12-07): the full name is written in the picture. --%>
+        <c:set var="logoSuffix" value="${lang == 'es' ? '-es' : (lang == 'ko' ? '-ko' : '')}"/>
+        <img class="panel-logo" src="<c:url value='/img/brand/aspire-logo-white${logoSuffix}.png'/>"
+             alt="<c:out value="${t['app.name']}"/> - <c:out value="${t['app.fullName']}"/>" width="1000" height="270">
         <%-- Decorative: alt="" so screen readers skip it. --%>
         <img class="panel-hero" src="<c:url value='/img/signin/signin-hero.png'/>" alt="" width="1000" height="667">
     </aside>

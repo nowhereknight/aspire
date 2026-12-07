@@ -9,7 +9,7 @@
 <c:set var="pageTitle" value="${t['punch.title']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['punch.title']}"/></h1>
+<h1><ic:icon name="file-clock"/><c:out value="${t['punch.title']}"/></h1>
 <p class="lead"><c:out value="${t['punch.intro']}"/></p>
 <ul class="hint-list">
     <li><c:out value="${ui:fmt1(t, 'punch.colId', idNames)}"/></li>

@@ -12,12 +12,26 @@
             return;
         }
         button.addEventListener('click', function () {
-            dialog.showModal();
-            var first = dialog.querySelector('input:not([type="hidden"])');
-            if (first) {
-                first.focus();
+            show(dialog);
+        });
+    });
+
+    function show(dialog) {
+        dialog.showModal();
+        var first = dialog.querySelector('input:not([type="hidden"])');
+        if (first) {
+            first.focus();
+            if (typeof first.select === 'function') {
                 first.select();
             }
-        });
+        }
+    }
+
+    // A dialog with data-open-on-load opens by itself (e.g. "+ New training session" from
+    // another page lands on the sessions list with ?new=1; 2026-12-05).
+    document.querySelectorAll('dialog[data-open-on-load]').forEach(function (dialog) {
+        if (typeof dialog.showModal === 'function') {
+            show(dialog);
+        }
     });
 })();

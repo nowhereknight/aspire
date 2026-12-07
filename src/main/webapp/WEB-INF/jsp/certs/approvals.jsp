@@ -9,7 +9,7 @@
 <c:set var="pageTitle" value="${t['nav.approvals']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['nav.approvals']}"/></h1>
+<h1><ic:icon name="clipboard-check"/><c:out value="${t['nav.approvals']}"/></h1>
 <p class="lead"><c:out value="${user.sv ? t['certs.approvalsIntro.SV'] : (user.tl ? t['certs.approvalsIntro.TL'] : t['certs.approvalsIntro.all'])}"/></p>
 
 <%-- What the last bundle could not do, and why. --%>

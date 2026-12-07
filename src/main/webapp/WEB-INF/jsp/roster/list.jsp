@@ -12,7 +12,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <div class="board-head">
-    <h1><c:out value="${t['nav.roster']}"/></h1>
+    <h1><ic:icon name="calendar-days"/><c:out value="${t['nav.roster']}"/></h1>
     <%-- Date and shift: the list reloads as soon as one is changed (js/auto-submit.js);
          the button stays for keyboards and when scripts are off. --%>
     <form method="get" action="<c:url value='/roster'/>" class="board-filters" data-auto-submit>
@@ -51,7 +51,6 @@
                     <tr>
                         <th aria-sort="ascending"><button type="button" class="sort-button" data-sort-col="0"><c:out value="${t['structure.col.name']}"/></button></th>
                         <th><button type="button" class="sort-button" data-sort-col="1"><c:out value="${t['common.status']}"/></button></th>
-                        <th class="num"><button type="button" class="sort-button" data-sort-col="2" data-sort-num><c:out value="${t['roster.people']}"/></button></th>
                         <th></th>
                     </tr>
                     </thead>
@@ -65,7 +64,6 @@
                                 <c:set var="rs" value="${r}"/>
                                 <%@ include file="/WEB-INF/jspf/roster-status.jspf" %>
                             </td>
-                            <td class="num" data-sort-value="${r.headcount}"><c:out value="${r.headcount}"/></td>
                             <td><a class="button ${r.canEdit ? '' : 'secondary'} small" href="<c:url value='/roster/line'><c:param name='line' value='${r.line.lineId}'/><c:param name='date' value='${date}'/><c:param name='shift' value='${shift}'/></c:url>"><c:out value="${t['certs.open']}"/></a></td>
                         </tr>
                     </c:forEach>

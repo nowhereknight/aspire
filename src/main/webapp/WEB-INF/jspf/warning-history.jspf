@@ -1,0 +1,26 @@
+<%-- A person's warnings (owner, 2026-12-05), newest first. Set before including: hist = the list. --%>
+<c:choose>
+    <c:when test="${empty hist}"><p class="hint"><c:out value="${t['warning.noHistory']}"/></p></c:when>
+    <c:otherwise>
+        <table class="data">
+            <thead><tr>
+                <th><c:out value="${t['warning.incidentDate']}"/></th>
+                <th><c:out value="${t['warning.kind']}"/></th>
+                <th><c:out value="${t['warning.level']}"/></th>
+                <th><c:out value="${t['common.status']}"/></th>
+                <th></th>
+            </tr></thead>
+            <tbody>
+            <c:forEach items="${hist}" var="h">
+                <tr class="${h.cancelled ? 'inactive' : ''}">
+                    <td><c:out value="${h.incidentDateText}"/></td>
+                    <td><c:out value="${t['warning.kind.'.concat(h.kind)]}"/></td>
+                    <td><span class="badge warning-level ${fn:toLowerCase(h.levelCode)}"><c:out value="${t['warning.level.'.concat(h.levelCode)]}"/></span></td>
+                    <td><c:out value="${t['warning.status.'.concat(h.status)]}"/></td>
+                    <td><a class="text-button" href="<c:url value='/warnings/warning'><c:param name='id' value='${h.warningId}'/></c:url>"><c:out value="${t['warning.open']}"/></a></td>
+                </tr>
+            </c:forEach>
+            </tbody>
+        </table>
+    </c:otherwise>
+</c:choose>

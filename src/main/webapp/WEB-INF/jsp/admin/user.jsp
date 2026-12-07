@@ -10,7 +10,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <p><a class="back-link" href="<c:url value='/admin/users'/>"><ic:icon name="arrow-left"/><c:out value="${t['users.title']}"/></a></p>
-<h1><c:out value="${u.lastName}"/>, <c:out value="${u.firstName}"/></h1>
+<h1><ic:icon name="user"/><c:out value="${u.lastName}"/>, <c:out value="${u.firstName}"/></h1>
 <dl class="facts">
     <dt><c:out value="${t['common.employeeId']}"/></dt><dd><c:out value="${u.associateId}"/></dd>
     <dt><c:out value="${t['users.col.dept']}"/></dt><dd><c:out value="${empty u.department ? '-' : u.department}"/></dd>
@@ -65,16 +65,21 @@
         </c:forEach>
     </select>
     <c:if test="${not empty adpShift}">
-        <p class="hint"><c:out value="${ui:fmt1(t, 'user.shiftFromAdp', u.department)}"/></p>
+        <%-- Info box (owner's picture, 2026-12-07): icon, bold title, text. --%>
+        <div class="info-box">
+            <ic:icon name="info"/>
+            <div>
+                <strong><c:out value="${t['user.shiftFromAdpTitle']}"/></strong>
+                <p><c:out value="${ui:fmt1(t, 'user.shiftFromAdp', u.department)}"/></p>
+            </div>
+        </div>
     </c:if>
 
     <%-- Supervisor and lines led: team leaders only, and only once the person is SAVED as a
          team leader (owner, 2026-12-03; like the password form). The server refuses them for
-         anyone else anyway. --%>
+         anyone else anyway. No note for other roles (owner, 2026-12-07). --%>
     <c:choose>
-    <c:when test="${not u.tl}">
-        <p class="notice"><c:out value="${t['user.linesAfterRole']}"/></p>
-    </c:when>
+    <c:when test="${not u.tl}"></c:when>
     <c:otherwise>
     <label for="supervisor"><c:out value="${t['user.supervisor']}"/></label>
     <select id="supervisor" name="supervisor">
@@ -148,14 +153,19 @@
     </c:choose>
 </c:if>
 
-<h2><c:out value="${t['user.password']}"/></h2>
 <%-- Only once the person is SAVED as someone who signs in (owner, 2026-12-01): operators
-     never sign in. The server refuses a password for an operator anyway. --%>
+     never sign in. The server refuses a password for an operator anyway. Operators get a card
+     (owner's picture, 2026-12-07): lock icon, "Password", bold "Operators don’t sign in." + how. --%>
 <c:choose>
 <c:when test="${not u.signInRole}">
-    <p class="notice"><c:out value="${t['user.passwordAfterRole']}"/></p>
+    <section class="pw-card">
+        <h2><ic:icon name="lock"/><c:out value="${t['user.password']}"/></h2>
+        <strong><c:out value="${t['user.operatorsNoSignIn']}"/></strong>
+        <p><c:out value="${t['user.passwordAfterRole']}"/></p>
+    </section>
 </c:when>
 <c:otherwise>
+<h2><c:out value="${t['user.password']}"/></h2>
 <p class="hint"><c:out value="${t['user.passwordHelp']}"/> <c:out value="${ui:fmt1(t, 'password.rules', 12)}"/></p>
 <%-- Show/hide eye on each box, live check of length and match (same as Change password). --%>
 <script src="<c:url value='/js/password-toggle.js'/>" defer></script>

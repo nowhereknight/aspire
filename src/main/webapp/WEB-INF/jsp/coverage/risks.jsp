@@ -10,7 +10,7 @@
 <c:set var="pageTitle" value="${t['nav.risks']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['nav.risks']}"/></h1>
+<h1><ic:icon name="shield-alert"/><c:out value="${t['nav.risks']}"/></h1>
 <p class="lead"><c:out value="${t['risks.intro']}"/></p>
 
 <p class="${risks.shortCount > 0 ? 'error' : 'notice'}">

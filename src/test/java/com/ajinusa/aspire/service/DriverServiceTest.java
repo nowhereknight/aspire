@@ -81,6 +81,8 @@ class DriverServiceTest {
         d3 = person("4003", "OPERATOR", "NIGHT");
         for (long d : new long[] {d1, d2, d3}) {
             drivers.addToPool(user(admin), null, d);
+            // Drivers need a valid forklift training to be placed (2026-12-05).
+            TestData.trainingCert(ds, d, "FORKLIFT", admin);
         }
         Map<String, Long> choices = new LinkedHashMap<String, Long>();
         choices.put(l1 + ":DAY", d1);
@@ -192,6 +194,20 @@ class DriverServiceTest {
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_driver WHERE roster_id = ?", r2));
         rosters.markNotRunning(user(admin), l2, DAY, "DAY");
         assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_driver WHERE roster_id = ?", r2));
+    }
+
+    @Test
+    void aDriverWithoutAValidForkliftTrainingIsNotPlaced() throws Exception {
+        // d1's forklift certificate expired before the work date (2026-12-05).
+        TestData.exec(ds, "UPDATE training_cert SET expires_on = DATE '2026-11-01' WHERE employee_id = ?", d1);
+        long r = rosters.start(user(tlDay), l1, DAY, "DAY").getRosterId();
+        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_driver WHERE roster_id = ?", r));
+        assertEquals("drivers.noTraining", keyOf(() -> drivers.placeAssigned(user(tlDay), r, l1)));
+        // Renewed: "Place" works again.
+        TestData.trainingCert(ds, d1, "FORKLIFT", admin);
+        TestData.exec(ds, "UPDATE training_cert SET status = 'SUPERSEDED' WHERE employee_id = ? "
+                + "AND expires_on IS NOT NULL", d1);
+        assertTrue(drivers.placeAssigned(user(tlDay), r, l1));
     }
 
     @Test

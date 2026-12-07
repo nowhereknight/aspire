@@ -1,0 +1,8 @@
+<%-- A training certificate's status pill (owner, 2026-12-05). Set before including: c = the certificate. --%>
+<c:choose>
+    <c:when test="${c.active and c.expired}"><span class="badge red"><c:out value="${t['training.status.EXPIRED']}"/></span></c:when>
+    <c:when test="${c.active and c.expiringSoon}"><span class="badge pending-approval"><c:out value="${t['training.status.EXPIRING']}"/></span></c:when>
+    <c:when test="${c.active}"><span class="badge green"><c:out value="${t['training.status.ACTIVE']}"/></span></c:when>
+    <c:when test="${c.pending}"><span class="badge pending-approval"><c:out value="${t['training.status.PENDING']}"/></span></c:when>
+    <c:otherwise><span class="badge grey"><c:out value="${t['training.status.'.concat(c.status)]}"/></span></c:otherwise>
+</c:choose>

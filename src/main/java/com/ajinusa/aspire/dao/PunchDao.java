@@ -20,6 +20,15 @@ import java.util.Map;
  */
 public class PunchDao {
 
+    /** True once any clock-in was ever imported (settings screen: the clock-in windows are "In use"). */
+    public boolean any(Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM clock_punch");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return rs.getInt(1) > 0;
+        }
+    }
+
     /** True if this exact punch is already stored. */
     public boolean exists(Connection conn, long employeeId, LocalDateTime at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(

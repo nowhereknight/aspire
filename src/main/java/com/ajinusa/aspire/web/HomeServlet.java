@@ -57,6 +57,16 @@ public class HomeServlet extends BaseServlet {
             // Overtime (Phase 8): stayers leaving within the hour / left with nobody placed.
             req.setAttribute("otHome", new com.ajinusa.aspire.service.OvertimeService(dataSource())
                     .homeFlags(user, moment));
+            // Warnings waiting for this SV to serve (owner, 2026-12-05).
+            req.setAttribute("warningsToServe", new com.ajinusa.aspire.service.WarningService(dataSource())
+                    .toServeCount(user));
+            // New-hire follow-ups this TL / SV may write now (owner, 2026-12-05).
+            // Owner, 2026-12-07: the list itself feeds the "New-hire follow-ups" card and its pop-up.
+            java.util.List<com.ajinusa.aspire.service.HireService.Due> hireDue =
+                    new com.ajinusa.aspire.service.HireService(dataSource()).dueList(user);
+            req.setAttribute("hireDue", hireDue);
+            req.setAttribute("hiresDue", hireDue.size());
+            req.setAttribute("hireRatings", com.ajinusa.aspire.model.HireFollowup.RATINGS);
 
         } catch (SQLException e) {
             throw new ServletException(e);

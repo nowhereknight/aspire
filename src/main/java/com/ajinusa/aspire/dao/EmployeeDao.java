@@ -321,7 +321,7 @@ public class EmployeeDao {
             params.add(status);
         }
         if (signInOnly) {
-            where.append("AND e.role_code IN ('TL', 'SV', 'QUALITY', 'ADMIN') ");
+            where.append("AND e.role_code <> 'OPERATOR' ");
         }
 
         long total;

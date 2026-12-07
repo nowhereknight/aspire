@@ -6,7 +6,7 @@
 <c:set var="pageTitle" value="${t['users.title']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['users.title']}"/></h1>
+<h1><ic:icon name="users"/><c:out value="${t['users.title']}"/></h1>
 <p class="lead"><c:out value="${t['users.intro']}"/></p>
 
 <form method="get" action="<c:url value='/admin/users'/>" class="form filters">

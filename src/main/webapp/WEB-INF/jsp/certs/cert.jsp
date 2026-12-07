@@ -9,50 +9,83 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <p><a class="back-link" href="<c:url value='/certs/worker'><c:param name='id' value='${c.employeeId}'/></c:url>"><ic:icon name="arrow-left"/><c:out value="${c.employeeName}"/></a></p>
-<h1><c:out value="${t['certs.certTitle']}"/>: <c:out value="${c.sectionName}"/></h1>
-<p><a class="button secondary small" href="<c:url value='/certs/record'><c:param name='cert' value='${c.certId}'/></c:url>"><ic:icon name="clipboard-check"/><c:out value="${t['record.print']}"/></a></p>
 
-<dl class="facts">
-    <dt><c:out value="${t['certs.worker']}"/></dt><dd><c:out value="${c.associateId}"/> &middot; <c:out value="${c.employeeName}"/></dd>
-    <dt><c:out value="${t['structure.col.name']}"/></dt><dd><c:out value="${c.lineName}"/></dd>
-    <dt><c:out value="${t['certs.section']}"/></dt><dd><c:out value="${c.sectionName}"/><c:if test="${not empty c.sectionStations}"> <span class="stations">(<c:out value="${c.sectionStations}"/>)</span></c:if></dd>
-    <dt><c:out value="${t['certs.level']}"/></dt><dd><strong><c:out value="${c.levelCode}"/></strong> &middot; <c:out value="${ui:local(t, c.levelName)}"/></dd>
-    <dt><c:out value="${t['common.status']}"/></dt><dd><%@ include file="/WEB-INF/jspf/cert-status.jspf" %></dd>
-    <dt><c:out value="${t['certs.assessedBy']}"/></dt><dd><c:out value="${c.assessedByName}"/> &middot; <c:out value="${ui:ampm(t, c.assessedAtText)}"/></dd>
+<%-- Owner's design (2026-12-05): title + status pill, "Line · Section" under it, "Print record" on
+     the right; then "Record details" and "Assessment results" side by side, then "Signatures". --%>
+<div class="cert-head">
+    <div>
+        <div class="cert-title">
+            <h1><ic:icon name="award"/><c:out value="${t['certs.recordTitle']}"/></h1>
+            <c:choose>
+                <c:when test="${c.pending}"><span class="cert-pill pending"><ic:icon name="clock"/><c:out value="${t['certs.pendingApproval']}"/></span></c:when>
+                <c:otherwise><%@ include file="/WEB-INF/jspf/cert-status.jspf" %></c:otherwise>
+            </c:choose>
+        </div>
+        <p class="cert-sub"><c:out value="${c.lineName}"/> &middot; <c:out value="${c.sectionName}"/></p>
+    </div>
+    <a class="button secondary cert-print" href="<c:url value='/certs/record'><c:param name='cert' value='${c.certId}'/></c:url>"><ic:icon name="printer"/><c:out value="${t['record.print']}"/></a>
+</div>
+
+<div class="cert-grid">
+    <section class="cert-card">
+        <h2 class="cert-card-head"><ic:icon name="info"/><c:out value="${t['certs.recordDetails']}"/></h2>
+        <dl class="cert-facts">
+            <dt><c:out value="${t['certs.worker']}"/></dt>
+            <dd><c:out value="${c.employeeName}"/><span class="cert-id"><c:out value="${c.associateId}"/></span></dd>
+            <c:if test="${not empty c.sectionStations}">
+                <dt><c:out value="${t['structure.stations']}"/></dt><dd><c:out value="${c.sectionStations}"/></dd>
+            </c:if>
+            <dt><c:out value="${t['certs.assessedLevel']}"/></dt>
+            <dd><strong><c:out value="${c.levelCode}"/> &middot; <c:out value="${ui:local(t, c.levelName)}"/></strong></dd>
+            <dt><c:out value="${t['certs.assessedBy']}"/></dt>
+            <dd><c:out value="${c.assessedByName}"/><span class="cert-when"><c:out value="${ui:ampm(t, c.assessedAtText)}"/></span></dd>
+            <c:if test="${not empty c.assessmentNote}">
+                <dt><c:out value="${t['certs.note']}"/></dt><dd><c:out value="${c.assessmentNote}"/></dd>
+            </c:if>
+            <c:if test="${not empty c.decidedByName}">
+                <dt><c:out value="${c.status == 'REJECTED' ? t['certs.rejectedBy'] : t['certs.approvedBy']}"/></dt>
+                <dd><c:out value="${c.decidedByName}"/><span class="cert-when"><c:out value="${ui:ampm(t, c.decidedAtText)}"/></span></dd>
+                <c:if test="${not empty c.decisionNote}">
+                    <dt><c:out value="${t['certs.decisionNote']}"/></dt><dd><c:out value="${c.decisionNote}"/></dd>
+                </c:if>
+            </c:if>
+            <c:if test="${not empty c.approvedOn}">
+                <dt><c:out value="${t['certs.approvedOn']}"/></dt><dd><c:out value="${c.approvedOnText}"/></dd>
+                <dt><c:out value="${t['certs.expiresOn']}"/></dt><dd><c:out value="${c.expiresOnText}"/></dd>
+            </c:if>
+            <c:if test="${not empty c.voidedByName}">
+                <dt><c:out value="${t['certs.voidedBy']}"/></dt>
+                <dd><c:out value="${c.voidedByName}"/><span class="cert-when"><c:out value="${ui:ampm(t, c.voidedAtText)}"/></span></dd>
+                <dt><c:out value="${t['certs.voidReason']}"/></dt><dd><c:out value="${ui:local(t, c.voidReason)}"/></dd>
+                <c:if test="${not empty c.voidNote}">
+                    <dt><c:out value="${t['certs.note']}"/></dt><dd><c:out value="${c.voidNote}"/></dd>
+                </c:if>
+            </c:if>
+        </dl>
+    </section>
+
     <%-- The four ratings given with the assessment (none on assessments made before 2026-11-30). --%>
-    <c:if test="${c.rated}">
-        <c:forEach items="${['quality', 'safety', 'cycle', 'standard']}" var="item" varStatus="st">
-            <dt><c:out value="${t['eval.item.'.concat(item)]}"/></dt>
-            <dd><span class="badge ${c.ratings[st.index] == 'GOOD' ? 'green' : (c.ratings[st.index] == 'NEEDS_WORK' ? 'red' : 'grey')}"><c:out value="${t['eval.rating.'.concat(c.ratings[st.index])]}"/></span></dd>
-        </c:forEach>
-    </c:if>
-    <c:if test="${not empty c.assessmentNote}">
-        <dt><c:out value="${t['certs.note']}"/></dt><dd><c:out value="${c.assessmentNote}"/></dd>
-    </c:if>
-    <c:if test="${not empty c.decidedByName}">
-        <dt><c:out value="${c.status == 'REJECTED' ? t['certs.rejectedBy'] : t['certs.approvedBy']}"/></dt>
-        <dd><c:out value="${c.decidedByName}"/> &middot; <c:out value="${ui:ampm(t, c.decidedAtText)}"/></dd>
-        <c:if test="${not empty c.decisionNote}">
-            <dt><c:out value="${t['certs.decisionNote']}"/></dt><dd><c:out value="${c.decisionNote}"/></dd>
-        </c:if>
-    </c:if>
-    <c:if test="${not empty c.approvedOn}">
-        <dt><c:out value="${t['certs.approvedOn']}"/></dt><dd><c:out value="${c.approvedOnText}"/></dd>
-        <dt><c:out value="${t['certs.expiresOn']}"/></dt><dd><c:out value="${c.expiresOnText}"/></dd>
-    </c:if>
-    <c:if test="${not empty c.voidedByName}">
-        <dt><c:out value="${t['certs.voidedBy']}"/></dt><dd><c:out value="${c.voidedByName}"/> &middot; <c:out value="${ui:ampm(t, c.voidedAtText)}"/></dd>
-        <dt><c:out value="${t['certs.voidReason']}"/></dt><dd><c:out value="${ui:local(t, c.voidReason)}"/></dd>
-        <c:if test="${not empty c.voidNote}">
-            <dt><c:out value="${t['certs.note']}"/></dt><dd><c:out value="${c.voidNote}"/></dd>
-        </c:if>
-    </c:if>
-</dl>
+    <section class="cert-card">
+        <h2 class="cert-card-head"><ic:icon name="chart-column"/><c:out value="${t['certs.results']}"/></h2>
+        <c:choose>
+            <c:when test="${c.rated}">
+                <ul class="cert-ratings">
+                    <c:forEach items="${['quality', 'safety', 'cycle', 'standard']}" var="item" varStatus="st">
+                        <li><span><c:out value="${t['eval.item.'.concat(item)]}"/></span>
+                            <span class="cert-rating ${c.ratings[st.index] == 'GOOD' ? 'good' : (c.ratings[st.index] == 'NEEDS_WORK' ? 'needs' : 'ok')}"><c:out value="${t['eval.rating.'.concat(c.ratings[st.index])]}"/></span></li>
+                    </c:forEach>
+                </ul>
+            </c:when>
+            <c:otherwise><p class="hint"><c:out value="${t['certs.noRatings']}"/></p></c:otherwise>
+        </c:choose>
+    </section>
+</div>
 
 <%-- Signatures (owner, 2026-12-01): team leader on the assessment, supervisor on the approval. --%>
-<h2><c:out value="${t['sign.both']}"/></h2>
-<%@ include file="/WEB-INF/jspf/cert-signatures.jspf" %>
-
+<section class="cert-card">
+    <h2 class="cert-card-head"><ic:icon name="pencil"/><c:out value="${t['sign.both']}"/></h2>
+    <%@ include file="/WEB-INF/jspf/cert-signatures.jspf" %>
+</section>
 <%-- The worker's team leader signs an assessment recorded without their signature. --%>
 <c:if test="${c.canSignTl}">
     <div class="action-box">
@@ -100,9 +133,6 @@
             <button type="submit" class="button secondary"><c:out value="${t['certs.reject']}"/></button>
         </form>
     </div>
-</c:if>
-<c:if test="${c.pending and not c.canApprove}">
-    <p class="hint"><c:out value="${t['certs.waitingApproval']}"/></p>
 </c:if>
 
 <%-- Void --%>

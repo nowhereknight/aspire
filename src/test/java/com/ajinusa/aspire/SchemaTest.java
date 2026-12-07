@@ -42,7 +42,8 @@ class SchemaTest {
 
     @Test
     void seedDataIsLoaded() throws Exception {
-        assertEquals(14, count("app_setting")); // + ROSTER_CONFIRM_MINUTES (2026-11-30), VERSATILITY_O/L/I_PERCENT (2026-12-03)
+        assertEquals(16, count("app_setting")); // + ROSTER_CONFIRM_MINUTES (2026-11-30), VERSATILITY_O/L/I_PERCENT (2026-12-03), ABSENCE_SLOT_HOURS, WARNING_COUNT_MONTHS (2026-12-05)
+        assertEquals(5, count("training")); // Forklift, CO2 welding, brazing inspection, aluminum buffing, CO2 inspecting
         assertEquals(2, count("shift"));
         assertEquals(2, count("shift_break"));
         assertEquals(4, count("skill_level"));

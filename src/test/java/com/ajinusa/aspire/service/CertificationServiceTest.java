@@ -310,7 +310,8 @@ class CertificationServiceTest {
         assertEquals("cert.signatureBad", keyOf(() -> certs.approve(user(sv), certId, null, tlSig)));
         assertEquals("cert.signRequired", keyOf(() -> certs.saveSignature(user(sv), TestData.emptySignature())));
         assertEquals("cert.signatureBad", keyOf(() -> certs.saveSignature(user(sv), "data:image/png;base64,AAAA")));
-        assertEquals("cert.notAllowed", keyOf(() -> certs.saveSignature(user(quality), TestData.signature())));
+        // ADMIN never signs (QUALITY may since 2026-12-05: it can approve training certificates).
+        assertEquals("cert.notAllowed", keyOf(() -> certs.saveSignature(user(admin), TestData.signature())));
 
         long svSig = sig(sv);
         certs.approve(user(sv), certId, null, svSig);

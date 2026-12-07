@@ -14,7 +14,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <div class="page-head">
-    <h1><c:out value="${t['certs.title']}"/></h1>
+    <h1><ic:icon name="award"/><c:out value="${t['certs.title']}"/></h1>
     <div class="page-head-actions">
         <button type="button" class="button outline" data-open-dialog="find-worker"><ic:icon name="search"/><c:out value="${t['certs.findWorker']}"/></button>
         <a class="button secondary" href="<c:url value='/certs/approvals'/>"><ic:icon name="clipboard-check"/><c:out value="${t['nav.approvals']}"/></a>

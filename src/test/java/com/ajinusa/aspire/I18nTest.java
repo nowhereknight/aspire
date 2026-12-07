@@ -84,10 +84,54 @@ class I18nTest {
         for (String col : Arrays.asList("id", "name", "dept", "role", "shift", "lines", "signIn")) {
             used.add("users.col." + col);
         }
+        // Warnings and trainings (2026-12-05): names built from codes.
+        for (String k : com.ajinusa.aspire.model.Warning.KINDS) {
+            used.add("warning.kind." + k);
+        }
+        for (String k : com.ajinusa.aspire.model.Warning.LEVELS) {
+            used.add("warning.level." + k);
+        }
+        for (String k : com.ajinusa.aspire.model.Warning.STATUSES) {
+            used.add("warning.status." + k);
+        }
+        for (String k : com.ajinusa.aspire.model.Training.APPROVERS) {
+            used.add("training.approver." + k);
+        }
+        for (String k : Arrays.asList("ACTIVE", "PENDING", "FAILED", "REJECTED", "VOIDED", "SUPERSEDED",
+                "EXPIRED", "EXPIRING")) {
+            used.add("training.status." + k);
+        }
+        for (String k : Arrays.asList("ACTIVE", "PENDING", "FAILED")) {
+            used.add("training.recorded." + k);
+        }
+        // New hires (2026-12-05): follow-ups, parts, ratings, states, file kinds.
+        for (int ms : com.ajinusa.aspire.model.HireFollowup.MILESTONES) {
+            used.add("hire.followup." + ms);
+        }
+        for (String side : Arrays.asList("SV", "TL")) {
+            used.add("hire.part." + side);
+            used.add("hire.write." + side);
+        }
+        for (String r : com.ajinusa.aspire.model.HireFollowup.RATINGS) {
+            used.add("hire.rating." + r);
+        }
+        for (String s : Arrays.asList("UPCOMING", "DUE", "OVERDUE", "DONE")) {
+            used.add("hire.state." + s);
+        }
+        for (String k : com.ajinusa.aspire.model.HireTraining.FILE_KINDS) {
+            used.add("hire.file." + k);
+        }
         // Settings screen: each setting's name and help text.
         for (String key : com.ajinusa.aspire.service.SettingsService.keys()) {
             used.add(com.ajinusa.aspire.service.SettingsService.labelKey(key));
             used.add(com.ajinusa.aspire.service.SettingsService.labelKey(key) + ".help");
+        }
+        // Settings groups and units (owner's picture, 2026-12-07).
+        for (String g : com.ajinusa.aspire.service.SettingsService.GROUPS) {
+            used.add("settings.group." + g);
+        }
+        for (String u : com.ajinusa.aspire.service.SettingsService.units()) {
+            used.add("settings.unit." + u);
         }
 
         Set<String> missing = new TreeSet<String>(used);

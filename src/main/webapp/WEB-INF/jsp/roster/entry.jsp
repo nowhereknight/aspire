@@ -14,7 +14,7 @@
 <script src="<c:url value='/js/person-picker.js'/>" defer></script>
 
 <p><a class="back-link" href="<c:url value='${back}'/>"><ic:icon name="arrow-left"/><c:out value="${v.line.name}"/> &middot; <c:out value="${v.day.workDateText}"/></a></p>
-<h1><c:out value="${v.entry.associateId}"/> &middot; <c:out value="${v.entry.name}"/></h1>
+<h1><ic:icon name="user"/><c:out value="${v.entry.associateId}"/> &middot; <c:out value="${v.entry.name}"/></h1>
 <p class="lead">
     <c:out value="${v.entry.wholeShift ? t['roster.wholeShift'] : ui:ampm(t, v.entry.fromText).concat('–').concat(ui:ampm(t, v.entry.toText))}"/>
     <c:if test="${v.entry.cover}"> &middot; <span class="badge blue"><c:out value="${t['roster.coverTitle']}"/></span></c:if>

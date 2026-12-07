@@ -11,7 +11,7 @@
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
 <div class="no-print">
-    <h1><c:out value="${t['versatility.title']}"/></h1>
+    <h1><ic:icon name="award"/><c:out value="${t['versatility.title']}"/></h1>
     <p class="lead"><c:out value="${t['versatility.intro']}"/></p>
     <form method="get" action="<c:url value='/reports/versatility'/>" class="form filters">
         <div>

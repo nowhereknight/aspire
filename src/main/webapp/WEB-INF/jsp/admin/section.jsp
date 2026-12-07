@@ -12,7 +12,7 @@
 <script src="<c:url value='/js/station-form.js'/>" defer></script>
 
 <p><a class="back-link" href="<c:url value='/admin/line'><c:param name='id' value='${line.lineId}'/></c:url>"><ic:icon name="arrow-left"/><c:out value="${line.name}"/></a></p>
-<h1><c:out value="${section.name}"/></h1>
+<h1><ic:icon name="network"/><c:out value="${section.name}"/></h1>
 
 <%-- The section's settings are only SHOWN here; "Edit section" opens a pop-up to change
      them (owner, 2026-12-01: minimal page). --%>
@@ -171,5 +171,43 @@
     </c:otherwise>
 </c:choose>
 <script src="<c:url value='/js/toggle-inactive.js'/>" defer></script>
+
+<%-- Trainings each station needs (owner, 2026-12-05): whoever is placed on this section must
+     hold every training ticked on any of its active stations AND be U/O on the section. --%>
+<c:if test="${not empty stations and not empty trainings}">
+    <h2 id="station-trainings"><ic:icon name="graduation-cap"/><c:out value="${t['training.stationNeeds']}"/></h2>
+    <p class="hint"><c:out value="${t['training.stationNeedsHelp']}"/></p>
+    <form method="post" action="<c:url value='/admin/section'/>">
+        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+        <input type="hidden" name="id" value="<c:out value='${section.sectionId}'/>">
+        <input type="hidden" name="action" value="trainings">
+        <div class="table-wrap">
+        <table class="data">
+            <thead>
+            <tr>
+                <th><c:out value="${t['training.station']}"/></th>
+                <c:forEach items="${trainings}" var="tr"><th><c:out value="${ui:local(t, tr.name)}"/></th></c:forEach>
+            </tr>
+            </thead>
+            <tbody>
+            <c:forEach items="${stations}" var="st">
+                <c:if test="${st.active}">
+                    <tr>
+                        <td><strong><c:out value="${st.name}"/></strong><input type="hidden" name="station" value="${st.stationId}"></td>
+                        <c:forEach items="${trainings}" var="tr">
+                            <c:set var="tick" value="${st.stationId}:${tr.trainingId}"/>
+                            <td><label class="check"><input type="checkbox" name="tr_${st.stationId}" value="${tr.trainingId}"
+                                    ${trainingTicks.contains(tick) ? 'checked' : ''}
+                                    aria-label="<c:out value="${st.name} · ${ui:local(t, tr.name)}"/>"></label></td>
+                        </c:forEach>
+                    </tr>
+                </c:if>
+            </c:forEach>
+            </tbody>
+        </table>
+        </div>
+        <p><button type="submit" class="button"><c:out value="${t['common.save']}"/></button></p>
+    </form>
+</c:if>
 
 <%@ include file="/WEB-INF/jspf/bottom.jspf" %>

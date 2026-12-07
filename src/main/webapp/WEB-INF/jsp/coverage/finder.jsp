@@ -15,7 +15,7 @@
 <c:set var="bodyClass" value="fit-screen wide"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1 class="cov-title"><c:out value="${t['nav.coverage']}"/></h1>
+<h1 class="cov-title"><ic:icon name="user-search"/><c:out value="${t['nav.coverage']}"/></h1>
 
 <form method="get" action="<c:url value='/coverage'/>" class="cov-head" data-auto-submit>
     <label for="line"><c:out value="${t['coverage.lineLabel']}"/></label>

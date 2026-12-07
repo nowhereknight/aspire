@@ -34,6 +34,8 @@ public class DriversServlet extends BaseServlet {
         }
         try {
             req.setAttribute("d", new DriverService(dataSource()).admin());
+            // Sun / moon per shift (owner's picture, 2026-12-07).
+            req.setAttribute("night", new com.ajinusa.aspire.service.ShiftService(dataSource()).nightMap());
         } catch (SQLException e) {
             throw new ServletException(e);
         }

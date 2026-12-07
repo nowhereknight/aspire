@@ -1,0 +1,40 @@
+<%-- The training type form (owner, 2026-12-05), in a pop-up: new (tf empty) or edit (tf = the
+     training). Training Manager or ADMIN. "tfp" = prefix for the ids when the
+     page has several of these forms (one Edit pop-up per row of the list). --%>
+<form method="post" action="<c:url value='/trainings'/>" class="form">
+    <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+    <input type="hidden" name="action" value="save">
+    <c:if test="${not empty tf}"><input type="hidden" name="id" value="<c:out value='${tf.trainingId}'/>"></c:if>
+    <label for="${tfp}tf-name"><c:out value="${t['training.nameEn']}"/></label>
+    <input id="${tfp}tf-name" name="name" type="text" maxlength="100" required value="<c:out value='${tf.nameEn}'/>">
+    <label for="${tfp}tf-name-es"><c:out value="${t['training.nameEs']}"/></label>
+    <input id="${tfp}tf-name-es" name="nameEs" type="text" maxlength="100" value="<c:out value='${tf.nameEs}'/>">
+    <label for="${tfp}tf-name-ko"><c:out value="${t['training.nameKo']}"/></label>
+    <input id="${tfp}tf-name-ko" name="nameKo" type="text" maxlength="100" value="<c:out value='${tf.nameKo}'/>">
+    <label for="${tfp}tf-desc"><c:out value="${t['training.description']}"/></label>
+    <textarea id="${tfp}tf-desc" name="description" rows="3" maxlength="1000"><c:out value="${tf.description}"/></textarea>
+    <label for="${tfp}tf-valid"><c:out value="${t['training.validity']}"/></label>
+    <input id="${tfp}tf-valid" name="validityMonths" type="number" min="1" max="120" inputmode="numeric"
+           value="<c:out value='${tf.validityMonths}'/>">
+    <p class="hint"><c:out value="${t['training.validityHint']}"/></p>
+    <label for="${tfp}tf-pass"><c:out value="${t['training.passing']}"/></label>
+    <input id="${tfp}tf-pass" name="passingScore" type="number" min="0" max="100" step="0.5" inputmode="decimal"
+           value="<c:out value='${tf.passingScoreText}'/>">
+    <p class="hint"><c:out value="${t['training.passingHint']}"/></p>
+    <label for="${tfp}tf-approver"><c:out value="${t['training.approver']}"/></label>
+    <select id="${tfp}tf-approver" name="approverRole" required>
+        <c:forEach items="${approvers}" var="a">
+            <option value="${a}" ${(empty tf ? 'NONE' : tf.approverRole) == a ? 'selected' : ''}><c:out value="${t['training.approver.'.concat(a)]}"/></option>
+        </c:forEach>
+    </select>
+    <label class="check"><input type="checkbox" name="driver" value="Y" ${tf.driver ? 'checked' : ''}>
+        <c:out value="${t['training.forDrivers']}"/></label>
+    <c:if test="${not empty tf}">
+        <label class="check"><input type="checkbox" name="active" value="Y" ${tf.active ? 'checked' : ''}>
+            <c:out value="${t['training.activeBox']}"/></label>
+    </c:if>
+    <div class="certify-actions">
+        <button type="submit" class="button"><c:out value="${t['common.save']}"/></button>
+        <button type="submit" class="button secondary" formmethod="dialog" formnovalidate><c:out value="${t['common.cancel']}"/></button>
+    </div>
+</form>

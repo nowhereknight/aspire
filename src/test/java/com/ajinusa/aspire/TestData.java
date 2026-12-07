@@ -79,6 +79,21 @@ public final class TestData {
         return Integer.parseInt(one(ds, sql, params));
     }
 
+    /**
+     * Gives a person a valid (ACTIVE, never expiring) certificate of a training (2026-12-05),
+     * recorded by {@code recorderId}; e.g. "FORKLIFT" so a driver can be placed on rosters.
+     */
+    public static void trainingCert(DataSource ds, long employeeId, String trainingCode, long recorderId)
+            throws SQLException {
+        exec(ds, "INSERT INTO signature (employee_id, signed_at, image_png) VALUES (?, CURRENT_TIMESTAMP, ?)",
+                recorderId, new byte[] {1});
+        String sig = one(ds, "SELECT MAX(signature_id) FROM signature WHERE employee_id = ?", recorderId);
+        exec(ds, "INSERT INTO training_cert (training_id, employee_id, trained_on, status, recorded_by, "
+                + "recorded_at, recorder_signature_id) SELECT training_id, ?, DATE '2026-01-01', 'ACTIVE', ?, "
+                + "CURRENT_TIMESTAMP, ? FROM training WHERE code = ?",
+                employeeId, recorderId, Long.parseLong(sig), trainingCode);
+    }
+
     /** A drawn signature as the signature box sends it ("data:image/png;base64,..."). */
     public static String signature() {
         java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(600, 200,

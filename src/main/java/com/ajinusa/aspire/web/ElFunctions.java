@@ -113,6 +113,25 @@ public final class ElFunctions {
         }
     }
 
+    /**
+     * An ISO date "yyyy-MM-dd" in the page's language with the date pattern of a message key
+     * (e.g. plan.cal.monthTitle = "MMMM yyyy" -> "December 2026", plan.cal.dow = "EEE" -> "Sun").
+     */
+    public static String datePattern(Messages t, String isoDate, String patternKey) {
+        if (isoDate == null) {
+            return "";
+        }
+        try {
+            java.time.LocalDate d = java.time.LocalDate.parse(isoDate);
+            String lang = lang(t);
+            java.util.Locale locale = I18n.ES.equals(lang) ? java.util.Locale.forLanguageTag("es")
+                    : I18n.KO.equals(lang) ? java.util.Locale.KOREAN : java.util.Locale.US;
+            return d.format(java.time.format.DateTimeFormatter.ofPattern(I18n.format(lang, patternKey), locale));
+        } catch (java.time.format.DateTimeParseException | IllegalArgumentException e) {
+            return isoDate;
+        }
+    }
+
     private static String lang(Messages t) {
         return t == null ? I18n.EN : t.getLang();
     }

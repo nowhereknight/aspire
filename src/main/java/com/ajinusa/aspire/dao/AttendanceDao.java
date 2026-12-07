@@ -21,13 +21,15 @@ public class AttendanceDao {
     /** An active operator of the shift (or with no shift) on no roster that date + shift. */
     public static final class Unplaced {
         private final long employeeId;
+        private final String associateId;
         private final String name;
         private final String department;
         private final String mark;
         private final String clockIn;
 
-        Unplaced(long employeeId, String name, String department, String mark, String clockIn) {
+        Unplaced(long employeeId, String associateId, String name, String department, String mark, String clockIn) {
             this.employeeId = employeeId;
+            this.associateId = associateId;
             this.name = name;
             this.department = department;
             this.mark = mark;
@@ -35,6 +37,8 @@ public class AttendanceDao {
         }
 
         public long getEmployeeId() { return employeeId; }
+        /** ADP Associate ID: for the search box only (no IDs shown on floor screens). */
+        public String getAssociateId() { return associateId; }
         public String getName() { return name; }
         public String getDepartment() { return department; }
         /** PRESENT, ABSENT, or null = not marked yet. */
@@ -53,7 +57,7 @@ public class AttendanceDao {
         Map<Long, String> punches = new PunchDao().firstPunches(conn, workDate, shift);
         List<Unplaced> out = new ArrayList<Unplaced>();
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT e.employee_id, " + NameColumns.lastFirst("e") + ", e.department, m.attendance "
+                "SELECT e.employee_id, e.associate_id, " + NameColumns.lastFirst("e") + ", e.department, m.attendance "
                 + "FROM employee e LEFT JOIN attendance_mark m ON m.employee_id = e.employee_id "
                 + "AND m.work_date = ? AND m.shift_code = ? "
                 + "WHERE e.status = 'ACTIVE' AND e.role_code = 'OPERATOR' "
@@ -74,7 +78,7 @@ public class AttendanceDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     long id = rs.getLong(1);
-                    out.add(new Unplaced(id, rs.getString(2), rs.getString(3), rs.getString(4), punches.get(id)));
+                    out.add(new Unplaced(id, rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), punches.get(id)));
                 }
             }
         }
@@ -159,6 +163,16 @@ public class AttendanceDao {
             ps.setNull(i, java.sql.Types.NUMERIC);
         } else {
             ps.setLong(i, v);
+        }
+    }
+
+    /** The employee's department as ADP gives it (Home Department Description), or null. */
+    public String department(Connection conn, long employeeId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT department FROM employee WHERE employee_id = ?")) {
+            ps.setLong(1, employeeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
         }
     }
 }

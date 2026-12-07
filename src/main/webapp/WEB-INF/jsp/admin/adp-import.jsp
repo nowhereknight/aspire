@@ -9,7 +9,7 @@
 <c:set var="pageTitle" value="${t['adp.title']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 
-<h1><c:out value="${t['adp.title']}"/></h1>
+<h1><ic:icon name="sheet"/><c:out value="${t['adp.title']}"/></h1>
 <p class="lead"><c:out value="${t['adp.intro']}"/></p>
 <ul class="hint-list">
     <li><c:out value="${ui:fmt1(t, 'adp.columns', columns)}"/></li>

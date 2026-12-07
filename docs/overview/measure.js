@@ -1,0 +1,1 @@
+document.body.setAttribute('data-page-height',Math.ceil(document.documentElement.scrollHeight));

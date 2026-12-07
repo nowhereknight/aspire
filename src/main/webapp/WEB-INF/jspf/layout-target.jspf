@@ -5,7 +5,7 @@
     <c:otherwise><span class="badge green"><c:out value="${lsp.shape ? t['layout.markedShape'] : t['layout.marked']}"/></span></c:otherwise>
 </c:choose></td>
 <td class="actions">
-    <button type="button" class="button small secondary" data-mark-id="${layTargetId}" data-mark-name="<c:out value='${layTargetName}'/>">
+    <button type="button" class="button small secondary layout-mark" data-mark-id="${layTargetId}" data-mark-name="<c:out value='${layTargetName}'/>">
         <c:out value="${empty lsp ? t['layout.mark'] : t['layout.move']}"/></button>
     <c:if test="${not empty lsp}">
         <form method="post" action="<c:url value='/admin/layout'/>" class="inline">
@@ -13,7 +13,7 @@
             <input type="hidden" name="action" value="removeSpot">
             <input type="hidden" name="${layOwnerName}" value="<c:out value='${layOwnerId}'/>">
             <input type="hidden" name="${layArea ? 'target' : 'station'}" value="${layTargetId}">
-            <button type="submit" class="button small secondary"><c:out value="${t['layout.removeBox']}"/></button>
+            <%-- Quiet text button (owner's design, 2026-12-05). --%><button type="submit" class="text-button"><c:out value="${t['layout.removeBox']}"/></button>
         </form>
     </c:if>
 </td>

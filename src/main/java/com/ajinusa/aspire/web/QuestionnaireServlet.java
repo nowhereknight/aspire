@@ -40,9 +40,11 @@ public class QuestionnaireServlet extends BaseServlet {
         EvaluationService service = new EvaluationService(dataSource());
         try {
             Questionnaire q = service.one(rosterId, employeeId, sectionId);
-            RosterDay day = new RosterService(dataSource()).rosterDay(rosterId);
+            RosterService rosters = new RosterService(dataSource());
+            RosterDay day = rosters.rosterDay(rosterId);
             req.setAttribute("q", q);
             req.setAttribute("day", day);
+            req.setAttribute("shifts", rosters.shifts()); // shift name on the person card
             req.setAttribute("levels", service.levels());
             req.setAttribute("items", EvaluationService.ITEMS);
             req.setAttribute("ratings", EvaluationService.RATINGS);
