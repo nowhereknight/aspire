@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.Reader;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -261,17 +260,41 @@ public class PunchImportService {
             perShift.put(key, n == null ? 1 : n + 1);
         }
 
-        Timestamp stamp = auditDao.now();
+        RosterService rosters = new RosterService(dataSource, clock);
         for (Map.Entry<String, Window> e : touched.entrySet()) {
-            int[] changed = punchDao.applyToRosters(conn, e.getValue().workDate, e.getValue().shift, stamp);
-            // Forklift drivers on the rosters too (owner, 2026-12-04).
-            new com.ajinusa.aspire.dao.DriverDao().applyPunches(conn, e.getValue().workDate, e.getValue().shift,
-                    stamp);
+            int[] changed = applyToMarks(conn, rosters, e.getValue().workDate, e.getValue().shift);
             run.present += changed[0];
             run.absent += changed[1];
             run.shifts.add(e.getKey() + ": " + punchDao.count(conn, e.getValue().workDate, e.getValue().shift)
                     + " clocked in (" + perShift.get(e.getKey()) + " rows in this file)");
         }
+    }
+
+    /**
+     * After an import (owner, 2026-12-10: attendance is ONE mark per person per day): everyone
+     * who clocked in for this work date + shift is marked PRESENT, and everyone on a roster
+     * (sections or forklift) who did not is marked ABSENT ("No clock-in"); source PUNCH. A mark
+     * a TL / SV made by hand (MANUAL) is never changed. Returns {present, absent} marks changed.
+     */
+    private int[] applyToMarks(Connection conn, RosterService rosters, LocalDate workDate, String shift)
+            throws SQLException {
+        com.ajinusa.aspire.dao.AttendanceDao marks = new com.ajinusa.aspire.dao.AttendanceDao();
+        Map<Long, String[]> before = marks.marks(conn, workDate, shift);
+        java.util.Set<Long> punched = punchDao.firstPunches(conn, workDate, shift).keySet();
+        java.util.Set<Long> people = new java.util.LinkedHashSet<Long>(punched);
+        people.addAll(marks.onAnyRoster(conn, workDate, shift));
+        int[] out = new int[2];
+        for (Long id : people) {
+            String[] b = before.get(id);
+            if (b != null && "MANUAL".equals(b[1])) {
+                continue; // the TL's own mark wins
+            }
+            String want = punched.contains(id) ? "PRESENT" : "ABSENT";
+            if (rosters.markPlant(conn, null, workDate, shift, id, want, "PUNCH", null)) {
+                out["PRESENT".equals(want) ? 0 : 1]++;
+            }
+        }
+        return out;
     }
 
     /** The clock-in moment: the row's date, or the latest such time at or before now. */

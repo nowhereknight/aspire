@@ -24,12 +24,12 @@ import com.ajinusa.aspire.util.UserException;
  * Attendance list (owner, 2026-12-05; no ADP API for now): a TL or SV (ADMIN: every line)
  * sees, for the shift running now, the people on the rosters of the lines they run and marks
  * each one present or absent with one tap; then they shuffle manpower on the rosters.
- * People of the shift's assembly department (AM Assembly = day, PM Assembly = night) on no\n * roster yet are listed too: their mark is kept in attendance_mark
- * and goes with them when they are placed (RosterDao.insertEntry).
+ * People of the shift's assembly department (AM Assembly = day, PM Assembly = night) on no\n * roster yet are listed too (same mark, kept when they are placed).
  *
- * Marks of people on a roster use the roster's own rule (RosterService.setAttendance: all
- * their regular slots on that roster; present on one line = absent on their other rosters
- * from now; audited after confirmation or over a clock-in).
+ * Since 2026-12-10 (owner) attendance is ONE mark per person per day (attendance_mark,
+ * RosterService.markPlant): each person is listed once, whatever rosters they are on, and
+ * marking them sets that one mark. Where they work is the rosters' business ("Confirm roster ·
+ * Start line" puts the people present on it to work there).
  */
 public class AttendanceService {
 
@@ -185,12 +185,17 @@ public class AttendanceService {
          * one row each, sorted by name (the page can sort by other columns).
          */
         public List<Person> getPeople() {
-            List<Person> all = new ArrayList<Person>();
+            // Each person ONCE (owner, 2026-12-10: attendance is one mark per person per day;
+            // someone on two rosters, or driving and on a section, was listed and marked twice).
+            Map<Long, Person> all = new LinkedHashMap<Long, Person>();
             for (LineList l : lines) {
-                all.addAll(l.getPeople());
+                for (Person p : l.getPeople()) {
+                    all.putIfAbsent(p.getEmployeeId(), p);
+                }
             }
-            all.sort(java.util.Comparator.comparing((Person p) -> p.getName().toLowerCase(java.util.Locale.ROOT)));
-            return all;
+            List<Person> out = new ArrayList<Person>(all.values());
+            out.sort(java.util.Comparator.comparing((Person p) -> p.getName().toLowerCase(java.util.Locale.ROOT)));
+            return out;
         }
 
         /** The rosters with nobody to mark (not started, won’t start now, or nobody placed). */
@@ -240,20 +245,16 @@ public class AttendanceService {
         /** Active operators of the shift on no roster yet. */
         public List<AttendanceDao.Unplaced> getUnplaced() { return unplaced; }
 
-        /** People on the rosters of the list. */
+        /** People on the rosters of the list (each once). */
         public int getTotal() {
-            int n = 0;
-            for (LineList l : lines) {
-                n += l.getPeople().size();
-            }
-            return n;
+            return getPeople().size();
         }
 
         /** Of them, marked present or absent (not pending). */
         public int getMarked() {
             int n = 0;
-            for (LineList l : lines) {
-                n += l.getPresentCount() + l.getAbsentCount();
+            for (Person p : getPeople()) {
+                n += p.isPending() ? 0 : 1;
             }
             return n;
         }
@@ -293,8 +294,8 @@ public class AttendanceService {
         /** Home card: people marked absent plus the empty rosters' places. */
         public int getHomeAbsent() {
             int n = getEmptyPlaces();
-            for (LineList l : lines) {
-                n += l.getAbsentCount();
+            for (Person p : getPeople()) {
+                n += p.isAbsent() ? 1 : 0;
             }
             return n;
         }
@@ -323,8 +324,8 @@ public class AttendanceService {
 
         public int getPresent() {
             int n = 0;
-            for (LineList l : lines) {
-                n += l.getPresentCount();
+            for (Person p : getPeople()) {
+                n += p.isPresent() ? 1 : 0;
             }
             return n;
         }
@@ -357,8 +358,10 @@ public class AttendanceService {
         LocalDate date = now.getWorkDate();
         String shift = now.getShiftCode();
         RosterService rosters = new RosterService(dataSource, clock);
-        // A driver may drive for several lines: listed once (their mark counts on every roster).
-        Map<Long, Person> drivers = new LinkedHashMap<Long, Person>();
+        // Each person ONCE (owner, 2026-12-10): one mark per person per day, whatever rosters
+        // they are on (several lines, a forklift and a section). The same row is shared by every
+        // roster they are on, so each roster's counts still see them.
+        Map<Long, Person> everyone = new LinkedHashMap<Long, Person>();
         for (RosterService.OverviewRow row : rosters.overview(user, date, shift)) {
             if (!row.isCanEdit() || row.isBundled()) {
                 continue; // not this user's, or on another line's roster (roster group)
@@ -385,13 +388,19 @@ public class AttendanceService {
                     if (e.isCover()) {
                         continue;
                     }
-                    Person p = people.get(e.getEmployeeId());
+                    Person p = everyone.get(e.getEmployeeId());
                     if (p == null) {
                         p = new Person(e.getEmployeeId(), e.getName());
                         p.assignmentId = e.getAssignmentId();
                         p.rosterLineId = l.lineId;
-                        people.put(e.getEmployeeId(), p);
+                        everyone.put(e.getEmployeeId(), p);
+                    } else if (p.isDriver() && s.isEditable() && v.isCanEdit()) {
+                        // Also on a section: the roster's own button marks them (same one mark).
+                        p.driver = false;
+                        p.assignmentId = e.getAssignmentId();
+                        p.rosterLineId = l.lineId;
                     }
+                    people.putIfAbsent(e.getEmployeeId(), p);
                     if (!p.sections.contains(s.getLabel())) {
                         p.sections.add(s.getLabel());
                         p.sectionNames.add(s.getSection().getName());
@@ -402,9 +411,10 @@ public class AttendanceService {
                     if (s.getManagerName() != null && !p.leaders.contains(s.getManagerName())) {
                         p.leaders.add(s.getManagerName());
                     }
-                    p.present |= e.isPresent();
-                    p.marked |= !e.isNotMarked();
-                    p.byPunch |= "PUNCH".equals(e.getAttendanceSource());
+                    // The day's ONE mark (not whether they work on this line now).
+                    p.present = e.isPlantPresent();
+                    p.marked = e.getPlant() != null;
+                    p.byPunch = "PUNCH".equals(e.getPlantSource());
                     if (p.clockIn == null) {
                         p.clockIn = e.getClockIn();
                     }
@@ -431,13 +441,15 @@ public class AttendanceService {
             }
             for (com.ajinusa.aspire.model.DriverSpot spot : v.getDrivers()) {
                 for (com.ajinusa.aspire.model.DriverSpot.Row r : spot.getRows()) {
-                    Person p = drivers.get(r.getEmployeeId());
+                    Person p = everyone.get(r.getEmployeeId());
                     if (p == null) {
                         p = new Person(r.getEmployeeId(), r.getName());
                         p.driver = true;
                         p.driverRowId = r.getRowId();
                         p.rosterLineId = l.lineId;
-                        drivers.put(r.getEmployeeId(), p);
+                        everyone.put(r.getEmployeeId(), p);
+                    }
+                    if (!l.people.contains(p)) {
                         l.people.add(p);
                     }
                     if (!p.lines.contains(spot.getLineName())) {
@@ -447,9 +459,9 @@ public class AttendanceService {
                     if (tl != null && !p.leaders.contains(tl)) {
                         p.leaders.add(tl);
                     }
-                    p.present |= r.isPresent();
-                    p.marked |= !r.isNotMarked();
-                    p.byPunch |= "PUNCH".equals(r.getAttendanceSource());
+                    p.present = r.isPresent();
+                    p.marked = !r.isNotMarked();
+                    p.byPunch = "PUNCH".equals(r.getAttendanceSource());
                     p.editable |= spot.isEditable() && v.isCanEdit();
                 }
             }
@@ -483,7 +495,7 @@ public class AttendanceService {
                 continue;
             }
             for (Person p : l.getPeople()) {
-                if (p.isPending() && p.isEditable()) {
+                if (p.isPending() && p.isEditable() && p.rosterLineId == l.lineId) {
                     if (p.isDriver()) {
                         new DriverService(dataSource, clock).setAttendance(user, p.getDriverRowId(), "PRESENT");
                     } else {

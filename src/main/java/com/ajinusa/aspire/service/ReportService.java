@@ -66,14 +66,19 @@ public class ReportService {
         private boolean expiringSoon;
         private String pendingLevel;       // assessment waiting for approval (null = none)
         private LocalDate expiresOn;
+        private List<com.ajinusa.aspire.util.LocalText> missingTrainings = java.util.Collections.emptyList();
 
         public String getLevelCode() { return levelCode; }
         public boolean isExpired() { return expired; }
         public boolean isExpiringSoon() { return expiringSoon; }
         public String getPendingLevel() { return pendingLevel; }
         public String getExpiresOnText() { return expiresOn == null ? "" : expiresOn.toString(); }
-        /** Counts as qualified now: ACTIVE, U or O, not expired. */
-        public boolean isQualified() { return levelCode != null && qualifiedLevel && !expired; }
+        /** Trainings the section's stations need that the person lacks today (owner, 2026-12-10). */
+        public List<com.ajinusa.aspire.util.LocalText> getMissingTrainings() { return missingTrainings; }
+        /** U or O, not expired, but missing a required training: shown, not counted. */
+        public boolean isUntrained() { return levelCode != null && qualifiedLevel && !expired && !missingTrainings.isEmpty(); }
+        /** Counts as qualified now: ACTIVE, U or O, not expired, holding the section's trainings. */
+        public boolean isQualified() { return levelCode != null && qualifiedLevel && !expired && missingTrainings.isEmpty(); }
     }
 
     /** One person (row). */
@@ -123,8 +128,13 @@ public class ReportService {
         public SectionRow getSection() { return section; }
         public String getLineName() { return lineName; }
         public int getQualifiedCount() { return qualifiedCount; }
-        /** A critical section with fewer qualified people than its minimum. */
-        public boolean isBelowMinimum() { return section.isCritical() && qualifiedCount < section.getMinQualified(); }
+        private List<com.ajinusa.aspire.util.LocalText> trainings = java.util.Collections.emptyList();
+        /** Trainings the section's stations need (owner, 2026-12-10). */
+        public List<com.ajinusa.aspire.util.LocalText> getTrainings() { return trainings; }
+        /** Has a minimum to meet: critical, or needing trainings (works like a critical one). */
+        public boolean isHasMinimum() { return section.isCritical() || !trainings.isEmpty(); }
+        /** A critical (or training) section with fewer qualified people than its minimum. */
+        public boolean isBelowMinimum() { return isHasMinimum() && qualifiedCount < section.getMinQualified(); }
     }
 
     /** A line's columns side by side (header row above the section names). */
@@ -242,8 +252,15 @@ public class ReportService {
                     cell.expiringSoon = !cell.expired && mc.expiresOn != null && !mc.expiresOn.isAfter(soon);
                 }
             }
+            // Trainings the stations need (owner, 2026-12-10): a U/O without them is shown but not counted.
+            com.ajinusa.aspire.dao.TrainingDao.Needs needs =
+                    new com.ajinusa.aspire.dao.TrainingDao().needs(conn, columnOf.keySet(), today);
+            for (Column c : m.columns) {
+                c.trainings = needs.needed(c.section.getSectionId());
+            }
             for (Row row : rows.values()) {
                 for (Map.Entry<Long, Cell> e : row.cells.entrySet()) {
+                    e.getValue().missingTrainings = needs.missing(e.getKey(), row.employeeId);
                     if (e.getValue().isQualified()) {
                         columnOf.get(e.getKey()).qualifiedCount++;
                     }
@@ -371,11 +388,19 @@ public class ReportService {
 
     // ================================================================ days worked
 
-    /** Days a worker worked per section in the last DAYS_WORKED_MONTHS months (most first). */
+    /**
+     * Days a worker worked per section in the last DAYS_WORKED_MONTHS months, and days they
+     * drove a forklift per line (owner, 2026-12-10); most days first.
+     */
     public List<ReportDao.DaysWorked> daysWorked(long employeeId) throws SQLException {
         LocalDate today = LocalDate.now(clock);
         try (Connection conn = dataSource.getConnection()) {
-            return dao.daysWorked(conn, employeeId, today.minusMonths(DAYS_WORKED_MONTHS), today);
+            LocalDate from = today.minusMonths(DAYS_WORKED_MONTHS);
+            List<ReportDao.DaysWorked> out = new ArrayList<ReportDao.DaysWorked>(dao.daysWorked(conn, employeeId, from, today));
+            out.addAll(dao.daysDriven(conn, employeeId, from, today));
+            out.sort((a, b) -> b.days != a.days ? Integer.compare(b.days, a.days)
+                    : a.lineName.compareToIgnoreCase(b.lineName));
+            return out;
         }
     }
 }

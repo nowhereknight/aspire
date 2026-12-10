@@ -163,14 +163,19 @@ public class RosterServlet extends BaseServlet {
                         : people > 0 ? Msg.of("roster.notRunningSetPeople", people) : Msg.of("roster.notRunningSet"));
             } else if ("stop".equals(action)) {
                 // Line stopped from a time (owner, 2026-12-04): nothing checked until it restarts.
-                service.stopLine(user(req), required(longParam(req, "roster")), req.getParameter("at"));
-                Flash.set(req, Msg.of("roster.stoppedSet"));
+                // "Now" or "Future time" (owner, 2026-12-10): running until a future time.
+                boolean later = "later".equals(req.getParameter("when"));
+                service.stopLine(user(req), required(longParam(req, "roster")), later ? req.getParameter("at") : null, later);
+                Flash.set(req, later ? Msg.of("roster.stopPlannedSet") : Msg.of("roster.stoppedSet"));
             } else if ("restart".equals(action)) {
+                // Also "Cancel the planned stop": restarting at or before the stop time undoes it.
+                boolean cancel = "1".equals(req.getParameter("cancelPlanned"));
                 service.restartLine(user(req), required(longParam(req, "roster")), req.getParameter("at"));
-                Flash.set(req, Msg.of("roster.restartedSet"));
+                Flash.set(req, Msg.of(cancel ? "roster.stopCancelled" : "roster.restartedSet"));
             } else if ("runs".equals(action)) {
                 RosterService.StartResult r = service.runsAfterAll(user(req), required(longParam(req, "roster")));
-                Flash.set(req, !r.isCopiedFromEarlier() ? Msg.of("roster.runsEmpty")
+                Flash.set(req, r.getKept() > 0 ? Msg.of("roster.runsKept", r.getKept())
+                        : !r.isCopiedFromEarlier() ? Msg.of("roster.runsEmpty")
                         : Msg.of("roster.runsCopied", r.getCopied()));
             } else if ("plan".equals(action)) {
                 anchor = planAll(req, service);
@@ -192,9 +197,23 @@ public class RosterServlet extends BaseServlet {
             } else if ("closeCertify".equals(action)) {
                 // "Close, assess later" in the pop-up: the rows keep their Assess button.
                 req.getSession().removeAttribute(CERTIFY_KEY);
+            } else if ("workHere".equals(action)) {
+                // "Working here" (owner, 2026-12-10): a present person works on this line from now.
+                anchor = "#entry-" + longParam(req, "assignment");
+                service.workHere(user(req), required(longParam(req, "assignment")));
+                Flash.set(req, Msg.of("roster.workingHere"));
+            } else if ("confirm".equals(action)) {
+                // "Confirm roster · Start line" (owner, 2026-12-10): back to the roster list, as
+                // after confirming before (owner, 2026-12-04). A refusal stays on the roster.
+                // accept=1: the person saw the empty / absent spots and said OK (owner, 2026-12-10).
+                String name = service.confirm(user(req), required(longParam(req, "roster")),
+                        "1".equals(req.getParameter("accept")));
+                req.getSession().removeAttribute(CERTIFY_KEY);
+                Flash.set(req, Msg.of("roster.confirmedList", name));
+                redirect(req, resp, "/roster?date=" + date + "&shift=" + java.net.URLEncoder.encode(
+                        shift == null ? "" : shift, "UTF-8"));
+                return;
             } else {
-                // "confirm" is gone (owner, 2026-12-05): a roster is complete by itself once every
-                // place is filled and everyone is marked (RosterService.recordDone).
                 throw new UserException("error.invalidInput");
             }
         } catch (UserException e) {

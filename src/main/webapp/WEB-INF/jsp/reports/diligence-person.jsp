@@ -82,8 +82,15 @@
                     <tr>
                         <td><c:out value="${x.dateText}"/> &middot; <c:out value="${ui:local(t, shiftNames[x.shiftCode])}"/></td>
                         <td><a href="<c:url value='/roster/line'><c:param name='line' value='${x.lineId}'/><c:param name='date' value='${x.dateText}'/><c:param name='shift' value='${x.shiftCode}'/></c:url>"><c:out value="${x.lineName}"/></a></td>
-                        <td><c:out value="${x.sectionLabel}"/></td>
                         <td><c:choose>
+                            <c:when test="${x.driver}"><span class="att-driver"><ic:icon name="truck"/><c:out value="${t['attendance.driverRole']}"/></span>
+                                <c:if test="${x.sectionLabel != x.lineName}"> &middot; <c:out value="${x.sectionLabel}"/></c:if></c:when>
+                            <c:otherwise><c:out value="${x.sectionLabel}"/></c:otherwise>
+                        </c:choose></td>
+                        <td><c:choose>
+                            <%-- No forklift driver present at some time (owner, 2026-12-10). --%>
+                            <c:when test="${x.driver}"><span class="badge red"><c:out value="${t['diligence.gap.driver']}"/></span>
+                                <c:forEach items="${x.times}" var="tm" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:ampm(t, tm.fromText)}"/>&ndash;<c:out value="${ui:ampm(t, tm.toText)}"/></c:forEach></c:when>
                             <c:when test="${x.emptySpot}"><span class="badge red"><c:out value="${t['diligence.gap.empty']}"/></span>
                                 <c:forEach items="${x.times}" var="tm" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:ampm(t, tm.fromText)}"/>&ndash;<c:out value="${ui:ampm(t, tm.toText)}"/></c:forEach></c:when>
                             <c:when test="${x.unqualified}"><span class="badge red"><c:out value="${t['diligence.gap.unqualified']}"/></span>

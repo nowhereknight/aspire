@@ -117,7 +117,11 @@
                     <td><c:out value="${ui:ampm(t, c.assessedAtText)}"/></td>
                     <td><a href="<c:url value='/certs/worker'><c:param name='id' value='${c.employeeId}'/></c:url>"><c:out value="${c.associateId}"/> &middot; <c:out value="${c.employeeName}"/></a></td>
                     <td><c:out value="${c.lineName}"/></td>
-                    <td><c:out value="${c.sectionName}"/><c:if test="${not empty c.sectionStations}"> <span class="stations">(<c:out value="${c.sectionStations}"/>)</span></c:if></td>
+                    <td><c:out value="${c.sectionName}"/><c:if test="${not empty c.sectionStations}"> <span class="stations">(<c:out value="${c.sectionStations}"/>)</span></c:if>
+                        <%-- Where on the line (owner, 2026-12-10): the line picture, section highlighted. --%>
+                        <c:if test="${not empty sectionLayouts[c.sectionId]}">
+                            <button type="button" class="text-button cert-layout-open" data-open-dialog="cert-lay-${c.sectionId}"><ic:icon name="map"/><c:out value="${t['certs.showLayout']}"/></button>
+                        </c:if></td>
                     <td><strong><c:out value="${c.levelCode}"/></strong> &middot; <c:out value="${ui:local(t, c.levelName)}"/></td>
                     <td><c:out value="${c.assessedByName}"/></td>
                     <td>
@@ -133,6 +137,26 @@
         </table>
         </div>
         <%@ include file="/WEB-INF/jspf/pager.jspf" %>
+
+        <%-- One pop-up per section of this batch with its line picture (owner, 2026-12-10). --%>
+        <c:if test="${not empty sectionLayouts}">
+            <c:forEach items="${sectionLayouts}" var="sl">
+                <c:set var="slRow" value="${null}"/>
+                <c:forEach items="${pending}" var="c"><c:if test="${c.sectionId == sl.key and empty slRow}"><c:set var="slRow" value="${c}"/></c:if></c:forEach>
+                <dialog class="popup cert-layout-dialog cert-layout" id="cert-lay-${sl.key}" aria-labelledby="cert-lay-title-${sl.key}">
+                    <h2 id="cert-lay-title-${sl.key}"><ic:icon name="map"/><c:out value="${slRow.lineName}"/> &middot; <c:out value="${slRow.sectionName}"/></h2>
+                    <p class="cert-layout-note"><c:out value="${ui:fmt1(t, 'certs.whereOnLineHint', slRow.sectionName)}"/></p>
+                    <c:set var="lay" value="${sl.value}"/><c:set var="layEdit" value="${false}"/><c:set var="layMark" value="${sl.key}"/>
+                    <%@ include file="/WEB-INF/jspf/layout-map.jspf" %>
+                    <form method="dialog" class="certify-actions">
+                        <button type="submit" class="button secondary"><c:out value="${t['common.close']}"/></button>
+                    </form>
+                </dialog>
+            </c:forEach>
+            <c:remove var="layMark"/>
+            <script src="<c:url value='/js/layout-map.js'/>" defer></script>
+            <script src="<c:url value='/js/open-dialog.js'/>" defer></script>
+        </c:if>
 
         <%-- One signature for every ticked row. --%>
         <c:if test="${tickable > 0}">

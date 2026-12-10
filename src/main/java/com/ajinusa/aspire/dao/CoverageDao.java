@@ -93,10 +93,13 @@ public class CoverageDao {
                 "SELECT a.employee_id, l.name, s.name, "
                 + "CASE WHEN EXISTS (SELECT 1 FROM station t WHERE t.section_id = s.section_id "
                 + "  AND t.active_yn = 'Y' AND t.critical_yn = 'Y') THEN 'Y' ELSE 'N' END, "
-                + "a.attendance, s.section_id "
+                // At work = the person's ONE mark of the day is PRESENT (owner, 2026-12-10).
+                + "COALESCE((SELECT m.attendance FROM attendance_mark m WHERE m.employee_id = a.employee_id "
+                + "  AND m.work_date = a.work_date AND m.shift_code = a.shift_code), 'ABSENT'), s.section_id "
                 + "FROM roster_assignment a JOIN section s ON s.section_id = a.section_id "
                 + "JOIN line l ON l.line_id = s.line_id "
                 + "WHERE a.work_date = ? AND a.shift_code = ? AND a.kind = 'REGULAR' "
+                + "AND " + AttendanceDao.RUNNING.replace("#", "a") + " "   // paused rosters keep people: not placed
                 + "ORDER BY a.slot_start")) {
             ps.setDate(1, Date.valueOf(date));
             ps.setString(2, shift);
@@ -175,8 +178,12 @@ public class CoverageDao {
                 + "(SELECT LISTAGG(t.name, ', ') WITHIN GROUP (ORDER BY t.sort_order, t.name) "
                 + "   FROM station t WHERE t.section_id = s.section_id AND t.active_yn = 'Y') "
                 + "FROM section s JOIN line l ON l.line_id = s.line_id "
-                + "WHERE s.active_yn = 'Y' AND l.active_yn = 'Y' AND EXISTS (SELECT 1 FROM station t "
+                + "WHERE s.active_yn = 'Y' AND l.active_yn = 'Y' AND (EXISTS (SELECT 1 FROM station t "
                 + "  WHERE t.section_id = s.section_id AND t.active_yn = 'Y' AND t.critical_yn = 'Y') "
+                // A section whose stations need a training works like a critical one (owner, 2026-12-10).
+                + "  OR EXISTS (SELECT 1 FROM station t JOIN station_training x ON x.station_id = t.station_id "
+                + "  JOIN training g ON g.training_id = x.training_id "
+                + "  WHERE t.section_id = s.section_id AND t.active_yn = 'Y' AND g.active_yn = 'Y')) "
                 + "ORDER BY l.name, s.name")) {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -193,6 +200,58 @@ public class CoverageDao {
      * section + employee shift: key "sectionId:SHIFT" (shift "" = no shift on record) ->
      * {count, of which expiring on or before 'soon'}.
      */
+    /**
+     * The qualified people of some sections one by one (for sections needing trainings, owner
+     * 2026-12-10: only those holding the trainings count): {sectionId, employeeId} with the shift
+     * ("" = none) and expiry, same rules as qualifiedCounts.
+     */
+    public static final class QualifiedPerson {
+        public final long sectionId;
+        public final long employeeId;
+        public final String shift;
+        public final LocalDate expiresOn;
+
+        QualifiedPerson(long sectionId, long employeeId, String shift, LocalDate expiresOn) {
+            this.sectionId = sectionId;
+            this.employeeId = employeeId;
+            this.shift = shift;
+            this.expiresOn = expiresOn;
+        }
+    }
+
+    public List<QualifiedPerson> qualifiedPeople(Connection conn, LocalDate today, java.util.Collection<Long> sectionIds)
+            throws SQLException {
+        List<QualifiedPerson> out = new ArrayList<QualifiedPerson>();
+        if (sectionIds.isEmpty()) {
+            return out;
+        }
+        StringBuilder marks = new StringBuilder();
+        for (int i = 0; i < sectionIds.size(); i++) {
+            marks.append(i == 0 ? "?" : ", ?");
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT c.section_id, c.employee_id, e.shift_code, c.expires_on "
+                + "FROM certification c JOIN employee e ON e.employee_id = c.employee_id "
+                + "JOIN skill_level k ON k.level_code = c.level_code "
+                + "WHERE c.status = 'ACTIVE' AND e.status = 'ACTIVE' AND k.qualified_yn = 'Y' "
+                + "AND (c.expires_on IS NULL OR c.expires_on >= ?) AND c.section_id IN (" + marks + ")")) {
+            ps.setDate(1, Date.valueOf(today));
+            int i = 2;
+            for (Long id : sectionIds) {
+                ps.setLong(i++, id);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Date d = rs.getDate(4);
+                    String sh = rs.getString(3);
+                    out.add(new QualifiedPerson(rs.getLong(1), rs.getLong(2), sh == null ? "" : sh,
+                            d == null ? null : d.toLocalDate()));
+                }
+            }
+        }
+        return out;
+    }
+
     public Map<String, int[]> qualifiedCounts(Connection conn, LocalDate today, LocalDate soon) throws SQLException {
         Map<String, int[]> out = new HashMap<String, int[]>();
         try (PreparedStatement ps = conn.prepareStatement(

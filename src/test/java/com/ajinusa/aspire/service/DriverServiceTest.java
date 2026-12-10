@@ -179,21 +179,28 @@ class DriverServiceTest {
         assertFalse(drivers.setAttendance(user(tlDay), row(r, d1), "PRESENT")); // nothing changed
         assertFalse(spot(l1).isEmptySpot());
 
-        // No driver placed at all: the roster cannot be confirmed (owner: same as a section).
+        // No driver placed at all: listed as a gap when starting the line (owner, 2026-12-10; not
+        // counted in the percent: 3001 pending = 0 % covered, so it cannot start yet).
         rosters.add(user(tlDay), r, "3001", null, s1);
         drivers.remove(user(tlDay), row(r, d1));
         assertTrue(spot(l1).isUnplaced());
-        assertEquals("roster.driverUnplaced", keyOf(() -> rosters.confirm(user(tlDay), r)));
+        RosterService.Coverage cov = rosters.view(user(tlDay), l1, DAY, "DAY").getCoverage();
+        assertEquals("driver", cov.getGapList().get(cov.getGapList().size() - 1)[1]);
+        assertEquals("roster.coverageTooLow", keyOf(() -> rosters.confirm(user(tlDay), r)));
         // "Place <driver>" puts them back; doing it twice changes nothing.
         assertTrue(drivers.placeAssigned(user(tlDay), r, l1));
         assertFalse(drivers.placeAssigned(user(tlDay), r, l1));
+        assertFalse(spot(l1).isEmptySpot());            // the driver's daily mark stayed (owner, 2026-12-10)
+        assertEquals("roster.coverageTooLow", keyOf(() -> rosters.confirm(user(tlDay), r)));  // 3001 pending
+        TestData.present(ds, "roster_id = ?", r);
         rosters.confirm(user(tlDay), r);
 
-        // Not running that day: the driver goes off too.
+        // Not running that day: the driver stays on the paused roster (owner, 2026-12-10: only
+        // "Clear roster" empties a roster).
         long r2 = rosters.start(user(admin), l2, DAY, "DAY").getRosterId();
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_driver WHERE roster_id = ?", r2));
         rosters.markNotRunning(user(admin), l2, DAY, "DAY");
-        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_driver WHERE roster_id = ?", r2));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_driver WHERE roster_id = ?", r2));
     }
 
     @Test

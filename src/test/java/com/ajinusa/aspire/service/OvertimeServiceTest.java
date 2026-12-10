@@ -135,8 +135,7 @@ class OvertimeServiceTest {
         long r = rosters.start(user(tlDay), l1, D, "DAY").getRosterId();
         rosters.add(user(tlDay), r, "3001", null, s1);
         rosters.add(user(tlDay), r, "3002", null, s2);
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                + "WHERE roster_id = ?", r);
+        TestData.present(ds, "roster_id = ?", r);
         return r;
     }
 

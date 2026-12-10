@@ -19,7 +19,11 @@
                 <c:forEach items="${daysWorked}" var="dw">
                     <tr>
                         <td><c:out value="${dw.lineName}"/></td>
-                        <td><c:out value="${dw.sectionName}"/></td>
+                        <td><c:choose>
+                            <%-- Forklift driving for the line (owner, 2026-12-10). --%>
+                            <c:when test="${dw.driver}"><span class="att-driver"><ic:icon name="truck"/><c:out value="${t['attendance.driverRole']}"/></span></c:when>
+                            <c:otherwise><c:out value="${dw.sectionName}"/></c:otherwise>
+                        </c:choose></td>
                         <td><strong><c:out value="${dw.days}"/></strong></td>
                         <td><c:out value="${dw.lastDayText}"/></td>
                     </tr>

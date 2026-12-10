@@ -163,9 +163,8 @@ public class DriverDao {
                 + "WHERE e.status = 'ACTIVE' AND (e.shift_code IS NULL OR e.shift_code = ?) "
                 + "AND NOT EXISTS (SELECT 1 FROM line_driver d JOIN line l ON l.line_id = d.line_id "
                 + "    WHERE d.employee_id = e.employee_id AND d.shift_code = ? AND l.active_yn = 'Y') "
-                + "AND NOT EXISTS (SELECT 1 FROM roster_driver r WHERE r.employee_id = e.employee_id "
-                + "    AND r.work_date = ? AND r.shift_code = ? AND r.attendance = 'ABSENT' "
-                + "    AND r.attendance_src <> 'NONE') "
+                + "AND NOT EXISTS (SELECT 1 FROM attendance_mark m WHERE m.employee_id = e.employee_id "
+                + "    AND m.work_date = ? AND m.shift_code = ? AND m.attendance = 'ABSENT') "
                 + "ORDER BY " + NameColumns.last("e") + ", " + NameColumns.first("e") + ", e.associate_id")) {
             ps.setString(1, shift);
             ps.setString(2, shift);
@@ -182,9 +181,14 @@ public class DriverDao {
 
     // ------------------------------------------------------------------ roster rows
 
+    // A driver's attendance is the person's ONE mark of the day (owner, 2026-12-10; attendance_mark):
+    // not marked = ABSENT / NONE ("Attendance pending").
     private static final String ROW_SELECT = "SELECT r.driver_row_id, r.employee_id, e.associate_id, %s, "
-            + "r.slot_start, r.slot_end, r.kind, r.attendance, r.attendance_src, r.line_id, r.roster_id "
-            + "FROM roster_driver r JOIN employee e ON e.employee_id = r.employee_id ";
+            + "r.slot_start, r.slot_end, r.kind, COALESCE(m.attendance, 'ABSENT'), COALESCE(m.source, 'NONE'), "
+            + "r.line_id, r.roster_id "
+            + "FROM roster_driver r JOIN employee e ON e.employee_id = r.employee_id "
+            + "LEFT JOIN attendance_mark m ON m.employee_id = r.employee_id AND m.work_date = r.work_date "
+            + "AND m.shift_code = r.shift_code ";
 
     private static String rowSelect() {
         return String.format(ROW_SELECT, NameColumns.lastFirst("e"));
@@ -253,24 +257,18 @@ public class DriverDao {
     }
 
     /**
-     * Puts a driver on a roster for a line. Not marked yet = ABSENT "attendance pending";
-     * someone who already clocked in for the shift is PRESENT at once (as on the roster).
+     * Puts a driver on a roster for a line. Their attendance is the day's ONE mark (owner,
+     * 2026-12-10; read with the row). present = the TL called a spare in: marked present now.
      */
     public long insertRow(Connection conn, RosterDay day, long lineId, long employeeId, int slotStart, int slotEnd,
                           String kind, boolean present, Long by, Timestamp at) throws SQLException {
         String attendance = present ? "PRESENT" : "ABSENT";
         String src = present ? "MANUAL" : "NONE";
-        // One person, one fact (owner, 2026-12-04: shared-crew lines share their driver, and the
-        // second line's row came in "attendance pending" although the driver was marked present
-        // on the first): a mark the driver already has on another row of this date + shift
-        // (by hand or from the clock-in report) is taken over.
-        String[] known = present ? null : markedAttendance(conn, day, employeeId);
-        if (known != null) {
-            attendance = known[0];
-            src = known[1];
-        } else if (!present && new PunchDao().clockedIn(conn, employeeId, day.getWorkDate(), day.getShiftCode())) {
-            attendance = "PRESENT";
-            src = "PUNCH";
+        if (present) {
+            AttendanceDao marks = new AttendanceDao();
+            if (!"PRESENT".equals(marks.mark(conn, employeeId, day.getWorkDate(), day.getShiftCode()))) {
+                marks.setMark(conn, employeeId, day.getWorkDate(), day.getShiftCode(), "PRESENT", by, at);
+            }
         }
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO roster_driver (roster_id, work_date, shift_code, line_id, employee_id, slot_start, "
@@ -311,41 +309,6 @@ public class DriverDao {
         }
     }
 
-    /**
-     * The attendance a driver is already marked with on any row of this date + shift, as
-     * {attendance, source}; null = not marked anywhere yet (only "attendance pending" rows).
-     */
-    private String[] markedAttendance(Connection conn, RosterDay day, long employeeId) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT attendance, attendance_src FROM roster_driver "
-                + "WHERE work_date = ? AND shift_code = ? AND employee_id = ? AND attendance_src <> 'NONE' "
-                + "ORDER BY updated_at DESC")) {
-            ps.setDate(1, Date.valueOf(day.getWorkDate()));
-            ps.setString(2, day.getShiftCode());
-            ps.setLong(3, employeeId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? new String[] {rs.getString(1), rs.getString(2)} : null;
-            }
-        }
-    }
-
-    /** A driver's attendance on every roster of a date + shift (one person, one fact). */
-    public int updateAttendance(Connection conn, LocalDate date, String shift, long employeeId, String attendance,
-                                String src, long by, Timestamp at) throws SQLException {
-        try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE roster_driver SET attendance = ?, attendance_src = ?, updated_by = ?, updated_at = ? "
-                + "WHERE work_date = ? AND shift_code = ? AND employee_id = ?")) {
-            ps.setString(1, attendance);
-            ps.setString(2, src);
-            ps.setLong(3, by);
-            ps.setTimestamp(4, at);
-            ps.setDate(5, Date.valueOf(date));
-            ps.setString(6, shift);
-            ps.setLong(7, employeeId);
-            return ps.executeUpdate();
-        }
-    }
-
     public void setSlotEnd(Connection conn, long rowId, int slotEnd, long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE roster_driver SET slot_end = ?, updated_by = ?, updated_at = ? WHERE driver_row_id = ?")) {
@@ -372,31 +335,4 @@ public class DriverDao {
         }
     }
 
-    /**
-     * After a clock-in import (as PunchDao.applyToRosters): driver rows nobody marked by hand
-     * become PRESENT (clocked in) or ABSENT "No clock-in"; MANUAL marks are left alone.
-     */
-    public void applyPunches(Connection conn, LocalDate workDate, String shift, Timestamp at) throws SQLException {
-        String punched = "EXISTS (SELECT 1 FROM clock_punch p WHERE p.employee_id = roster_driver.employee_id "
-                + "AND p.work_date = roster_driver.work_date AND p.shift_code = roster_driver.shift_code)";
-        try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE roster_driver SET attendance = 'PRESENT', attendance_src = 'PUNCH', updated_at = ? "
-                + "WHERE work_date = ? AND shift_code = ? AND attendance_src IN ('NONE', 'PUNCH') "
-                + "AND attendance <> 'PRESENT' AND " + punched)) {
-            ps.setTimestamp(1, at);
-            ps.setDate(2, Date.valueOf(workDate));
-            ps.setString(3, shift);
-            ps.executeUpdate();
-        }
-        try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE roster_driver SET attendance = 'ABSENT', attendance_src = 'PUNCH', updated_at = ? "
-                + "WHERE work_date = ? AND shift_code = ? "
-                + "AND (attendance_src = 'NONE' OR (attendance_src = 'PUNCH' AND attendance <> 'ABSENT')) "
-                + "AND NOT " + punched)) {
-            ps.setTimestamp(1, at);
-            ps.setDate(2, Date.valueOf(workDate));
-            ps.setString(3, shift);
-            ps.executeUpdate();
-        }
-    }
 }

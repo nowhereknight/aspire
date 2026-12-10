@@ -36,6 +36,13 @@ public class CertServlet extends BaseServlet {
         try {
             CertRow c = service.cert(user(req), id);
             req.setAttribute("c", c);
+            // Where on the line (owner, 2026-12-10): the line picture with the section's
+            // stations highlighted, shown live (not a copy kept with the certification).
+            com.ajinusa.aspire.service.LayoutService.Layout lay =
+                    new com.ajinusa.aspire.service.LayoutService(dataSource()).lineLayout(c.getLineId());
+            if (lay.getImage() != null && marked(lay, c.getSectionId())) {
+                req.setAttribute("certLayout", lay);
+            }
             if (c.isCanVoid()) {
                 req.setAttribute("reasons", service.voidReasons());
             }
@@ -46,6 +53,16 @@ public class CertServlet extends BaseServlet {
             throw new ServletException(e);
         }
         render(req, resp, "certs/cert.jsp");
+    }
+
+    /** True when at least one station of the section has a box on the picture. */
+    static boolean marked(com.ajinusa.aspire.service.LayoutService.Layout lay, long sectionId) {
+        for (com.ajinusa.aspire.model.LayoutSpot sp : lay.getSpots()) {
+            if (sp.getSection() != null && sp.getSection().getSectionId() == sectionId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

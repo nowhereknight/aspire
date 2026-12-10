@@ -133,7 +133,7 @@ public class PlanService {
                             }
                             boolean anyonePresent = false;
                             for (RosterEntry e : rosterDao.entries(conn, day.getRosterId())) {
-                                anyonePresent |= e.isPresent();
+                                anyonePresent |= e.isPlantPresent(); // marked present today (2026-12-10)
                             }
                             if (anyonePresent || day.isConfirmed()) {
                                 LineRow line = structureDao.findLine(conn, r.getKey());
@@ -334,7 +334,7 @@ public class PlanService {
                     } else if (!want && !d.isNotRunning()) {
                         boolean anyonePresent = false;
                         for (RosterEntry e : rosterDao.entries(conn, d.getRosterId())) {
-                            anyonePresent |= e.isPresent();
+                            anyonePresent |= e.isPlantPresent(); // marked present today (2026-12-10)
                         }
                         if (anyonePresent || d.isConfirmed()) {
                             out.leftRunning.add(line.getName());

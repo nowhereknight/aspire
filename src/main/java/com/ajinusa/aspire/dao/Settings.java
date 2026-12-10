@@ -18,6 +18,12 @@ public final class Settings {
     public static final String NEW_EMPLOYEE_DAYS = "NEW_EMPLOYEE_DAYS";
     /** Rosters must be confirmed within this many minutes of the shift start (owner, 2026-11-30). */
     public static final String ROSTER_CONFIRM_MINUTES = "ROSTER_CONFIRM_MINUTES";
+    /**
+     * A line may be marked started ("Confirm roster · Start line") once at least this percent of
+     * its spots (sections of the line + sublines that must be staffed) have someone present
+     * (owner, 2026-12-10: 50 %, "we can change that later").
+     */
+    public static final String ROSTER_MIN_START_PERCENT = "ROSTER_MIN_START_PERCENT";
     public static final String LOGIN_MAX_FAILED_ATTEMPTS = "LOGIN_MAX_FAILED_ATTEMPTS";
     public static final String LOGIN_COOLDOWN_MINUTES = "LOGIN_COOLDOWN_MINUTES";
     public static final String IDLE_TIMEOUT_MINUTES = "IDLE_TIMEOUT_MINUTES";

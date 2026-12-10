@@ -188,8 +188,7 @@ class ReportServiceTest {
             long r = rosters.start(user(admin), l2, D.minusDays(back), "DAY").getRosterId();
             TestData.exec(ds, "DELETE FROM roster_assignment WHERE roster_id = ?", r);
             rosters.add(user(admin), r, "3001", null, t1);
-            TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                    + "WHERE roster_id = ?", r);
+            TestData.present(ds, "roster_id = ?", r);
             rosters.confirm(user(admin), r);
         }
         // A draft roster (not confirmed) does not count.

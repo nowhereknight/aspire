@@ -151,6 +151,8 @@ public class DiligenceService {
         public static final String EMPTY = "EMPTY";
         public static final String UNQUALIFIED = "UNQUALIFIED";
         public static final String IDLE = "IDLE";
+        /** No forklift driver present at some time (owner, 2026-12-10); sectionLabel = the driver's line. */
+        public static final String DRIVER = "DRIVER";
 
         private final LocalDate date;
         private final String shiftCode;
@@ -185,6 +187,7 @@ public class DiligenceService {
         public boolean isEmptySpot() { return EMPTY.equals(kind); }
         public boolean isUnqualified() { return UNQUALIFIED.equals(kind); }
         public boolean isIdle() { return IDLE.equals(kind); }
+        public boolean isDriver() { return DRIVER.equals(kind); }
         public String getSectionLabel() { return sectionLabel; }
         /** EMPTY: when the section was empty. */
         public List<RosterSection.Shortage> getTimes() { return times; }
@@ -329,7 +332,7 @@ public class DiligenceService {
             return n;
         }
 
-        public int getEmptySpots() { return gapCount(GapItem.EMPTY) + gapCount(GapItem.IDLE); }
+        public int getEmptySpots() { return gapCount(GapItem.EMPTY) + gapCount(GapItem.IDLE) + gapCount(GapItem.DRIVER); }
         public int getUnqualified() { return gapCount(GapItem.UNQUALIFIED); }
 
         private int gapCount(String kind) {
@@ -675,6 +678,16 @@ public class DiligenceService {
                                     e.isNeedsSupervision()));
                         }
                     }
+                }
+            }
+        }
+        // Forklift drivers (owner, 2026-12-10): no driver present at some time = a gap, for the
+        // TL/SV leading the driver's line on that shift.
+        for (com.ajinusa.aspire.model.DriverSpot d : checked.drivers) {
+            if (d.isEmptySpot()) {
+                for (Row row : owners(responsible, asUser, d.getLineId(), shift)) {
+                    row.gaps.add(new GapItem(day.getWorkDate(), shift, day.getLineId(), lineName, GapItem.DRIVER,
+                            d.getLineName(), d.getEmptyTimes(), null, null, false));
                 }
             }
         }

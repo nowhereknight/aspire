@@ -399,8 +399,13 @@ public class RosterDao {
     private static String entrySelect() {
         return "SELECT a.assignment_id, a.roster_id, a.employee_id, e.associate_id, " + NameColumns.last("e") + ", "
             + NameColumns.first("e") + ", "
-            + "a.section_id, a.slot_start, a.slot_end, a.kind, a.attendance, a.attendance_src, a.source "
-            + "FROM roster_assignment a JOIN employee e ON e.employee_id = a.employee_id ";
+            + "a.section_id, a.slot_start, a.slot_end, a.kind, a.attendance, a.attendance_src, a.source, "
+            + "m.attendance, m.source, rd.status "
+            + "FROM roster_assignment a JOIN employee e ON e.employee_id = a.employee_id "
+            // The person's ONE attendance mark for the day (owner, 2026-12-10) and the roster's status.
+            + "JOIN roster_day rd ON rd.roster_id = a.roster_id "
+            + "LEFT JOIN attendance_mark m ON m.employee_id = a.employee_id AND m.work_date = a.work_date "
+            + "AND m.shift_code = a.shift_code ";
     }
 
     /** Every slot on a roster, by name then start time. */
@@ -442,9 +447,11 @@ public class RosterDao {
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(new RosterEntry(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4),
+                    RosterEntry e = new RosterEntry(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4),
                             rs.getString(5), rs.getString(6), rs.getLong(7), rs.getInt(8), rs.getInt(9),
-                            rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13)));
+                            rs.getString(10), rs.getString(11), rs.getString(12), rs.getString(13));
+                    e.applyPlant(rs.getString(14), rs.getString(15), "CONFIRMED".equals(rs.getString(16)));
+                    out.add(e);
                 }
             }
         }
@@ -471,21 +478,12 @@ public class RosterDao {
     public long insertEntry(Connection conn, RosterDay day, long employeeId, long sectionId, int slotStart,
                             int slotEnd, String kind, String attendance, String source, Long by, Timestamp at)
             throws SQLException {
-        // NONE = nobody marked them yet (absent by default, owner 2026-11-30); but someone
-        // who already clocked in for this shift (Phase 5 punch import) is PRESENT at once.
+        // The slot only says whether the person is allocated to this line (PRESENT); their
+        // attendance is the day's ONE mark in attendance_mark (owner, 2026-12-10), read with
+        // the slot. A new slot is not allocated unless the caller says so.
         String attendanceSrc = "PRESENT".equals(attendance) ? "MANUAL" : "NONE";
-        if (!"PRESENT".equals(attendance) && "REGULAR".equals(kind)
-                && new PunchDao().clockedIn(conn, employeeId, day.getWorkDate(), day.getShiftCode())) {
-            attendance = "PRESENT";
-            attendanceSrc = "PUNCH";
-        } else if (!"PRESENT".equals(attendance) && "REGULAR".equals(kind)) {
-            // Marked on the attendance list while on no roster (owner, 2026-12-05): the mark
-            // comes along (present or absent, as marked by hand).
-            String mark = new AttendanceDao().mark(conn, employeeId, day.getWorkDate(), day.getShiftCode());
-            if (mark != null) {
-                attendance = mark;
-                attendanceSrc = "MANUAL";
-            }
+        if (!"PRESENT".equals(attendance)) {
+            attendance = "ABSENT";
         }
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO roster_assignment (roster_id, work_date, shift_code, employee_id, section_id, "
@@ -514,15 +512,20 @@ public class RosterDao {
     }
 
     /** Changes a slot's section and times. */
+    /** @param by who changed it, or null = ASPIRE (e.g. the clock-in report) */
     public void updateSlot(Connection conn, long assignmentId, long sectionId, int slotStart, int slotEnd,
-                           long by, Timestamp at) throws SQLException {
+                           Long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE roster_assignment SET section_id = ?, slot_start = ?, slot_end = ?, updated_by = ?, "
                 + "updated_at = ? WHERE assignment_id = ?")) {
             ps.setLong(1, sectionId);
             ps.setInt(2, slotStart);
             ps.setInt(3, slotEnd);
-            ps.setLong(4, by);
+            if (by == null) {
+                ps.setNull(4, java.sql.Types.NUMERIC);
+            } else {
+                ps.setLong(4, by);
+            }
             ps.setTimestamp(5, at);
             ps.setLong(6, assignmentId);
             ps.executeUpdate();

@@ -385,6 +385,83 @@ public class TrainingDao {
         return out;
     }
 
+    /** Names of trainings by id in the three languages (screens: ui:local). */
+    public Map<Long, LocalText> localNames(Connection conn) throws SQLException {
+        Map<Long, LocalText> out = new LinkedHashMap<Long, LocalText>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT training_id, name, name_es, name_ko FROM training ORDER BY UPPER(name)")) {
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.put(rs.getLong(1), new LocalText(rs.getString(2), rs.getString(3), rs.getString(4)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Required trainings of some sections, and who holds them (owner, 2026-12-10: trainings
+     * counted everywhere, not only on rosters). Loaded once for a page.
+     */
+    public static final class Needs {
+        private final Map<Long, Set<Long>> need;
+        private final Map<Long, Set<Long>> holders;
+        private final Map<Long, LocalText> names;
+
+        Needs(Map<Long, Set<Long>> need, Map<Long, Set<Long>> holders, Map<Long, LocalText> names) {
+            this.need = need;
+            this.holders = holders;
+            this.names = names;
+        }
+
+        /** True when the section's stations need any training. */
+        public boolean needs(long sectionId) {
+            Set<Long> n = need.get(sectionId);
+            return n != null && !n.isEmpty();
+        }
+
+        /** The trainings the section needs (empty = none). */
+        public List<LocalText> needed(long sectionId) {
+            List<LocalText> out = new java.util.ArrayList<LocalText>();
+            Set<Long> n = need.get(sectionId);
+            if (n != null) {
+                for (Long t : n) {
+                    out.add(names.get(t));
+                }
+            }
+            return out;
+        }
+
+        /** The trainings of the section this person lacks (empty = holds them all, or none needed). */
+        public List<LocalText> missing(long sectionId, long employeeId) {
+            List<LocalText> out = new java.util.ArrayList<LocalText>();
+            Set<Long> n = need.get(sectionId);
+            if (n != null) {
+                for (Long t : n) {
+                    Set<Long> h = holders.get(t);
+                    if (h == null || !h.contains(employeeId)) {
+                        out.add(names.get(t));
+                    }
+                }
+            }
+            return out;
+        }
+
+        public boolean holdsAll(long sectionId, long employeeId) {
+            return missing(sectionId, employeeId).isEmpty();
+        }
+    }
+
+    /** What these sections need and who holds it on the date (see Needs). */
+    public Needs needs(Connection conn, Collection<Long> sectionIds, LocalDate onDate) throws SQLException {
+        Map<Long, Set<Long>> need = requiredBySection(conn, sectionIds);
+        Set<Long> all = new java.util.HashSet<Long>();
+        for (Set<Long> s : need.values()) {
+            all.addAll(s);
+        }
+        return new Needs(need, holders(conn, all, onDate), all.isEmpty() ? new HashMap<Long, LocalText>() : localNames(conn));
+    }
+
     /** English names of trainings by id (messages and audit). */
     public Map<Long, String> names(Connection conn) throws SQLException {
         Map<Long, String> out = new LinkedHashMap<Long, String>();

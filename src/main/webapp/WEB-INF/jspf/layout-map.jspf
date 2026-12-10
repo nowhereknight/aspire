@@ -3,6 +3,8 @@
        layEdit   true = ADMIN editor (boxes are buttons, js/layout-map.js lets ADMIN drag new ones)
        layRoster optional: section_id -> RosterSection (station cards list who is on the section)
        layDate, layShift  optional (area picture): the roster date/shift a line's box opens
+       layMark   optional (line picture): a section id; its stations stay highlighted, the
+                 rest is faded, no station cards or section chips (certification pages)
      Line picture: a box per station. Pointing at (or tapping) a section name below the
      picture lights up its stations; pointing at (or tapping) a station shows its card.
      Area picture (the building): a box per line; tapping it opens that line's roster.
@@ -27,7 +29,10 @@
                     <c:set var="spOk" value="${not empty spRs and spRs.done}"/>
                     <%-- Paused, "won't start now" (owner, 2026-12-04): super light green box. --%>
                     <c:set var="spPaused" value="${not empty spRs and not empty spRs.day and spRs.day.notRunning}"/>
-                    <button type="button" class="layout-spot line-spot${sp.dim ? ' dim' : ''}${sp.shape ? ' shape' : ''}${spOk ? ' confirmed' : ''}${spPaused ? ' paused' : ''}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
+                    <%-- A section of this line (or of a line under it) empty at some time (owner,
+                         2026-12-10): yellow box + warning mark, even once the line has started. --%>
+                    <c:set var="spEmpty" value="${not spPaused and not empty spRs and spRs.emptyLines.contains(sp.line.lineId)}"/>
+                    <button type="button" class="layout-spot line-spot${sp.dim ? ' dim' : ''}${sp.shape ? ' shape' : ''}${spOk and not spEmpty ? ' confirmed' : ''}${spEmpty ? ' has-empty' : ''}${spPaused ? ' paused' : ''}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
                             data-card="area-card-${sp.spotId}" aria-label="<c:out value='${sp.line.name}'/>">${spShape}<span class="spot-label"><c:out value="${sp.line.name}"/></span>
                         <%-- Corner mark (owner, 2026-12-01): green tick = roster confirmed;
                              red alert = not confirmed yet (draft or not started). --%>
@@ -35,7 +40,7 @@
                             <c:choose>
                                 <%-- Not running that day (Phase 7): light green pause mark, no alarm (owner, 2026-12-04). --%>
                                 <c:when test="${not empty spRs.day and spRs.day.notRunning}"><span class="spot-status off"><ic:icon name="circle-pause"/></span></c:when>
-                                <c:when test="${spOk}"><span class="spot-status ok"><ic:icon name="check"/></span></c:when>
+                                <c:when test="${spOk and not spEmpty}"><span class="spot-status ok"><ic:icon name="check"/></span></c:when>
                                 <c:otherwise><span class="spot-status warn"><ic:icon name="triangle-alert"/></span></c:otherwise>
                             </c:choose>
                         </c:if></button>
@@ -55,8 +60,11 @@
                          present; light yellow + alert mark = nobody present and someone marked
                          absent, or an empty spot (RosterSection.mapState). --%>
                     <c:set var="spState" value="${(not empty layRoster and not sp.dim and not empty layRoster[sp.section.sectionId]) ? layRoster[sp.section.sectionId].mapState : ''}"/>
-                    <button type="button" class="layout-spot${sp.station.critical ? ' critical' : ''}${sp.shape ? ' shape' : ''}${sp.dim ? ' dim' : ''}${empty spState ? '' : ' state-'.concat(spState)}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
-                            data-section="${sp.section.sectionId}" data-station="${sp.stationId}" data-card="spot-card-${sp.spotId}"
+                    <%-- layMark (owner, 2026-12-10; certification pages): that section's stations
+                         stay highlighted; a still picture (no cards, no section chips). --%>
+                    <c:set var="spMarked" value="${not empty layMark and sp.section.sectionId == layMark}"/>
+                    <button type="button" class="layout-spot${sp.station.critical ? ' critical' : ''}${sp.shape ? ' shape' : ''}${sp.dim ? ' dim' : ''}${spMarked ? ' marked' : ''}${not empty layMark and not spMarked ? ' unmarked' : ''}${empty spState ? '' : ' state-'.concat(spState)}" data-x="${sp.x}" data-y="${sp.y}" data-w="${sp.w}" data-h="${sp.h}"
+                            data-section="${sp.section.sectionId}" data-station="${sp.stationId}"<c:if test="${empty layMark}"> data-card="spot-card-${sp.spotId}"</c:if>
                             title="<c:out value='${sp.station.name}'/>" aria-label="<c:out value='${sp.station.name}'/>">${spShape}<span class="spot-label"><c:out value="${sp.station.name}"/></span><c:if test="${spState == 'alert'}"><span class="spot-status warn"><ic:icon name="triangle-alert"/></span></c:if></button>
                 </c:otherwise>
             </c:choose>
@@ -114,7 +122,7 @@
         </c:forEach>
     </c:if>
 
-    <c:if test="${not layArea}">
+    <c:if test="${not layArea and empty layMark}">
         <%-- Section names: point at one (or tap it) to light up its stations. --%>
         <ul class="chips layout-legend">
             <c:forEach items="${lay.legendSections}" var="ls">

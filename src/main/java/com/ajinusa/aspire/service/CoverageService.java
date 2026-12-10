@@ -155,10 +155,21 @@ public class CoverageService {
             Map<Long, String> punches = new PunchDao().firstPunches(conn, date, shift);
             LocalDate soon = date.plusDays(Settings.getInt(conn, Settings.EXPIRY_WARNING_DAYS));
             LineCoverage out = new LineCoverage(main);
+            Map<LineRow, List<SectionRow>> sectionsOf = new java.util.LinkedHashMap<LineRow, List<SectionRow>>();
+            List<Long> sectionIds = new ArrayList<Long>();
             for (LineRow l : family) {
-                for (SectionRow s : structureDao.sectionsOfLine(conn, l.getLineId())) {
+                List<SectionRow> list = structureDao.sectionsOfLine(conn, l.getLineId());
+                sectionsOf.put(l, list);
+                for (SectionRow s : list) {
+                    sectionIds.add(s.getSectionId());
+                }
+            }
+            // Trainings the stations need (owner, 2026-12-10): counted here too, as on rosters.
+            com.ajinusa.aspire.dao.TrainingDao.Needs needs = new com.ajinusa.aspire.dao.TrainingDao().needs(conn, sectionIds, date);
+            for (LineRow l : family) {
+                for (SectionRow s : sectionsOf.get(l)) {
                     if (s.isActive()) {
-                        Coverage cov = coverage(conn, s, l, date, placements, punches, soon);
+                        Coverage cov = coverage(conn, s, l, date, placements, punches, soon, needs);
                         if (presentOnly) {
                             cov.keepPresentOnly();
                         }
@@ -189,6 +200,10 @@ public class CoverageService {
         private boolean expiringSoon;
         private LocalDate lastDay;
         private int days;
+        private List<com.ajinusa.aspire.util.LocalText> missingTrainings = Collections.emptyList();
+
+        /** Trainings the section needs that this person does not hold valid (owner, 2026-12-10). */
+        public List<com.ajinusa.aspire.util.LocalText> getMissingTrainings() { return missingTrainings; }
 
         Candidate(CoverageDao.Candidate c, boolean present, String clockIn) {
             this.c = c;
@@ -237,6 +252,8 @@ public class CoverageService {
         private final LineRow line;
         private final List<Candidate> qualified = new ArrayList<Candidate>();
         private final List<Candidate> supervised = new ArrayList<Candidate>();
+        private final List<Candidate> untrained = new ArrayList<Candidate>();
+        private List<com.ajinusa.aspire.util.LocalText> trainings = Collections.emptyList();
 
         Coverage(SectionRow section, LineRow line) {
             this.section = section;
@@ -245,19 +262,31 @@ public class CoverageService {
 
         public SectionRow getSection() { return section; }
         public LineRow getLine() { return line; }
-        /** U/O, best first. */
+        /** U/O holding every training the section needs, best first. */
         public List<Candidate> getQualified() { return qualified; }
         /** L ("with supervision"), best first. */
         public List<Candidate> getSupervised() { return supervised; }
-        /** Critical section with fewer qualified people at work than its minimum. */
+        /**
+         * U/O on the section but missing a training its stations need (owner, 2026-12-10): they
+         * cannot be placed there, so they are not counted as qualified.
+         */
+        public List<Candidate> getUntrained() { return untrained; }
+        /** Trainings the section's stations need (empty = none). */
+        public List<com.ajinusa.aspire.util.LocalText> getTrainings() { return trainings; }
+        public boolean isNeedsTraining() { return !trainings.isEmpty(); }
+        /**
+         * Critical section (or one needing trainings, which works like a critical one) with
+         * fewer qualified people at work than its minimum.
+         */
         public boolean isUnderCovered() {
-            return section.isCritical() && getQualifiedPresent() < section.getMinQualified();
+            return (section.isCritical() || isNeedsTraining()) && getQualifiedPresent() < section.getMinQualified();
         }
 
         /** "Currently present" filter: drop the people not at work (the at-work count stays the same). */
         void keepPresentOnly() {
             qualified.removeIf(c -> !c.isPresent());
             supervised.removeIf(c -> !c.isPresent());
+            untrained.removeIf(c -> !c.isPresent());
         }
 
         /** Qualified people present that date + shift and not already on this section. */
@@ -273,10 +302,11 @@ public class CoverageService {
     /** Who can cover one section (placements and clock-ins of the date + shift loaded once per line). */
     private Coverage coverage(Connection conn, SectionRow section, LineRow line, LocalDate date,
                               Map<Long, List<CoverageDao.Placement>> placements, Map<Long, String> punches,
-                              LocalDate soon) throws SQLException {
+                              LocalDate soon, com.ajinusa.aspire.dao.TrainingDao.Needs needs) throws SQLException {
         {
             long sectionId = section.getSectionId();
             Coverage out = new Coverage(section, line);
+            out.trainings = needs.needed(sectionId);
             Map<Long, CoverageDao.Experience> exp = dao.experience(conn, sectionId, date.minusMonths(12), date);
 
             for (CoverageDao.Candidate c : dao.candidates(conn, sectionId, date)) {
@@ -299,10 +329,16 @@ public class CoverageService {
                     row.lastDay = e.lastDay;
                     row.days = e.days;
                 }
-                (c.qualified ? out.qualified : out.supervised).add(row);
+                row.missingTrainings = needs.missing(sectionId, c.employeeId);
+                if (c.qualified && !row.missingTrainings.isEmpty()) {
+                    out.untrained.add(row);
+                } else {
+                    (c.qualified ? out.qualified : out.supervised).add(row);
+                }
             }
             Collections.sort(out.qualified, ORDER);
             Collections.sort(out.supervised, ORDER);
+            Collections.sort(out.untrained, ORDER);
             return out;
         }
     }
@@ -353,10 +389,14 @@ public class CoverageService {
         private int worstGap;
         private long mainLineId;
         private Long areaId;
+        private List<com.ajinusa.aspire.util.LocalText> trainings = Collections.emptyList();
 
         Risk(CoverageDao.CriticalSection section) {
             this.section = section;
         }
+
+        /** Trainings the section's stations need (owner, 2026-12-10); counts include only holders. */
+        public List<com.ajinusa.aspire.util.LocalText> getTrainings() { return trainings; }
 
         /** The main line (the section's own line, or the line above a subline): for the line filter. */
         public long getMainLineId() { return mainLineId; }
@@ -412,9 +452,32 @@ public class CoverageService {
                 parentOf.put(l.getLineId(), l.getParentLineId());
             }
             com.ajinusa.aspire.model.LineLeaders matrix = new com.ajinusa.aspire.dao.LeaderDao().load(conn);
+            List<CoverageDao.CriticalSection> sections = dao.criticalSections(conn);
+            // Sections needing trainings (owner, 2026-12-10): counted again person by person,
+            // keeping only people holding every training valid today.
+            List<Long> ids = new ArrayList<Long>();
+            for (CoverageDao.CriticalSection s : sections) {
+                ids.add(s.sectionId);
+            }
+            com.ajinusa.aspire.dao.TrainingDao.Needs needs = new com.ajinusa.aspire.dao.TrainingDao().needs(conn, ids, today);
+            List<Long> trained = new ArrayList<Long>();
+            for (Long id : ids) {
+                if (needs.needs(id)) {
+                    trained.add(id);
+                    counts.keySet().removeIf(k -> k.startsWith(id + ":"));
+                }
+            }
+            for (CoverageDao.QualifiedPerson p : dao.qualifiedPeople(conn, today, trained)) {
+                if (needs.holdsAll(p.sectionId, p.employeeId)) {
+                    int[] c = counts.computeIfAbsent(p.sectionId + ":" + p.shift, k -> new int[2]);
+                    c[0]++;
+                    c[1] += p.expiresOn != null && !p.expiresOn.isAfter(soon) ? 1 : 0;
+                }
+            }
             List<Risk> rows = new ArrayList<Risk>();
-            for (CoverageDao.CriticalSection s : dao.criticalSections(conn)) {
+            for (CoverageDao.CriticalSection s : sections) {
                 Risk r = new Risk(s);
+                r.trainings = needs.needed(s.sectionId);
                 long main = s.lineId;
                 for (int guard = 0; parentOf.get(main) != null && guard < 10; guard++) {
                     main = parentOf.get(main);

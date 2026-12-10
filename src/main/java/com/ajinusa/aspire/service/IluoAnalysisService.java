@@ -375,6 +375,16 @@ public class IluoAnalysisService {
                 plant.add(c, expiringSoon(c, today, warningDays));
             }
 
+            // Trainings the stations need (owner, 2026-12-10): such a section has a minimum like a
+            // critical one, and only people holding the trainings count toward it.
+            List<Long> allSections = new ArrayList<Long>();
+            for (List<SectionRow> secs : sectionsOf.values()) {
+                for (SectionRow s : secs) {
+                    allSections.add(s.getSectionId());
+                }
+            }
+            com.ajinusa.aspire.dao.TrainingDao.Needs needs = new com.ajinusa.aspire.dao.TrainingDao().needs(conn, allSections, today);
+
             // Per shift: each line to its team leader.
             Map<String, Group> groups = new LinkedHashMap<String, Group>();
             for (String s : shifts) {
@@ -402,14 +412,14 @@ public class IluoAnalysisService {
                             continue; // another shift's person
                         }
                         stat.add(c, expiringSoon(c, today, warningDays));
-                        if (c.qualified) {
+                        if (c.qualified && needs.holdsAll(c.sectionId, c.employeeId)) {
                             qualifiedOn.computeIfAbsent(c.sectionId, k -> new HashSet<Long>()).add(c.employeeId);
                         }
                     }
                     stat.ratioPeople = stat.getQualifiedPeople();
                     stat.ratioSections = stat.sections;
                     for (SectionRow sec : sectionsOf.get(l.getLineId())) {
-                        if (sec.isCritical()) {
+                        if (sec.isCritical() || needs.needs(sec.getSectionId())) {
                             stat.criticalSections++;
                             Set<Long> q = qualifiedOn.get(sec.getSectionId());
                             if ((q == null ? 0 : q.size()) < sec.getMinQualified()) {

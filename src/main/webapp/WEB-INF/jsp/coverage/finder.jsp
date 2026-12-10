@@ -70,7 +70,8 @@
                     <ic:icon name="layers"/>
                     <span class="cov-row-name"><c:out value="${cov.section.name}"/></span>
                     <c:if test="${cov.section.critical}"><span class="badge critical"><c:out value="${t['structure.critical']}"/></span></c:if>
-                    <span class="cov-row-count"><c:out value="${cov.section.critical
+                    <c:if test="${cov.needsTraining}"><span class="badge tag-training" title="<c:forEach items="${cov.trainings}" var="tr" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:local(t, tr)}"/></c:forEach>"><ic:icon name="graduation-cap"/><c:out value="${t['coverage.trainingTag']}"/></span></c:if>
+                    <span class="cov-row-count"><c:out value="${cov.section.critical or cov.needsTraining
                         ? ui:fmt2(t, 'coverage.atWorkOfMin', cov.qualifiedPresent, cov.section.minQualified)
                         : ui:fmt1(t, 'coverage.atWork', cov.qualifiedPresent)}"/></span>
                 </a>
@@ -86,10 +87,12 @@
                     <div>
                         <h2><c:if test="${lc.severalLines}"><span class="cov-detail-line"><c:out value="${cov.line.name}"/>: </span></c:if><c:out value="${cov.section.name}"/></h2>
                         <c:if test="${not empty cov.section.stationNames}"><p class="cov-stations"><c:out value="${cov.section.stationNames}"/></p></c:if>
+                        <c:if test="${cov.needsTraining}"><p class="cov-needs"><ic:icon name="graduation-cap"/><c:out value="${t['coverage.needsTraining']}"/>:
+                            <c:forEach items="${cov.trainings}" var="tr" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:local(t, tr)}"/></c:forEach></p></c:if>
                     </div>
                     <span class="cov-alert ${cov.underCovered ? '' : (cov.qualifiedPresent > 0 ? 'ok' : 'grey')}">
                         <ic:icon name="${cov.underCovered ? 'circle-alert' : 'user-check'}"/>
-                        <c:out value="${cov.section.critical
+                        <c:out value="${cov.section.critical or cov.needsTraining
                             ? ui:fmt2(t, 'coverage.qualifiedAtWorkMin', cov.qualifiedPresent, cov.section.minQualified)
                             : ui:fmt1(t, 'coverage.qualifiedAtWork', cov.qualifiedPresent)}"/>
                     </span>
@@ -106,6 +109,16 @@
                     <c:set var="emptyText" value="${presentOnly ? t['coverage.noneSupervisedHere'] : t['coverage.noneSupervised']}"/>
                     <%@ include file="/WEB-INF/jspf/coverage-people.jspf" %>
                 </details>
+
+                <%-- U/O here but missing a training the stations need (owner, 2026-12-10): not counted. --%>
+                <c:if test="${cov.needsTraining and not empty cov.untrained}">
+                    <details class="cov-supervised cov-untrained">
+                        <summary><ic:icon name="graduation-cap"/><span><c:out value="${t['coverage.untrainedTitle']}"/> (<c:out value="${fn:length(cov.untrained)}"/>)</span><ic:icon name="chevron-down"/></summary>
+                        <c:set var="list" value="${cov.untrained}"/>
+                        <c:set var="emptyText" value=""/>
+                        <%@ include file="/WEB-INF/jspf/coverage-people.jspf" %>
+                    </details>
+                </c:if>
             </div>
         </c:forEach>
     </section>

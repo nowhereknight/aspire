@@ -27,7 +27,8 @@
 
 <%-- What "Roster actions" holds (only what this person may do). --%>
 <%-- Clear: while the shift runs (or before), or a roster never complete (2026-12-05). --%>
-<c:set var="canClear" value="${v.canEdit and not empty v.day and (not v.day.confirmed or not v.shiftEnded) and not v.day.notRunning and v.headcount > 0}"/>
+<%-- Clear roster is the ONLY way a roster is emptied (owner, 2026-12-10), also one marked "won’t start now". --%>
+<c:set var="canClear" value="${(v.canEdit or (not empty v.day and v.day.notRunning and v.canSetRunning)) and not empty v.day and (not v.day.confirmed or not v.shiftEnded) and v.headcount > 0}"/>
 <c:set var="canNotRun" value="${v.canSetRunning and (empty v.day or not v.day.notRunning)}"/>
 <c:set var="hasQuest" value="${not empty v.day and v.questionnaires > 0}"/>
 <%-- Overtime (Phase 8): planned from the ending shift's roster; anyone may look. --%>
@@ -53,8 +54,7 @@
     <c:if test="${not empty v.day}">
         <c:choose>
             <c:when test="${v.day.notRunning}"><span class="badge paused big"><ic:icon name="circle-pause"/><c:out value="${t['rosterStatus.NOT_RUN']}"/></span></c:when>
-            <%-- No "Confirm roster" (owner, 2026-12-05): Complete = every place filled and everyone
-                 marked present or absent; until then "In progress". --%>
+            <%-- Confirmed = the TL / SV pressed "Confirm roster · Start line" (owner, 2026-12-10). --%>
             <c:when test="${v.done}">
                 <span class="badge confirmed big" title="<c:out value="${t['roster.doneHint']}"/>"><ic:icon name="circle-check"/><c:out value="${t['rosterStatus.CONFIRMED']}"/></span></c:when>
             <c:otherwise><span class="badge draft big" title="<c:out value="${t['roster.todoHint']}"/>"><ic:icon name="file-pen"/><c:out value="${t['rosterStatus.DRAFT']}"/></span></c:otherwise>
@@ -99,9 +99,9 @@
                 </c:if>
                 <%-- Line stopped from a time / restarted (owner, 2026-12-04): asks the time first. --%>
                 <c:if test="${canStop}">
-                    <button type="button" class="menu-item" data-open-dialog="roster-stop"><span class="nav-icon"><ic:icon name="${v.stopped ? 'circle-play' : 'octagon-pause'}"/></span><c:out value="${v.stopped ? t['roster.restartButton'] : t['roster.stopButton']}"/></button>
+                    <button type="button" class="menu-item" data-open-dialog="roster-stop"><span class="nav-icon"><ic:icon name="${v.stopped ? 'circle-play' : 'octagon-pause'}"/></span><c:out value="${v.stopped ? t['roster.restartButton'] : not empty v.plannedStop ? ui:fmt1(t, 'roster.stopPlannedMenu', ui:ampm(t, v.plannedStop)) : t['roster.stopButton']}"/></button>
                 </c:if>
-                <%-- The line does not run this shift (Phase 7): takes everyone off for the day. --%>
+                <%-- The line does not run this shift (Phase 7). Its people stay on it (owner, 2026-12-10). --%>
                 <c:if test="${canNotRun}">
                     <form method="post" action="<c:url value='/roster/line'/>"
                           <c:if test="${not empty v.day and v.headcount > 0}">data-confirm="<c:out value="${t['roster.notRunningAsk']}"/>"</c:if>>
@@ -145,8 +145,55 @@
     </form>
 </dialog>
 
-<%-- Stop / restart the line (owner, 2026-12-04): from a time, default now. --%>
-<c:if test="${canStop}">
+<%-- Stop / restart the line (owner, 2026-12-04): from a time, default now.
+     Owner, 2026-12-10: stop "Now" or at a "Future time" (running until then); a stop set for
+     later can be cancelled. --%>
+<c:if test="${canStop and not v.stopped and not empty v.plannedStop}">
+<dialog class="popup" id="roster-stop" aria-labelledby="roster-stop-title">
+    <h2 id="roster-stop-title"><c:out value="${t['roster.stopPlannedTitle']}"/></h2>
+    <p><c:out value="${ui:fmt1(t, 'roster.stopsAt', ui:ampm(t, v.plannedStop))}"/></p>
+    <form method="post" action="<c:url value='/roster/line'/>" class="certify-actions">
+        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+        <input type="hidden" name="action" value="restart">
+        <input type="hidden" name="cancelPlanned" value="1">
+        <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+        <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+        <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+        <input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>">
+        <button type="submit" class="button"><c:out value="${t['roster.stopCancelButton']}"/></button>
+        <button type="submit" class="button secondary" formmethod="dialog" formnovalidate><c:out value="${t['common.close']}"/></button>
+    </form>
+</dialog>
+</c:if>
+<c:if test="${canStop and not v.stopped and empty v.plannedStop}">
+<dialog class="popup" id="roster-stop" aria-labelledby="roster-stop-title">
+    <h2 id="roster-stop-title"><c:out value="${t['roster.stopButton']}"/></h2>
+    <form method="post" action="<c:url value='/roster/line'/>" class="form stop-form">
+        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+        <input type="hidden" name="action" value="stop">
+        <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+        <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+        <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+        <input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>">
+        <fieldset class="stop-when">
+            <legend><c:out value="${t['roster.stopWhen']}"/></legend>
+            <label class="choice"><input type="radio" name="when" value="now" checked><c:out value="${t['roster.stopNow']}"/></label>
+            <label class="choice"><input type="radio" name="when" value="later"><c:out value="${t['roster.stopLater']}"/></label>
+        </fieldset>
+        <div class="stop-later">
+            <label for="roster-stop-at"><c:out value="${t['roster.stopAt']}"/></label>
+            <input id="roster-stop-at" name="at" type="time" value="<c:out value='${v.stopNowText}'/>">
+            <p class="hint"><c:out value="${t['roster.stopLaterHint']}"/></p>
+        </div>
+        <p class="hint"><c:out value="${t['roster.stopHint']}"/></p>
+        <div class="certify-actions">
+            <button type="submit" class="button"><c:out value="${t['roster.stopButton']}"/></button>
+            <button type="submit" class="button secondary" formmethod="dialog" formnovalidate><c:out value="${t['common.cancel']}"/></button>
+        </div>
+    </form>
+</dialog>
+</c:if>
+<c:if test="${canStop and v.stopped}">
 <dialog class="popup" id="roster-stop" aria-labelledby="roster-stop-title">
     <h2 id="roster-stop-title"><c:out value="${v.stopped ? t['roster.restartButton'] : t['roster.stopButton']}"/></h2>
     <form method="post" action="<c:url value='/roster/line'/>" class="form">
@@ -170,6 +217,7 @@
 <c:if test="${not empty v.stops}">
     <p class="hint roster-stops"><ic:icon name="octagon-pause"/>
         <c:forEach items="${v.stops}" var="st" varStatus="sx"><c:if test="${not sx.first}"> &middot; </c:if><c:choose>
+            <c:when test="${empty st.to and st.planned}"><c:out value="${ui:fmt1(t, 'roster.stopsAt', ui:ampm(t, st.from))}"/></c:when>
             <c:when test="${empty st.to}"><c:out value="${ui:fmt1(t, 'roster.stoppedSince', ui:ampm(t, st.from))}"/></c:when>
             <c:otherwise><c:out value="${ui:fmt2(t, 'roster.stoppedFromTo', ui:ampm(t, st.from), ui:ampm(t, st.to))}"/></c:otherwise>
         </c:choose></c:forEach>
@@ -235,7 +283,8 @@
             <div class="paused-text">
                 <strong><c:out value="${t['roster.pausedTitle']}"/></strong>
                 <span><c:out value="${t['roster.pausedText']}"/></span>
-                <span><c:out value="${t['roster.pausedCrew']}"/></span>
+                <%-- Its people stay on it (owner, 2026-12-10: only Clear roster empties a roster). --%>
+                <span><c:out value="${v.headcount > 0 ? ui:fmt1(t, 'roster.pausedKept', v.headcount) : t['roster.pausedCrew']}"/></span>
             </div>
             <c:if test="${v.canSetRunning}">
                 <form method="post" action="<c:url value='/roster/line'/>" class="paused-form">
@@ -537,6 +586,9 @@
                                     <c:forEach items="${b.entries}" var="e">
                                         <c:choose>
                                             <c:when test="${e.present}"><span class="badge green" title="<c:out value='${e.name}'/>"><ic:icon name="circle-check"/><c:out value="${t['attendance.PRESENT']}"/></span></c:when>
+                                            <%-- Present but working on another line then (owner, 2026-12-10): the place is empty. --%>
+                                            <c:when test="${e.missing}"><span class="badge red" title="<c:out value='${e.name}'/>"><c:out value="${t['attendance.MISSING']}"/></span></c:when>
+                                            <c:when test="${e.waiting}"><span class="badge yellow" title="<c:out value='${e.name}'/>"><c:out value="${t['attendance.WAITING']}"/></span></c:when>
                                             <c:when test="${e.noClockIn}"><span class="badge red" title="<c:out value='${e.name}'/>"><c:out value="${t['attendance.NO_CLOCK_IN']}"/></span></c:when>
                                             <c:when test="${e.notMarked}"><span class="badge red" title="<c:out value='${e.name}'/>"><c:out value="${t['attendance.NOT_MARKED']}"/></span></c:when>
                                             <c:otherwise><span class="badge red" title="<c:out value='${e.name}'/>"><c:out value="${t['attendance.ABSENT']}"/></span></c:otherwise>
@@ -584,7 +636,7 @@
                                     <table class="roster-rows">
                                         <tbody>
                                         <c:forEach items="${b.entries}" var="e">
-                                            <tr id="entry-${e.assignmentId}" class="${e.absent and not e.notMarked ? 'absent' : ''}">
+                                            <tr id="entry-${e.assignmentId}" class="${e.plantAbsent or e.missing ? 'absent' : ''}">
                                                 <%-- Attendance (absent unless marked present; clock-ins mark present, the
                                                      TL's mark wins) is shown in the section's head (owner, 2026-12-04). --%>
                                                 <td class="who-cell"><a href="<c:url value='/certs/worker'><c:param name='id' value='${e.employeeId}'/></c:url>"><c:out value="${e.name}"/></a>
@@ -594,10 +646,28 @@
                                                     <c:forEach items="${e.absences}" var="a"><br><span class="badge planned-away"><ic:icon name="calendar-clock"/><%@ include file="/WEB-INF/jspf/absence-text.jspf" %></span></c:forEach>
                                                     <c:if test="${e.overtime}"><br><span class="badge blue"><ic:icon name="clock"/><c:out value="${ui:fmt1(t, 'overtime.entryBadge', ui:ampm(t, e.toText))}"/></span></c:if>
                                                     <c:if test="${e.swap}"><br><span class="badge blue"><c:out value="${ui:fmt1(t, 'overtime.swapBadge', ui:ampm(t, e.toText))}"/></span></c:if>
+                                                    <%-- Owner, 2026-12-10: present but working on another line then ("Missing"),
+                                                         or waiting to be put to work on this confirmed roster. --%>
+                                                    <c:if test="${e.missing}"><br><span class="hint inline missing-note"><ic:icon name="arrow-left-right"/><c:choose>
+                                                        <c:when test="${not empty e.missingLine}"><c:out value="${ui:fmt2(t, 'roster.missingOn', e.missingLine, ui:ampm(t, e.missingFrom))}"/></c:when>
+                                                        <c:otherwise><c:out value="${t['roster.missingElsewhere']}"/></c:otherwise></c:choose></span></c:if>
+                                                    <c:if test="${e.waiting}"><br><span class="hint inline"><c:out value="${t['roster.waitingHint']}"/></span></c:if>
+                                                    <c:if test="${v.canEdit and b.editable and (e.missing or e.waiting)}">
+                                                        <form method="post" action="<c:url value='/roster/line'/>" class="row-mark">
+                                                            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                                            <input type="hidden" name="action" value="workHere">
+                                                            <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+                                                            <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+                                                            <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+                                                            <input type="hidden" name="assignment" value="<c:out value='${e.assignmentId}'/>">
+                                                            <button type="submit" class="mark-button"><ic:icon name="user-check"/><c:out value="${t['roster.workHere']}"/></button>
+                                                        </form>
+                                                    </c:if>
                                                     <%-- Under the name (owner, 2026-12-05): "Mark absent", or "Mark present" once
-                                                         marked absent. The Present button stays on the right while pending. --%>
+                                                         marked absent. The Present button stays on the right while pending.
+                                                         Since 2026-12-10 the mark is the person's ONE mark of the day. --%>
                                                     <c:if test="${v.canEdit and b.editable}">
-                                                        <c:set var="markedAbsent" value="${e.absent and not e.notMarked}"/>
+                                                        <c:set var="markedAbsent" value="${e.plantAbsent}"/>
                                                         <form method="post" action="<c:url value='/roster/line'/>" class="row-mark">
                                                             <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
                                                             <input type="hidden" name="action" value="attendance">
@@ -607,6 +677,15 @@
                                                             <input type="hidden" name="assignment" value="<c:out value='${e.assignmentId}'/>">
                                                             <input type="hidden" name="value" value="${markedAbsent ? 'PRESENT' : 'ABSENT'}">
                                                             <button type="submit" class="mark-button"><ic:icon name="${markedAbsent ? 'user-check' : 'user-round-minus'}"/><c:out value="${t[markedAbsent ? 'roster.markPresentShort' : 'roster.markAbsentShort']}"/></button>
+                                                        </form>
+                                                        <%-- Shortcut (owner, 2026-12-10): take this person off today's roster in one
+                                                             tap (asks first; same as "..." > Change > Remove). --%>
+                                                        <form method="post" action="<c:url value='/roster/entry'/>" class="row-mark"
+                                                              data-confirm="<c:out value="${ui:fmt1(t, 'roster.removeTodayAsk', e.name)}"/>">
+                                                            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                                            <input type="hidden" name="action" value="remove">
+                                                            <input type="hidden" name="id" value="<c:out value='${e.assignmentId}'/>">
+                                                            <button type="submit" class="mark-button"><ic:icon name="user-x"/><c:out value="${t['roster.removeToday']}"/></button>
                                                         </form>
                                                     </c:if></td>
                                                 <%-- Times only when not the whole shift ("Whole shift" not written: owner, 2026-12-04). --%>
@@ -628,7 +707,7 @@
                                                         <%-- Present above Absent (owner, 2026-12-04). --%>
                                                         <div class="att-buttons">
                                                         <c:forEach items="${['PRESENT']}" var="a">
-                                                            <c:if test="${e.notMarked}">
+                                                            <c:if test="${empty e.plant and not e.overtime and not e.swap}">
                                                                 <form method="post" action="<c:url value='/roster/line'/>" class="inline">
                                                                     <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
                                                                     <input type="hidden" name="action" value="attendance">
@@ -938,12 +1017,13 @@
         </c:if>
 
         <%-- Bar at the bottom of the screen (owner's design, 2026-12-03): ONE "Add all" for
-             the whole roster (greyed out until a name is entered; js/person-picker.js).
-             "Confirm roster" was REMOVED (owner, 2026-12-05): the roster is complete by itself
-             once every place is filled and everyone is marked. --%>
+             the whole roster (greyed out until a name is entered; js/person-picker.js), and
+             "Confirm roster · Start line" (back on 2026-12-10, owner: attendance is one mark per
+             person per day; confirming puts the people present on this roster to work here). --%>
         <c:set var="barAdd" value="${v.canEdit and not v.poolLocked and not planTab}"/>
         <c:set var="barPlan" value="${v.canEdit and planTab}"/>
-        <c:if test="${barAdd or barPlan}">
+        <c:set var="barConfirm" value="${v.canEdit and not empty v.day and not v.day.confirmed and not v.day.notRunning}"/>
+        <c:if test="${barAdd or barPlan or barConfirm}">
             <div class="add-all-bar roster-bar">
                 <%-- Add all / Save places belong to the Staffing view only (owner, 2026-12-03):
                      hidden on Break coverage (js/roster-view.js). --%>
@@ -958,6 +1038,61 @@
                     <button type="submit" form="roster-plan-form" class="button" data-add-all><ic:icon name="users"/><c:out value="${t['crew.planSave']}"/></button>
                     <span class="bar-hint" data-add-all-hint hidden><ic:icon name="info"/><c:out value="${ui:fmt1(t, 'roster.addAllEnable', t['crew.planSave'])}"/></span>
                     </span>
+                </c:if>
+                <c:if test="${barConfirm}">
+                    <form method="post" action="<c:url value='/roster/line'/>" class="bar-confirm">
+                        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                        <input type="hidden" name="action" value="confirm">
+                        <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+                        <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+                        <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+                        <input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>">
+                        <%-- Owner, 2026-12-10: greyed out with the reason only below the minimum
+                             coverage (ROSTER_MIN_START_PERCENT); with empty / absent / pending spots
+                             above it, the button opens a pop-up listing them and asking if it is OK
+                             to start. The server checks again (RosterService.coverage). --%>
+                        <c:set var="cv" value="${v.coverage}"/>
+                        <c:if test="${not empty cv}"><span class="bar-coverage"><c:out value="${ui:fmt3(t, 'roster.coverageShort', cv.percent, cv.covered, cv.spots)}"/></span></c:if>
+                        <c:choose>
+                            <c:when test="${not empty v.confirmBlockKey}">
+                                <c:set var="ba" value="${v.confirmBlockArgs}"/>
+                                <c:set var="whyNot" value="${ui:fmt3(t, v.confirmBlockKey, ba[0], fn:length(ba) > 1 ? ba[1] : '', fn:length(ba) > 2 ? ba[2] : '')}"/>
+                                <span class="bar-error" title="<c:out value='${whyNot}'/>"><c:out value="${whyNot}"/></span>
+                                <button type="submit" class="button" disabled><ic:icon name="circle-play"/><c:out value="${t['roster.confirmStart']}"/></button>
+                            </c:when>
+                            <c:when test="${not empty cv and cv.gaps}">
+                                <button type="button" class="button" data-open-dialog="roster-start-gaps"
+                                        title="<c:out value="${t['roster.confirmStartHint']}"/>"><ic:icon name="circle-play"/><c:out value="${t['roster.confirmStart']}"/></button>
+                            </c:when>
+                            <c:otherwise>
+                                <button type="submit" class="button" title="<c:out value="${t['roster.confirmStartHint']}"/>"><ic:icon name="circle-play"/><c:out value="${t['roster.confirmStart']}"/></button>
+                            </c:otherwise>
+                        </c:choose>
+                    </form>
+                    <%-- Start with gaps? (owner, 2026-12-10): the spots not covered, then OK / Cancel. --%>
+                    <c:if test="${empty v.confirmBlockKey and not empty cv and cv.gaps}">
+                        <dialog class="popup" id="roster-start-gaps" aria-labelledby="roster-start-gaps-title">
+                            <h2 id="roster-start-gaps-title"><ic:icon name="triangle-alert"/><c:out value="${t['roster.gapsTitle']}"/></h2>
+                            <p><c:out value="${ui:fmt3(t, 'roster.gapsText', cv.percent, cv.covered, cv.spots)}"/></p>
+                            <ul class="gap-list">
+                                <c:forEach items="${cv.gapList}" var="g">
+                                    <li><strong><c:out value="${g[0]}"/></strong> &middot; <c:out value="${t['roster.gap.'.concat(g[1])]}"/></li>
+                                </c:forEach>
+                            </ul>
+                            <p class="hint"><c:out value="${t['roster.gapsAsk']}"/></p>
+                            <form method="post" action="<c:url value='/roster/line'/>" class="certify-actions">
+                                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                <input type="hidden" name="action" value="confirm">
+                                <input type="hidden" name="accept" value="1">
+                                <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+                                <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+                                <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+                                <input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>">
+                                <button type="submit" class="button"><ic:icon name="circle-play"/><c:out value="${t['roster.gapsOk']}"/></button>
+                                <button type="submit" class="button secondary" formmethod="dialog" formnovalidate><c:out value="${t['common.cancel']}"/></button>
+                            </form>
+                        </dialog>
+                    </c:if>
                 </c:if>
             </div>
         </c:if>

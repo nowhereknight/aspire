@@ -62,6 +62,27 @@ public final class TestData {
         }
     }
 
+    /**
+     * Marks present (attendance = ONE mark per person per day since 2026-12-10, attendance_mark)
+     * everyone on the regular roster slots matching {@code where} (SQL on roster_assignment, e.g.
+     * "roster_id = ?"), and puts them to work on those slots (allocated), as a confirmed roster would.
+     */
+    public static void present(DataSource ds, String where, Object... params) throws SQLException {
+        exec(ds, "UPDATE attendance_mark SET attendance = 'PRESENT', source = 'MANUAL' WHERE EXISTS ("
+                + "SELECT 1 FROM roster_assignment a WHERE a.employee_id = attendance_mark.employee_id "
+                + "AND a.work_date = attendance_mark.work_date AND a.shift_code = attendance_mark.shift_code "
+                + "AND a.kind = 'REGULAR' AND " + where.replace("roster_id", "a.roster_id")
+                        .replace("employee_id", "a.employee_id").replace("work_date", "a.work_date") + ")", params);
+        exec(ds, "INSERT INTO attendance_mark (work_date, shift_code, employee_id, attendance, source, marked_at) "
+                + "SELECT DISTINCT a.work_date, a.shift_code, a.employee_id, 'PRESENT', 'MANUAL', CURRENT_TIMESTAMP "
+                + "FROM roster_assignment a WHERE a.kind = 'REGULAR' AND " + where.replace("roster_id", "a.roster_id")
+                        .replace("employee_id", "a.employee_id").replace("work_date", "a.work_date")
+                + " AND NOT EXISTS (SELECT 1 FROM attendance_mark m WHERE m.employee_id = a.employee_id "
+                + "AND m.work_date = a.work_date AND m.shift_code = a.shift_code)", params);
+        exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
+                + "WHERE kind = 'REGULAR' AND " + where, params);
+    }
+
     /** First column of the first row of a query, as a string (null if no row). */
     public static String one(DataSource ds, String sql, Object... params) throws SQLException {
         try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {

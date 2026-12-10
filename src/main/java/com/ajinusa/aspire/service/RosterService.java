@@ -61,9 +61,11 @@ import com.ajinusa.aspire.util.UserException;
  *
  *  - Start: every line's DRAFT at the shift start, pre-filled from the line's last roster
  *    with people for that shift (each person once, whole shift, where they were last).
- *  - Done (owner, 2026-12-05; no "Confirm roster"): every place filled and everyone marked;
- *    ASPIRE records it as CONFIRMED (`recordDone`). Late = not done by the deadline.
- *    A done roster can still be edited; every such edit is audited.
+ *  - Attendance (owner, 2026-12-10) = ONE mark per person per day (`markPlant`), present or
+ *    absent in the plant. "Confirm roster · Start line" (`confirm`) puts everyone present on
+ *    it to work on the line (`allocate`); someone working on one line shows "Missing" on
+ *    their other running rosters from then. Late = not confirmed by the deadline. A
+ *    confirmed roster can still be edited; every such edit is audited.
  *
  * Who: the TL/SV who leads the main line on that shift, and ADMIN. Everyone may look.
  */
@@ -117,10 +119,7 @@ public class RosterService {
         private int absentCount;
         private boolean done;
 
-        /**
-         * Done (owner, 2026-12-05; replaces "Confirmed"): every place filled and everyone marked,
-         * now or once already (recorded as CONFIRMED). False for no roster / "won’t start now".
-         */
+        /** Confirmed ("Confirm roster · Start line", owner 2026-12-10). False for no roster / "won’t start now". */
         public boolean isDone() { return done; }
 
         OverviewRow(LineRow line, RosterDay day, int headcount, boolean canEdit, boolean late, String dueText) {
@@ -150,6 +149,15 @@ public class RosterService {
         public int getAbsentCount() { return absentCount; }
         public boolean isAlert() { return emptyCount + absentCount > 0; }
 
+        private java.util.Set<Long> emptyLines = java.util.Collections.emptySet();
+
+        /**
+         * Area pictures (owner, 2026-12-10): the lines of this roster (main line and sublines)
+         * with a section empty at some time, each line counted with the lines above it. A box
+         * of such a line is yellow with a warning mark, even once the line has started.
+         */
+        public java.util.Set<Long> getEmptyLines() { return emptyLines; }
+
         public LineRow getLine() { return line; }
         /** null = not started yet. */
         public RosterDay getDay() { return day; }
@@ -172,15 +180,12 @@ public class RosterService {
     }
 
     /**
-     * Overdue (owner, 2026-12-05; no "Confirm roster" any more): the deadline has passed and
-     * the roster is not done (a place still empty, or someone still "Attendance pending"),
-     * or there is no roster at all. A roster recorded as done once stays done (later gaps are
-     * the empty-spot / absent alerts). A line marked "won’t start now" is never late (Phase 7).
-     *
-     * @param doneNow the roster is done right now (see `done`)
+     * Overdue (owner, 2026-12-10: "Confirm roster · Start line" is back): the deadline has passed
+     * and the roster is not confirmed, or there is no roster at all. A line marked "won’t start
+     * now" is never late (Phase 7).
      */
-    private boolean late(RosterDay day, boolean doneNow, LocalDateTime deadline) {
-        return (day == null || !(doneNow || day.isConfirmed() || day.isNotRunning()))
+    private boolean late(RosterDay day, LocalDateTime deadline) {
+        return (day == null || !(day.isConfirmed() || day.isNotRunning()))
                 && !LocalDateTime.now(clock).isBefore(deadline);
     }
 
@@ -231,6 +236,8 @@ public class RosterService {
     static final class Checked {
         final List<RosterSection> sections;
         final boolean idle;
+        /** Forklift driver spots, checked like a section (owner, 2026-12-10: due diligence). */
+        List<com.ajinusa.aspire.model.DriverSpot> drivers = new ArrayList<com.ajinusa.aspire.model.DriverSpot>();
 
         Checked(List<RosterSection> sections, boolean idle) {
             this.sections = sections;
@@ -241,9 +248,12 @@ public class RosterService {
     /** The checks of the roster screen (empty spots, people and their certifications) for one roster. */
     Checked check(Connection conn, RosterDay day) throws SQLException {
         ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
-        SectionList list = sections(conn, mainLine(conn, day.getLineId()), day, sc, usableBreaks(conn, day.getShiftCode()),
+        List<ShiftBreak> breaks = usableBreaks(conn, day.getShiftCode());
+        SectionList list = sections(conn, mainLine(conn, day.getLineId()), day, sc, breaks,
                 dao.runningBreaks(conn, day.getRosterId()));
-        return new Checked(list, !list.idle.isEmpty());
+        Checked out = new Checked(list, !list.idle.isEmpty());
+        out.drivers = new DriverService(dataSource, clock).spots(conn, day, bundle(conn, day.getLineId()), sc, breaks);
+        return out;
     }
 
     /** When rosters of this date + shift have to be confirmed by. */
@@ -317,7 +327,15 @@ public class RosterService {
             Map<Long, Long> crewWith = structureDao.crewWith(conn);
             Map<Long, String> names = lineNames(conn);
             Map<Long, int[]> alerts = new HashMap<Long, int[]>(); // roster line -> {empty, absent, done}, worked out once
-            for (LineRow line : StructureService.tree(structureDao.allLines(conn), null, null, "name", true)) {
+            Map<Long, java.util.Set<Long>> emptyLines = new HashMap<Long, java.util.Set<Long>>(); // roster line -> lines with an empty section
+            List<LineRow> plantLines = structureDao.allLines(conn);
+            Map<Long, Long> parentOf = new HashMap<Long, Long>();
+            for (LineRow l : plantLines) {
+                if (l.getParentLineId() != null) {
+                    parentOf.put(l.getLineId(), l.getParentLineId());
+                }
+            }
+            for (LineRow line : StructureService.tree(plantLines, null, null, "name", true)) {
                 if (line.getDepth() != 0 || !line.isActive()) {
                     continue;
                 }
@@ -338,10 +356,17 @@ public class RosterService {
                     List<ShiftBreak> breaks = usableBreaks(conn, shift);
                     SectionList list = sections(conn, mainLine(conn, rosterLine), day, sc, breaks,
                             dao.runningBreaks(conn, day.getRosterId()));
+                    java.util.Set<Long> empties = new java.util.HashSet<Long>();
                     for (RosterSection s : list) {
                         a[0] += s.isEmptySpot() ? 1 : 0;
                         a[1] += s.getAbsentCount();
+                        // The section's line and every line above it (subline -> main line).
+                        for (Long l = s.isEmptySpot() ? s.getSection().getLineId() : null; l != null
+                                && empties.add(l); l = parentOf.get(l)) {
+                            // walking up
+                        }
                     }
+                    emptyLines.put(rosterLine, empties);
                     a[0] += list.idle.isEmpty() ? 0 : 1; // nobody on any line of the bundle at some time
                     // Forklift drivers (owner, 2026-12-04): no driver present / driver absent.
                     List<com.ajinusa.aspire.model.DriverSpot> spots = new DriverService(dataSource, clock)
@@ -350,14 +375,16 @@ public class RosterService {
                         a[0] += d.isEmptySpot() ? 1 : 0;
                         a[1] += d.getAbsentCount();
                     }
-                    a[2] = done(list, list.idle, spots) ? 1 : 0;
                     alerts.put(rosterLine, a);
                 }
                 OverviewRow row = new OverviewRow(line, day, n == null ? 0 : n, canEdit,
-                        late(day, a[2] == 1, deadline), clockText(deadline));
-                row.done = day != null && !day.isNotRunning() && (a[2] == 1 || day.isConfirmed());
+                        late(day, deadline), clockText(deadline));
+                row.done = day != null && !day.isNotRunning() && day.isConfirmed();
                 row.emptyCount = a[0];
                 row.absentCount = a[1];
+                if (emptyLines.containsKey(rosterLine)) {
+                    row.emptyLines = emptyLines.get(rosterLine);
+                }
                 row.bundled = rosterLine != line.getLineId();
                 List<String> others = new ArrayList<String>();
                 for (Long id : bundle(conn, rosterLine)) {
@@ -526,14 +553,23 @@ public class RosterService {
         public boolean isCanSetRunning() { return canSetRunning; }
         /** Times the line was stopped (owner, 2026-12-04), oldest first. */
         public List<StopView> getStops() { return stops; }
-        /** Stopped right now (a stop with no restart). */
+        /** Stopped right now (a stop with no restart that has begun; a planned one has not). */
         public boolean isStopped() {
             for (StopView s : stops) {
-                if (s.getTo() == null) {
+                if (s.getTo() == null && !s.isPlanned()) {
                     return true;
                 }
             }
             return false;
+        }
+        /** A stop set for later this shift (owner, 2026-12-10): its "HH:MM", or null. Running until then. */
+        public String getPlannedStop() {
+            for (StopView s : stops) {
+                if (s.getTo() == null && s.isPlanned()) {
+                    return s.getFrom();
+                }
+            }
+            return null;
         }
         /** "HH:MM" now inside the shift (the start before it, the end after it): default stop/restart time. */
         public String getStopNowText() { return stopNowText; }
@@ -547,11 +583,19 @@ public class RosterService {
         public String getDueText() { return dueText; }
 
         private boolean done;
-        /**
-         * Done (owner, 2026-12-05; replaces "Confirm roster"): every place filled and everyone
-         * marked present or absent, now or once already (recorded as CONFIRMED).
-         */
+        /** Confirmed: the TL / SV pressed "Confirm roster · Start line" (owner, 2026-12-10). */
         public boolean isDone() { return done; }
+
+        private String[] confirmBlock;
+        private Coverage coverage;
+        /** Not confirmed yet and it cannot be: the message key saying why (null = it can be). */
+        public String getConfirmBlockKey() { return confirmBlock == null ? null : confirmBlock[0]; }
+        /** The message's arguments (names, or percent, minimum, covered, spots). */
+        public String[] getConfirmBlockArgs() {
+            return confirmBlock == null ? null : java.util.Arrays.copyOfRange(confirmBlock, 1, confirmBlock.length);
+        }
+        /** How well the roster is covered (null once confirmed / not running): for the start pop-up. */
+        public Coverage getCoverage() { return coverage; }
 
         /** Different people of the line's own crew. */
         public int getHeadcount() {
@@ -792,9 +836,14 @@ public class RosterService {
             for (int[] r : sections.idle) {
                 rv.idleTimes.add(new RosterSection.Shortage(sc.text(r[0]), sc.text(r[1]), 0, 1));
             }
-            boolean doneNow = day != null && !day.isNotRunning() && done(sections, sections.idle, rv.drivers);
-            rv.done = day != null && !day.isNotRunning() && (doneNow || day.isConfirmed());
-            rv.late = late(day, doneNow, deadline);
+            rv.done = day != null && !day.isNotRunning() && day.isConfirmed();
+            rv.late = late(day, deadline);
+            // "Confirm roster · Start line" (owner, 2026-12-10): why it cannot be pressed yet.
+            if (day != null && !day.isNotRunning() && !day.isConfirmed()) {
+                rv.coverage = coverage(sections, sections.idle, rv.drivers, sc,
+                        Settings.getInt(conn, Settings.ROSTER_MIN_START_PERCENT));
+                rv.confirmBlock = rv.coverage.getBlock();
+            }
             if (day != null) {
                 for (com.ajinusa.aspire.model.Questionnaire q
                         : new EvaluationService(dataSource, clock).forRoster(conn, day)) {
@@ -1102,6 +1151,9 @@ public class RosterService {
         public boolean isCopiedFromEarlier() { return copiedFromEarlier; }
         public int getCopied() { return copied; }
         public int getSkipped() { return skipped; }
+        /** "Line started" on a paused roster: people already on it, kept as they were (2026-12-10). */
+        private int kept;
+        public int getKept() { return kept; }
     }
 
     /**
@@ -1256,11 +1308,13 @@ public class RosterService {
     /**
      * "This line does not run" for one date + shift (Phase 7, owner 2026-12-03): the TL/SV of
      * the line or ADMIN, ahead or on the day (not for dates before yesterday). A roster not
-     * started yet is created as NOT_RUN; a draft becomes NOT_RUN and everyone on it is taken
-     * off for that day only (they are free to work elsewhere). A confirmed roster is the
-     * record of who worked and cannot be marked. Not late, not checked, never copied.
+     * started yet is created as NOT_RUN; a draft becomes NOT_RUN and KEEPS its people and
+     * drivers (owner, 2026-12-10: only "Clear roster" clears a roster), ready for when the line
+     * starts; while paused they count as on no roster (free to work elsewhere, not expected at
+     * work). A confirmed roster is the record of who worked and cannot be marked. Not late, not
+     * checked, never copied.
      *
-     * @return how many people were taken off, or -1 if it was already marked (nothing changed)
+     * @return how many people stay on the paused roster, or -1 if it was already marked
      */
     public int markNotRunning(final CurrentUser user, final long lineId, final LocalDate date, final String shift)
             throws SQLException {
@@ -1296,23 +1350,168 @@ public class RosterService {
                         on.add(e.getEmployeeId());
                     }
                     people = on.size();
-                    dao.deleteAllEntries(conn, day.getRosterId());
-                    new com.ajinusa.aspire.dao.DriverDao().deleteRows(conn, day.getRosterId()); // drivers too
+                    // People and drivers stay on it (owner, 2026-12-10): nothing is cleared.
                     if (dao.setStatus(conn, day.getRosterId(), "DRAFT", "NOT_RUN") != 1) {
                         throw new UserException("roster.alreadyConfirmed");
                     }
                 }
                 auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_NOT_RUNNING", "ROSTER", day.getRosterId(),
                         rosterText(conn, day) + ": line not running"
-                        + (people > 0 ? ", " + people + " people taken off for the day" : ""));
+                        + (people > 0 ? ", " + people + " people kept on the roster" : ""));
                 return people;
             }
         });
     }
 
+    /** What a bulk "starting now" / "won’t start now" on the roster list did (owner, 2026-12-10). */
+    public static final class BulkRunResult {
+        private final List<String> changed = new ArrayList<String>();
+        private final List<String> unchanged = new ArrayList<String>();
+        private final Map<String, com.ajinusa.aspire.util.Msg> failed = new LinkedHashMap<String, com.ajinusa.aspire.util.Msg>();
+
+        /** Lines changed (line names). */
+        public List<String> getChanged() { return changed; }
+        /** Lines already so (nothing to do). */
+        public List<String> getUnchanged() { return unchanged; }
+        /** Lines refused, with why (e.g. a confirmed roster cannot be marked not running). */
+        public Map<String, com.ajinusa.aspire.util.Msg> getFailed() { return failed; }
+
+        private final List<BulkLine> gaps = new ArrayList<BulkLine>();
+        private final List<BulkLine> tooLow = new ArrayList<BulkLine>();
+        /** "Starting now": lines above the minimum but with gaps; started only once the person says OK. */
+        public List<BulkLine> getGaps() { return gaps; }
+        /** "Starting now": lines below the minimum coverage; their roster runs but the line is not started. */
+        public List<BulkLine> getTooLow() { return tooLow; }
+    }
+
+    /** One line of a bulk "Starting now" that needs a word from the person (kept in the session). */
+    public static final class BulkLine implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final long rosterId;
+        private final String lineName;
+        private final Coverage coverage;
+
+        BulkLine(long rosterId, String lineName, Coverage coverage) {
+            this.rosterId = rosterId;
+            this.lineName = lineName;
+            this.coverage = coverage;
+        }
+
+        public long getRosterId() { return rosterId; }
+        public String getLineName() { return lineName; }
+        public Coverage getCoverage() { return coverage; }
+    }
+
     /**
-     * "Runs after all" (Phase 7): a roster marked not running becomes a draft again, filled
-     * with the crew of the line's last confirmed roster, as if it had just started.
+     * Roster list, several lines ticked at once (owner, 2026-12-10), for one date + shift:
+     * <ul>
+     *   <li>{@code runs} = "Starting now": no roster yet = started (crew of the last roster);
+     *       marked "won’t start now" = runs again with its people ({@link #runsAfterAll}). Then
+     *       the line is STARTED (confirmed, {@link #confirm}) by the coverage rule (owner,
+     *       2026-12-10): every spot covered = started; at or above ROSTER_MIN_START_PERCENT with
+     *       gaps = listed in {@code gaps} (the person says OK, then {@link #confirmMany});
+     *       below = listed in {@code tooLow} (not started). Already confirmed = nothing.</li>
+     *   <li>not {@code runs} = "Line won’t start now" ({@link #markNotRunning}; people kept).</li>
+     * </ul>
+     * Each line on its own (one refused does not stop the others); same rules and audit as the
+     * single buttons. A line of a roster group counts once (its group's roster).
+     */
+    public BulkRunResult setRunningMany(CurrentUser user, List<Long> lineIds, LocalDate date, String shift,
+                                        boolean runs) throws SQLException {
+        BulkRunResult out = new BulkRunResult();
+        Set<Long> seen = new HashSet<Long>();
+        for (Long id : lineIds) {
+            LineRow line;
+            RosterDay day;
+            try (Connection conn = dataSource.getConnection()) {
+                line = structureDao.findLine(conn, id);
+                if (line == null) {
+                    continue;
+                }
+                long rosterLine = rosterLineId(conn, mainLine(conn, id).getLineId());
+                if (!seen.add(rosterLine)) {
+                    continue; // same roster as a line done already
+                }
+                day = dao.find(conn, date, shift, rosterLine);
+            }
+            try {
+                if (!runs) {
+                    if (markNotRunning(user, id, date, shift) < 0) {
+                        out.unchanged.add(line.getName());
+                    } else {
+                        out.changed.add(line.getName());
+                    }
+                } else if (day != null && day.isConfirmed()) {
+                    out.unchanged.add(line.getName()); // started already
+                } else {
+                    long rosterId;
+                    if (day == null) {
+                        start(user, id, date, shift);
+                        try (Connection conn = dataSource.getConnection()) {
+                            rosterId = dao.find(conn, date, shift, rosterLineId(conn, mainLine(conn, id).getLineId()))
+                                    .getRosterId();
+                        }
+                    } else {
+                        if (day.isNotRunning()) {
+                            runsAfterAll(user, day.getRosterId());
+                        }
+                        rosterId = day.getRosterId();
+                    }
+                    Coverage cov;
+                    try (Connection conn = dataSource.getConnection()) {
+                        // Refused here when this person may not start this roster (same check as Confirm).
+                        cov = coverageIn(conn, editable(conn, user, rosterId));
+                    }
+                    if (cov.getBlock() != null) {
+                        out.tooLow.add(new BulkLine(rosterId, line.getName(), cov));
+                    } else if (cov.isGaps()) {
+                        out.gaps.add(new BulkLine(rosterId, line.getName(), cov));
+                    } else {
+                        confirm(user, rosterId, false);
+                        out.changed.add(line.getName());
+                    }
+                }
+            } catch (UserException e) {
+                out.failed.put(line.getName(), e.getMsg());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Bulk "Starting now", second step: the person said OK to start these rosters with their gaps.
+     * Each is confirmed on its own ({@link #confirm} with gaps accepted, so the minimum is still
+     * checked as it stands now); refusals are listed by line.
+     */
+    public BulkRunResult confirmMany(CurrentUser user, List<Long> rosterIds) throws SQLException {
+        BulkRunResult out = new BulkRunResult();
+        for (Long rosterId : new LinkedHashSet<Long>(rosterIds)) {
+            String name = String.valueOf(rosterId);
+            try {
+                try (Connection conn = dataSource.getConnection()) {
+                    RosterDay day = dao.find(conn, rosterId);
+                    if (day == null) {
+                        continue;
+                    }
+                    name = structureDao.findLine(conn, day.getLineId()).getName();
+                    if (day.isConfirmed()) {
+                        out.unchanged.add(name);
+                        continue;
+                    }
+                }
+                confirm(user, rosterId, true);
+                out.changed.add(name);
+            } catch (UserException e) {
+                out.failed.put(name, e.getMsg());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * "Runs after all" (Phase 7): a roster marked not running becomes a draft again. Its people
+     * are kept as they were (owner, 2026-12-10); only an empty one is filled with the crew of the
+     * line's last roster, as if it had just started.
      */
     public StartResult runsAfterAll(final CurrentUser user, final long rosterId) throws SQLException {
         return Tx.run(dataSource, new Tx.Work<StartResult>() {
@@ -1330,12 +1529,19 @@ public class RosterService {
                     throw new UserException("roster.isRunning");
                 }
                 day = dao.find(conn, rosterId);
-                StartResult r = copyCrew(conn, user.getEmployeeId(), day);
+                Set<Long> kept = new HashSet<Long>();
+                for (RosterEntry e : dao.entries(conn, rosterId)) {
+                    kept.add(e.getEmployeeId());
+                }
+                StartResult r = kept.isEmpty() ? copyCrew(conn, user.getEmployeeId(), day)
+                        : new StartResult(rosterId, false, 0, 0);
+                r.kept = kept.size();
                 new DriverService(dataSource, clock).placeAssigned(conn, day, bundle(conn, day.getLineId()),
                         user.getEmployeeId());
                 auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_RUNS", "ROSTER", rosterId,
                         rosterText(conn, day) + ": line runs after all"
-                        + (r.isCopiedFromEarlier() ? ", copied " + r.getCopied() + " people" : ", empty"));
+                        + (!kept.isEmpty() ? ", " + kept.size() + " people kept"
+                           : r.isCopiedFromEarlier() ? ", copied " + r.getCopied() + " people" : ", empty"));
                 return r;
             }
         });
@@ -1390,93 +1596,98 @@ public class RosterService {
     }
 
     /**
-     * No "Confirm roster" any more (owner, 2026-12-05: "if spots in roster are filled and
-     * attendance is made for those spots, roster is not overdue"). Every minute ASPIRE looks at
-     * the started rosters (DRAFT) from this work date on, and records the ones that are done
-     * (every place filled, everyone on them marked present or absent, `done`) as CONFIRMED, by
-     * nobody, at that time: the record that the roster was made, kept for the due diligence
-     * report (on time / late) and as the roster the next one copies. Recorded once; later edits
-     * are audited as edits of a confirmed roster were. Returns how many it recorded.
+     * How well a roster is covered, for "Confirm roster · Start line" (owner, 2026-12-10: a line
+     * does not have to be 100 % set to start; it may run with the main line only, or at half its
+     * manpower). A SPOT = an active section that must be staffed (not optional) of the line and its
+     * sublines; it is covered when someone placed on it is present (marked present and not working
+     * on another line). Spots not covered are listed (empty, absent, attendance pending), and so
+     * are forklift driver spots with no driver present (not counted in the percent).
      */
-    public int recordDone(final LocalDate from) throws SQLException {
-        return Tx.run(dataSource, new Tx.Work<Integer>() {
-            @Override
-            public Integer run(Connection conn) throws SQLException {
-                int n = 0;
-                for (RosterDay day : dao.draftsFrom(conn, from)) {
-                    ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
-                    List<ShiftBreak> breaks = usableBreaks(conn, day.getShiftCode());
-                    SectionList list = sections(conn, mainLine(conn, day.getLineId()), day, sc, breaks,
-                            dao.runningBreaks(conn, day.getRosterId()));
-                    List<com.ajinusa.aspire.model.DriverSpot> drivers = new DriverService(dataSource, clock)
-                            .spots(conn, day, bundle(conn, day.getLineId()), sc, breaks);
-                    if (!done(list, list.idle, drivers)) {
-                        continue;
-                    }
-                    LocalDateTime deadline = confirmDeadline(conn, day.getWorkDate(), day.getShiftCode());
-                    boolean isLate = !LocalDateTime.now(clock).isBefore(deadline);
-                    if (dao.confirm(conn, day.getRosterId(), null, auditDao.now()) != 1) {
-                        continue;
-                    }
-                    Set<Long> people = new HashSet<Long>();
-                    Set<Long> present = new HashSet<Long>();
-                    for (RosterEntry e : dao.entries(conn, day.getRosterId())) {
-                        if (REGULAR.equals(e.getKind())) {
-                            people.add(e.getEmployeeId());
-                            if (e.isPresent()) {
-                                present.add(e.getEmployeeId());
-                            }
-                        }
-                    }
-                    auditDao.log(conn, null, null, "ROSTER_CONFIRM", "ROSTER", day.getRosterId(),
-                            rosterText(conn, day) + ": done (every place filled, everyone marked) with "
-                            + people.size() + " people (" + present.size() + " present, "
-                            + (people.size() - present.size()) + " absent)"
-                            + (isLate ? "; LATE: due " + day.getWorkDate() + " " + clockText(deadline) : ""));
-                    n++;
-                }
-                return n;
-            }
-        });
+    public static final class Coverage implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private int spots;
+        private int covered;
+        private int minPercent;
+        private final List<String> gaps = new ArrayList<String>();
+        private final List<String[]> gapList = new ArrayList<String[]>();
+        private String[] block;
+
+        /** Spots (sections that must be staffed) of the line and its sublines. */
+        public int getSpots() { return spots; }
+        /** Spots with someone present. */
+        public int getCovered() { return covered; }
+        /** Covered share, rounded down (100 when there are no spots). */
+        public int getPercent() { return spots == 0 ? 100 : (int) Math.floor(100.0 * covered / spots); }
+        /** ROSTER_MIN_START_PERCENT. */
+        public int getMinPercent() { return minPercent; }
+        /** Below the minimum: the line cannot be started yet. */
+        public boolean isBelowMinimum() { return getPercent() < minPercent; }
+        /** Spots not covered: {label, kind} (kind = empty, absent, pending, driver). */
+        public List<String[]> getGapList() { return gapList; }
+        /** Something not covered (the person must agree before the line is started). */
+        public boolean isGaps() { return !gapList.isEmpty(); }
+        /** Why it cannot be started: {message key, text}, or null. */
+        public String[] getBlock() { return block; }
+        /** Gaps as one line of text ("Section 1 (empty), Section 3 (absent)"), English words. */
+        String gapsText() { return String.join(", ", gaps); }
     }
 
-    /**
-     * A roster is done (owner, 2026-12-05) when every section that must be staffed has someone
-     * placed for the whole shift (outside stopped breaks; optional sections may stay empty),
-     * every forklift driver spot has a driver placed, and everyone placed (sections, lunch
-     * cover, drivers) is marked present or absent: nobody left "Attendance pending".
-     */
-    static boolean done(List<RosterSection> sections, List<int[]> idle,
-                        List<com.ajinusa.aspire.model.DriverSpot> drivers) {
-        if (!idle.isEmpty()) {
-            return false;
-        }
+    /** The coverage of one roster as it stands now (sections, idle times and driver spots read here). */
+    private Coverage coverageIn(Connection conn, RosterDay day) throws SQLException {
+        ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
+        List<ShiftBreak> breaks = usableBreaks(conn, day.getShiftCode());
+        SectionList list = sections(conn, mainLine(conn, day.getLineId()), day, sc, breaks,
+                dao.runningBreaks(conn, day.getRosterId()));
+        List<com.ajinusa.aspire.model.DriverSpot> drivers = new DriverService(dataSource, clock)
+                .spots(conn, day, bundle(conn, day.getLineId()), sc, breaks);
+        return coverage(list, list.idle, drivers, sc, Settings.getInt(conn, Settings.ROSTER_MIN_START_PERCENT));
+    }
+
+    /** Works out the coverage of a roster (see {@link Coverage}). */
+    static Coverage coverage(List<RosterSection> sections, List<int[]> idle,
+                             List<com.ajinusa.aspire.model.DriverSpot> drivers, ShiftClock sc, int minPercent) {
+        Coverage c = new Coverage();
+        c.minPercent = minPercent;
         for (RosterSection s : sections) {
-            if (s.isUnplaced()) {
-                return false;
+            if (s.getSection().isOptional() || !s.getSection().isActive()) {
+                continue;
             }
+            c.spots++;
+            boolean present = false;
+            boolean pending = false;
             for (RosterEntry e : s.getEntries()) {
-                if (e.isNotMarked()) {
-                    return false;
-                }
+                present |= e.isPresent();
+                pending |= e.getPlant() == null && !e.isOvertime() && !e.isSwap();
             }
-            for (RosterEntry e : s.getCovers()) {
-                if (e.isNotMarked()) {
-                    return false;
-                }
+            if (present) {
+                c.covered++;
+            } else {
+                String kind = s.getEntries().isEmpty() ? "empty" : pending ? "pending" : "absent";
+                c.gapList.add(new String[] {s.getLabel(), kind});
+                c.gaps.add(s.getLabel() + " (" + kind + ")");
             }
         }
         for (com.ajinusa.aspire.model.DriverSpot d : drivers) {
-            if (d.isUnplaced()) {
-                return false;
-            }
+            boolean present = false;
             for (com.ajinusa.aspire.model.DriverSpot.Row r : d.getRows()) {
-                if (r.isNotMarked()) {
-                    return false;
-                }
+                present |= r.isPresent();
+            }
+            if (!present) {
+                c.gapList.add(new String[] {d.getLineName(), "driver"});
+                c.gaps.add(d.getLineName() + " (no forklift driver)");
             }
         }
-        return true;
+        if (!idle.isEmpty()) {
+            List<String> times = new ArrayList<String>();
+            for (int[] r : idle) {
+                times.add(sc.text(r[0]) + "-" + sc.text(r[1]));
+            }
+            c.block = new String[] {"roster.crewIdle", String.join(", ", times)};
+        } else if (c.isBelowMinimum()) {
+            c.block = new String[] {"roster.coverageTooLow", c.getPercent() + "%", c.minPercent + "%",
+                    c.covered + " / " + c.spots};
+        }
+        return c;
     }
 
     /**
@@ -1517,8 +1728,9 @@ public class RosterService {
                 }
                 place(conn, day, worker.getEmployeeId(), REGULAR, free[0], free[1], null);
                 requireQualified(conn, day, section, worker.getEmployeeId());
-                dao.insertEntry(conn, day, worker.getEmployeeId(), section.getSectionId(), free[0], free[1], REGULAR,
-                        NOT_MARKED, "MANUAL", user.getEmployeeId(), auditDao.now());
+                long added = dao.insertEntry(conn, day, worker.getEmployeeId(), section.getSectionId(), free[0],
+                        free[1], REGULAR, NOT_MARKED, "MANUAL", user.getEmployeeId(), auditDao.now());
+                putToWorkIfStarted(conn, user, day, worker.getEmployeeId(), added);
                 if (bundle(conn, day.getLineId()).size() > 1) {
                     // Shared crew: this is also their place on that line's tab.
                     dao.setPlan(conn, rosterId, unitOf(conn, day, section.getLineId()), worker.getEmployeeId(),
@@ -1724,7 +1936,7 @@ public class RosterService {
                         requireRoom(conn, day, to, at, end, null);
                     }
                     dao.insertEntry(conn, day, e.getEmployeeId(), to.getSectionId(), at, end, REGULAR,
-                            e.getAttendance(), "ROTATION", user.getEmployeeId(), auditDao.now());
+                            e.getSlotAttendance(), "ROTATION", user.getEmployeeId(), auditDao.now());
                     what.append(" moves to section ").append(to.getSectionCode());
                 } else {
                     what.append(" leaves the line");
@@ -1741,8 +1953,9 @@ public class RosterService {
                     }
                     place(conn, day, r.getEmployeeId(), REGULAR, at, end, null);
                     requireQualified(conn, day, structureDao.findSection(conn, e.getSectionId()), r.getEmployeeId());
-                    dao.insertEntry(conn, day, r.getEmployeeId(), e.getSectionId(), at, end, REGULAR, NOT_MARKED,
-                            "ROTATION", user.getEmployeeId(), auditDao.now());
+                    long taken = dao.insertEntry(conn, day, r.getEmployeeId(), e.getSectionId(), at, end, REGULAR,
+                            NOT_MARKED, "ROTATION", user.getEmployeeId(), auditDao.now());
+                    putToWorkIfStarted(conn, user, day, r.getEmployeeId(), taken);
                     what.append("; employee ").append(r.getAssociateId()).append(" takes the place");
                 }
                 auditIfConfirmed(conn, user, day, what.toString());
@@ -1863,8 +2076,8 @@ public class RosterService {
         }
         dao.updateSlot(conn, x.getAssignmentId(), x.getSectionId(), x.getSlotStart(), at, user.getEmployeeId(), now);
         long id = dao.insertEntry(conn, day, x.getEmployeeId(), sectionId, at, x.getSlotEnd(), REGULAR,
-                x.getAttendance(), "ROTATION", user.getEmployeeId(), now);
-        dao.updateEntryAttendance(conn, id, x.getAttendance(), x.getAttendanceSource(), user.getEmployeeId(), now);
+                x.getSlotAttendance(), "ROTATION", user.getEmployeeId(), now);
+        dao.updateEntryAttendance(conn, id, x.getSlotAttendance(), x.getSlotSource(), user.getEmployeeId(), now);
     }
 
     /** After the moves: the section holds no more people than it takes between from and to. */
@@ -1875,7 +2088,12 @@ public class RosterService {
         }
     }
 
-    /** Marks a person PRESENT, ABSENT or UNKNOWN on this roster (all their regular slots; overrides a punch). */
+    /**
+     * Marks a person PRESENT, ABSENT or UNKNOWN (= pending again) from a roster: the person's ONE
+     * mark for the day (owner, 2026-12-10), the same on every roster they are on and on the
+     * attendance list. Marked present here while this roster is confirmed = they work here
+     * from now (allocated; "Missing" on their other running rosters from then).
+     */
     public void setAttendance(final CurrentUser user, final long assignmentId, final String attendance)
             throws SQLException {
         if (!("PRESENT".equals(attendance) || "ABSENT".equals(attendance) || "UNKNOWN".equals(attendance))) {
@@ -1887,36 +2105,191 @@ public class RosterService {
                 RosterEntry e = entryOf(conn, assignmentId);
                 RosterDay day = editable(conn, user, e.getRosterId());
                 requireEntry(conn, user, day, e);
-                // Nothing to do only if it is already exactly that AND someone marked it:
-                // "Attendance pending" is stored as ABSENT not marked by anyone, so "Mark
-                // absent" on it must still record the TL's mark (owner, 2026-12-01: the
-                // button seemed to do nothing).
-                boolean marked = !e.isNotMarked();
-                if ((attendance.equals(e.getAttendance()) && marked) || !REGULAR.equals(e.getKind())) {
+                if (!REGULAR.equals(e.getKind())) {
                     return null;
                 }
-                dao.updateAttendance(conn, day.getRosterId(), e.getEmployeeId(), attendance,
-                        "UNKNOWN".equals(attendance) ? "NONE" : "MANUAL", user.getEmployeeId(), auditDao.now());
-                // A mark from the attendance list (made while on no roster) follows this one
-                // (owner, 2026-12-05), so it is never out of date if they leave the roster again.
-                com.ajinusa.aspire.dao.AttendanceDao marks = new com.ajinusa.aspire.dao.AttendanceDao();
-                if (!"UNKNOWN".equals(attendance)
-                        && marks.mark(conn, e.getEmployeeId(), day.getWorkDate(), day.getShiftCode()) != null) {
-                    marks.setMark(conn, e.getEmployeeId(), day.getWorkDate(), day.getShiftCode(), attendance,
-                            user.getEmployeeId(), auditDao.now());
+                markPlant(conn, user.getEmployeeId(), day.getWorkDate(), day.getShiftCode(), e.getEmployeeId(),
+                        "UNKNOWN".equals(attendance) ? null : attendance, "MANUAL", day);
+                return null;
+            }
+        });
+    }
+
+    /**
+     * Sets a person's ONE attendance mark for a work date + shift (owner, 2026-12-10: attendance
+     * is a daily flag; where they work is the roster's business) and keeps the rosters in step:
+     * <ul>
+     *   <li>absent, or back to pending: they are allocated nowhere (no slot of theirs counts);</li>
+     *   <li>present: if marked from a roster that is confirmed (the line started), they work
+     *       there from now; else, if they are on exactly ONE confirmed running roster, there.
+     *       On rosters not confirmed yet nothing is allocated: confirming does it.</li>
+     * </ul>
+     * Audited ATTENDANCE_MARK (and "overrides punch" when a clock-in mark is changed by hand).
+     *
+     * @param mark   PRESENT, ABSENT, or null = pending
+     * @param source MANUAL or PUNCH (actorId null)
+     * @param via    the roster it was marked from, or null (attendance list, clock-ins)
+     * @return true if the mark changed
+     */
+    public boolean markPlant(Connection conn, Long actorId, LocalDate date, String shift, long employeeId,
+                             String mark, String source, RosterDay via) throws SQLException {
+        com.ajinusa.aspire.dao.AttendanceDao marks = new com.ajinusa.aspire.dao.AttendanceDao();
+        String[] before = marks.markRow(conn, employeeId, date, shift);
+        String was = before == null ? null : before[0];
+        if (mark == null ? was == null : mark.equals(was) && source.equals(before[1])) {
+            return false;
+        }
+        java.sql.Timestamp at = auditDao.now();
+        if (mark == null) {
+            marks.clearMark(conn, employeeId, date, shift);
+        } else {
+            marks.setMark(conn, employeeId, date, shift, mark, source, actorId, at);
+        }
+        if (!"PRESENT".equals(mark)) {
+            // Not working anywhere today: no slot of theirs is allocated (or "missing") any more.
+            for (RosterEntry o : dao.slotsOf(conn, date, shift, employeeId)) {
+                if (REGULAR.equals(o.getKind()) && !o.isOvertime() && !o.isSwap()
+                        && !("ABSENT".equals(o.getSlotAttendance()) && "NONE".equals(o.getSlotSource()))) {
+                    dao.updateEntryAttendance(conn, o.getAssignmentId(), "ABSENT", "NONE", actorId, at);
                 }
-                String what = "Employee " + e.getAssociateId() + " attendance "
-                        + (marked ? e.getAttendance() : "PENDING") + " -> " + attendance;
-                if ("PUNCH".equals(e.getAttendanceSource())) {
-                    // Overriding the time clock is always audited (CLAUDE.md "ADP imports").
-                    auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_EDIT", "ROSTER", day.getRosterId(),
-                            rosterText(conn, day) + ": " + what + " (overrides punch)");
-                } else {
-                    auditIfConfirmed(conn, user, day, what);
+            }
+        } else {
+            RosterDay target = via != null && via.isConfirmed() ? via : null;
+            if (target == null) {
+                Set<Long> confirmed = new LinkedHashSet<Long>();
+                Map<Long, RosterDay> days = new HashMap<Long, RosterDay>();
+                for (RosterDay d : dao.forDay(conn, date, shift).values()) {
+                    days.put(d.getRosterId(), d);
                 }
-                if ("PRESENT".equals(attendance)) {
-                    absentElsewhere(conn, user.getEmployeeId(), day, e.getEmployeeId(), e.getAssociateId());
+                for (RosterEntry o : dao.slotsOf(conn, date, shift, employeeId)) {
+                    RosterDay d = days.get(o.getRosterId());
+                    if (REGULAR.equals(o.getKind()) && d != null && d.isConfirmed()) {
+                        confirmed.add(d.getRosterId());
+                    }
                 }
+                if (confirmed.size() == 1) {
+                    target = days.get(confirmed.iterator().next());
+                }
+            }
+            if (target != null) {
+                allocate(conn, actorId, target, employeeId, allocFrom(conn, target));
+            }
+        }
+        String who = employeeDao.findUser(conn, employeeId) == null ? String.valueOf(employeeId)
+                : employeeDao.findUser(conn, employeeId).getAssociateId();
+        String what = date + " " + shift + ": employee " + who + " attendance " + (was == null ? "PENDING" : was)
+                + " -> " + (mark == null ? "PENDING" : mark)
+                + ("PUNCH".equals(source) ? " (clock-in report)" : "")
+                + (before != null && "PUNCH".equals(before[1]) && "MANUAL".equals(source) ? " (overrides punch)" : "")
+                + (via != null ? " (on " + rosterText(conn, via) + ")" : "");
+        auditDao.log(conn, actorId, null, "ATTENDANCE_MARK", "EMPLOYEE", employeeId, what);
+        return true;
+    }
+
+    /**
+     * From when a person put to work on this roster now works there: the shift start before the
+     * shift, now while it runs, the shift start again once it has ended (fixing the record).
+     */
+    private int allocFrom(Connection conn, RosterDay day) throws SQLException {
+        ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
+        int t = minutesNow(sc, day);
+        return t >= sc.length() ? 0 : t;
+    }
+
+    /**
+     * Allocates a person to this roster's line from a minute of the shift (owner, 2026-12-10):
+     * their regular slots here from then are "working here" (a slot running across that minute
+     * is cut there; the earlier part stays as it was), and on every OTHER running roster of the
+     * date + shift their slots from then are "Missing" (working on this line): the place there
+     * is empty and its alarm goes off. Audited ROSTER_EDIT on each other roster changed.
+     */
+    void allocate(Connection conn, Long actorId, RosterDay day, long employeeId, int from) throws SQLException {
+        ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
+        java.sql.Timestamp at = auditDao.now();
+        Map<Long, RosterDay> days = new HashMap<Long, RosterDay>();
+        for (RosterDay d : dao.forDay(conn, day.getWorkDate(), day.getShiftCode()).values()) {
+            days.put(d.getRosterId(), d);
+        }
+        Map<Long, Integer> changedOn = new LinkedHashMap<Long, Integer>();
+        String associateId = null;
+        for (RosterEntry o : dao.slotsOf(conn, day.getWorkDate(), day.getShiftCode(), employeeId)) {
+            associateId = o.getAssociateId();
+            RosterDay other = days.get(o.getRosterId());
+            boolean here = o.getRosterId() == day.getRosterId();
+            if (other == null || other.isNotRunning() || !REGULAR.equals(o.getKind()) || o.isOvertime() || o.isSwap()
+                    || o.getSlotEnd() <= from) {
+                continue;
+            }
+            String want = here ? "PRESENT" : "ABSENT";
+            if (want.equals(o.getSlotAttendance()) && "MANUAL".equals(o.getSlotSource())) {
+                continue; // already so
+            }
+            long target = o.getAssignmentId();
+            // A slot running across "from" is cut only when its earlier part means something
+            // else (here: they worked on another line then; there: they worked there then).
+            // Otherwise the whole slot takes the new state (e.g. a roster confirmed late: the
+            // people placed and present on it worked there from the start).
+            boolean keepEarlier = here
+                    ? "ABSENT".equals(o.getSlotAttendance()) && "MANUAL".equals(o.getSlotSource())
+                    : "PRESENT".equals(o.getSlotAttendance());
+            if (o.getSlotStart() < from && keepEarlier) {
+                // The earlier part stays as it was (the record); from then on, the new state.
+                dao.updateSlot(conn, o.getAssignmentId(), o.getSectionId(), o.getSlotStart(), from, actorId, at);
+                target = dao.insertEntry(conn, other, employeeId, o.getSectionId(), from, o.getSlotEnd(), REGULAR,
+                        "ABSENT", "ROTATION", actorId, at);
+            }
+            dao.updateEntryAttendance(conn, target, want, "MANUAL", actorId, at);
+            if (!here) {
+                changedOn.merge(other.getRosterId(), 1, Integer::sum);
+            }
+        }
+        for (Long rosterId : changedOn.keySet()) {
+            RosterDay other = days.get(rosterId);
+            auditDao.log(conn, actorId, null, "ROSTER_EDIT", "ROSTER", rosterId, rosterText(conn, other)
+                    + ": employee " + associateId + " missing from " + sc.text(from)
+                    + " (working on " + rosterText(conn, day) + ")");
+        }
+    }
+
+    /**
+     * Someone placed on a roster that is already confirmed (the line runs) and marked present
+     * works there from now (owner, 2026-12-10): their new slot starts now (it cannot start
+     * earlier: they were not here then), and they are allocated from then.
+     */
+    private void putToWorkIfStarted(Connection conn, CurrentUser user, RosterDay day, long employeeId,
+                                    long assignmentId) throws SQLException {
+        if (!day.isConfirmed()
+                || !"PRESENT".equals(new com.ajinusa.aspire.dao.AttendanceDao().mark(conn, employeeId,
+                        day.getWorkDate(), day.getShiftCode()))) {
+            return;
+        }
+        RosterEntry e = dao.entry(conn, assignmentId);
+        int from = allocFrom(conn, day);
+        if (e.getSlotStart() < from && from < e.getSlotEnd()) {
+            dao.updateSlot(conn, assignmentId, e.getSectionId(), from, e.getSlotEnd(), user.getEmployeeId(),
+                    auditDao.now());
+        }
+        allocate(conn, user.getEmployeeId(), day, employeeId, Math.max(e.getSlotStart(), from));
+    }
+
+    /**
+     * "Working here" (owner, 2026-12-10): a person marked present who is waiting on a confirmed
+     * roster, or "Missing" because they work on another line, works on this line from now
+     * (the other line shows them missing from then). They must be marked present first.
+     */
+    public void workHere(final CurrentUser user, final long assignmentId) throws SQLException {
+        Tx.run(dataSource, new Tx.Work<Void>() {
+            @Override
+            public Void run(Connection conn) throws SQLException {
+                RosterEntry e = entryOf(conn, assignmentId);
+                RosterDay day = editable(conn, user, e.getRosterId());
+                requireEntry(conn, user, day, e);
+                if (!e.isPlantPresent()) {
+                    throw new UserException("roster.markPresentFirst", e.getName());
+                }
+                allocate(conn, user.getEmployeeId(), day, e.getEmployeeId(), allocFrom(conn, day));
+                auditIfConfirmed(conn, user, day, "Employee " + e.getAssociateId() + " working here from "
+                        + shiftDao.clock(conn, day.getShiftCode()).text(allocFrom(conn, day)));
                 return null;
             }
         });
@@ -1926,9 +2299,9 @@ public class RosterService {
      * A TL/SV who placed someone and then assessed them from the roster (certify pop-up after
      * "Add all", or the row's "Assess" button) has them in front of them (owner, 2026-12-04):
      * their place on that section of that roster is marked PRESENT, like the "Present" button
-     * (same checks, audit and "absent on their other rosters from now"). Not changed: already
-     * present, or marked ABSENT by hand (the TL's own mark wins). A person not placed there, or
-     * a roster this user may not change, is left alone: returns false, the assessment stands.
+     * (same checks and audit). Not changed: already marked for the day (present, or absent: the
+     * TL's own mark wins). A person not placed there, or a roster this user may not change, is
+     * left alone: returns false, the assessment stands.
      */
     public boolean markPresentAfterAssess(CurrentUser user, long rosterId, long employeeId, long sectionId)
             throws SQLException {
@@ -1936,7 +2309,7 @@ public class RosterService {
         try (Connection conn = dataSource.getConnection()) {
             for (RosterEntry e : dao.entries(conn, rosterId)) {
                 if (e.getEmployeeId() == employeeId && e.getSectionId() == sectionId && REGULAR.equals(e.getKind())
-                        && !"PRESENT".equals(e.getAttendance()) && !"MANUAL".equals(e.getAttendanceSource())) {
+                        && e.getPlant() == null) {
                     assignmentId = e.getAssignmentId();
                     break;
                 }
@@ -1958,56 +2331,6 @@ public class RosterService {
         LocalDateTime start = day.getWorkDate().atStartOfDay().plusMinutes(sc.startOfDay());
         long m = java.time.Duration.between(start, LocalDateTime.now(clock)).toMinutes();
         return (int) Math.max(0, Math.min(sc.length(), m));
-    }
-
-    /**
-     * One person on several lines' rosters (owner, 2026-12-04): marked PRESENT here = from NOW
-     * on (the shift start if it has not started; nothing once it has ended) they are not on
-     * their other rosters of the same date + shift: those slots become ABSENT (marked), so a
-     * line that runs without them shows the alert. Earlier times keep their marks: a slot
-     * running across "now" is split at now. A line marked not running is left as it is.
-     * Audited (ROSTER_EDIT) on each roster changed.
-     */
-    private void absentElsewhere(Connection conn, Long actorId, RosterDay here, long employeeId, String associateId)
-            throws SQLException {
-        ShiftClock sc = shiftDao.clock(conn, here.getShiftCode());
-        int t = minutesNow(sc, here);
-        if (t >= sc.length()) {
-            return; // the shift has ended: the record is corrected by hand only
-        }
-        Map<Long, RosterDay> days = new HashMap<Long, RosterDay>(); // roster_id -> roster
-        for (RosterDay d : dao.forDay(conn, here.getWorkDate(), here.getShiftCode()).values()) {
-            days.put(d.getRosterId(), d);
-        }
-        Map<Long, Integer> changedOn = new LinkedHashMap<Long, Integer>();
-        for (RosterEntry o : dao.slotsOf(conn, here.getWorkDate(), here.getShiftCode(), employeeId)) {
-            RosterDay other = days.get(o.getRosterId());
-            if (o.getRosterId() == here.getRosterId() || other == null || other.isNotRunning()
-                    || !REGULAR.equals(o.getKind()) || o.getSlotEnd() <= t) {
-                continue;
-            }
-            boolean alreadyAbsent = "ABSENT".equals(o.getAttendance()) && !o.isNotMarked();
-            if (alreadyAbsent) {
-                continue;
-            }
-            java.sql.Timestamp at = auditDao.now();
-            if (o.getSlotStart() < t && "PRESENT".equals(o.getAttendance())) {
-                // Present there before now: that stays; from now on, absent.
-                dao.updateSlot(conn, o.getAssignmentId(), o.getSectionId(), o.getSlotStart(), t, actorId, at);
-                long split = dao.insertEntry(conn, other, employeeId, o.getSectionId(), t, o.getSlotEnd(), REGULAR,
-                        "ABSENT", "ROTATION", actorId, at);
-                dao.updateEntryAttendance(conn, split, "ABSENT", "MANUAL", actorId, at);
-            } else {
-                dao.updateEntryAttendance(conn, o.getAssignmentId(), "ABSENT", "MANUAL", actorId, at);
-            }
-            changedOn.merge(other.getRosterId(), 1, Integer::sum);
-        }
-        for (Long rosterId : changedOn.keySet()) {
-            RosterDay other = days.get(rosterId);
-            auditDao.log(conn, actorId, null, "ROSTER_EDIT", "ROSTER", rosterId, rosterText(conn, other)
-                    + ": employee " + associateId + " marked ABSENT from " + sc.text(t)
-                    + " (marked present on " + rosterText(conn, here) + ")");
-        }
     }
 
     /** Takes one slot off the roster. */
@@ -2042,7 +2365,9 @@ public class RosterService {
         return Tx.run(dataSource, new Tx.Work<Integer>() {
             @Override
             public Integer run(Connection conn) throws SQLException {
-                RosterDay day = editable(conn, user, rosterId);
+                // The ONLY way a roster is emptied (owner, 2026-12-10), also one marked
+                // "won’t start now" (it keeps its people otherwise).
+                RosterDay day = editable(conn, user, rosterId, true);
                 // Rosters are recorded as done by themselves now (owner, 2026-12-05), so a done
                 // roster can still be cleared while its shift runs; once the shift has ended it
                 // is the record of who worked.
@@ -2078,11 +2403,22 @@ public class RosterService {
     }
 
     /**
-     * Confirms a DRAFT roster; anyone not marked yet is recorded as ABSENT. Returns the line's
-     * name. No longer on screen (owner, 2026-12-05: rosters are recorded as done by themselves,
-     * `recordDone`); kept for the unit tests, which use it to make a roster the record.
+     * "Confirm roster · Start line" (owner, 2026-12-10; replaces the roster that was "complete"
+     * by itself): the TL / SV of the line (or ADMIN) says the placements are where people really
+     * work. It does not have to be 100 % covered (owner, 2026-12-10): refused only below
+     * ROSTER_MIN_START_PERCENT of its spots covered ({@link #coverage}); with spots empty, absent
+     * or attendance pending (or no forklift driver present) above that, the person must say OK
+     * ({@code acceptGaps}; else `roster.confirmGapsAsk`). Then everyone marked present on it is
+     * ALLOCATED to the line (from the shift start if confirmed before it, else from now): their
+     * other running rosters show them "Missing" from then. People still pending are allocated
+     * when marked present later. Late = after the deadline. Returns the line's name.
      */
     public String confirm(final CurrentUser user, final long rosterId) throws SQLException {
+        return confirm(user, rosterId, false);
+    }
+
+    /** As {@link #confirm(CurrentUser, long)}; {@code acceptGaps} = the person agreed to start with gaps. */
+    public String confirm(final CurrentUser user, final long rosterId, final boolean acceptGaps) throws SQLException {
         return Tx.run(dataSource, new Tx.Work<String>() {
             @Override
             public String run(Connection conn) throws SQLException {
@@ -2090,57 +2426,42 @@ public class RosterService {
                 if (day.isConfirmed()) {
                     throw new UserException("roster.alreadyConfirmed");
                 }
-                // Confirmed at the START of the shift (owner, 2026-11-30: within
-                // ROSTER_CONFIRM_MINUTES), so the end-of-shift questionnaires no longer
-                // hold it up; they stay flagged on the roster until answered.
+                dao.lock(conn, rosterId);
                 LocalDateTime deadline = confirmDeadline(conn, day.getWorkDate(), day.getShiftCode());
-                boolean isLate = late(day, false, deadline);
-                // Every active section needs someone placed on it (owner, 2026-11-30).
-                List<String> unplaced = new ArrayList<String>();
+                boolean isLate = late(day, deadline);
                 ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
-                SectionList list = sections(conn, mainLine(conn, day.getLineId()), day, sc,
-                        usableBreaks(conn, day.getShiftCode()), dao.runningBreaks(conn, rosterId));
-                for (RosterSection s : list) {
-                    if (s.isUnplaced()) {
-                        unplaced.add(s.getLabel());
-                    }
+                Coverage cov = coverageIn(conn, day);
+                if (cov.getBlock() != null) {
+                    throw new UserException(cov.getBlock()[0],
+                            (Object[]) java.util.Arrays.copyOfRange(cov.getBlock(), 1, cov.getBlock().length));
                 }
-                if (!unplaced.isEmpty()) {
-                    throw new UserException("roster.sectionsUnplaced", String.join(", ", unplaced));
+                if (cov.isGaps() && !acceptGaps) {
+                    throw new UserException("roster.confirmGapsAsk", cov.getPercent() + "%");
                 }
-                // Shared crews (Phase 7): at every moment someone is on one of the lines.
-                if (!list.idle.isEmpty()) {
-                    List<String> times = new ArrayList<String>();
-                    for (int[] r : list.idle) {
-                        times.add(sc.text(r[0]) + "-" + sc.text(r[1]));
-                    }
-                    throw new UserException("roster.crewIdle", String.join(", ", times));
-                }
-                // Forklift drivers (owner, 2026-12-04): like a section, someone placed all shift.
-                List<String> noDriver = new DriverService(dataSource, clock).unplacedLines(conn, day,
-                        bundle(conn, day.getLineId()), sc, usableBreaks(conn, day.getShiftCode()));
-                if (!noDriver.isEmpty()) {
-                    throw new UserException("roster.driverUnplaced", String.join(", ", noDriver));
-                }
-                // Only people marked PRESENT count as there (owner, 2026-11-30); old
-                // unmarked rows are recorded as absent.
-                dao.unknownToAbsent(conn, rosterId, user.getEmployeeId(), auditDao.now());
                 if (dao.confirm(conn, rosterId, user.getEmployeeId(), auditDao.now()) != 1) {
                     throw new UserException("roster.alreadyConfirmed");
                 }
+                day = dao.find(conn, rosterId);
+                int from = allocFrom(conn, day);
                 Set<Long> people = new HashSet<Long>();
-                Set<Long> present = new HashSet<Long>();
+                Set<Long> working = new LinkedHashSet<Long>();
                 for (RosterEntry e : dao.entries(conn, rosterId)) {
                     if (REGULAR.equals(e.getKind())) {
                         people.add(e.getEmployeeId());
-                        if (e.isPresent()) {
-                            present.add(e.getEmployeeId());
+                        // Present and not working on another line at the moment: they work here.
+                        if (e.isPlantPresent() && !e.isMissing() && e.getSlotEnd() > from) {
+                            working.add(e.getEmployeeId());
                         }
                     }
                 }
+                for (Long p : working) {
+                    allocate(conn, user.getEmployeeId(), day, p, from);
+                }
                 auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_CONFIRM", "ROSTER", rosterId,
-                        rosterText(conn, day) + ": confirmed with " + people.size() + " people ("
-                        + present.size() + " marked present, " + (people.size() - present.size()) + " absent)"
+                        rosterText(conn, day) + ": confirmed, line started, " + people.size() + " people ("
+                        + working.size() + " working here from " + sc.text(from) + "); "
+                        + cov.getCovered() + " of " + cov.getSpots() + " spots covered (" + cov.getPercent() + "%)"
+                        + (cov.isGaps() ? ", started with gaps agreed: " + cov.gapsText() : "")
                         + (isLate ? "; LATE: due " + day.getWorkDate() + " " + clockText(deadline) : ""));
                 return structureDao.findLine(conn, day.getLineId()).getName();
             }
@@ -2694,7 +3015,7 @@ public class RosterService {
                                 user.getEmployeeId(), auditDao.now());
                         place(conn, day, e.getEmployeeId(), REGULAR, at, e.getSlotEnd(), null);
                         dao.insertEntry(conn, day, e.getEmployeeId(), to.getSectionId(), at, e.getSlotEnd(), REGULAR,
-                                e.getAttendance(), "ROTATION", user.getEmployeeId(), auditDao.now());
+                                e.getSlotAttendance(), "ROTATION", user.getEmployeeId(), auditDao.now());
                     }
                     // Their place on that line (its tab) is where they went (owner, 2026-12-03).
                     dao.setPlan(conn, rosterId, toLineId, e.getEmployeeId(), to.getSectionId(), user.getEmployeeId(),
@@ -3024,6 +3345,12 @@ public class RosterService {
 
     /** The roster (locked), after checking the user may edit it. Not for a line marked not running. */
     private RosterDay editable(Connection conn, CurrentUser user, Long rosterId) throws SQLException {
+        return editable(conn, user, rosterId, false);
+    }
+
+    /** As above; {@code allowPaused} = also a roster marked "won’t start now" (Clear roster). */
+    private RosterDay editable(Connection conn, CurrentUser user, Long rosterId, boolean allowPaused)
+            throws SQLException {
         RosterDay day = rosterId == null ? null : dao.find(conn, rosterId);
         if (day == null) {
             throw new UserException("error.notFound.text");
@@ -3033,7 +3360,7 @@ public class RosterService {
         }
         dao.lock(conn, rosterId);
         day = dao.find(conn, rosterId); // re-read after the lock
-        if (day.isNotRunning()) {
+        if (day.isNotRunning() && !allowPaused) {
             throw new UserException("roster.isNotRunning");
         }
         return day;
@@ -3388,15 +3715,19 @@ public class RosterService {
     public static final class StopView {
         private final String from;
         private final String to;
+        private final boolean planned;
 
-        StopView(String from, String to) {
+        StopView(String from, String to, boolean planned) {
             this.from = from;
             this.to = to;
+            this.planned = planned;
         }
 
         public String getFrom() { return from; }
         /** null = still stopped. */
         public String getTo() { return to; }
+        /** Starts later than now (owner, 2026-12-10): the line runs until then. */
+        public boolean isPlanned() { return planned; }
     }
 
     /**
@@ -3405,12 +3736,27 @@ public class RosterService {
      * marked not running. Audited ROSTER_STOP.
      */
     public void stopLine(final CurrentUser user, final long rosterId, final String atText) throws SQLException {
+        stopLine(user, rosterId, atText, false);
+    }
+
+    /**
+     * Stop "Now" or at a "Future time" (owner, 2026-12-10): {@code future} = the time must be later
+     * than now (`roster.stopNotLater`); the line is shown running until then ({@link StopView#isPlanned}).
+     */
+    public void stopLine(final CurrentUser user, final long rosterId, final String atText, final boolean future)
+            throws SQLException {
         Tx.run(dataSource, new Tx.Work<Void>() {
             @Override
             public Void run(Connection conn) throws SQLException {
                 RosterDay day = editable(conn, user, rosterId);
                 ShiftClock sc = shiftDao.clock(conn, day.getShiftCode());
-                int at = stopTime(sc, day, atText);
+                if (future && (atText == null || atText.trim().isEmpty())) {
+                    throw new UserException("roster.stopPickTime");
+                }
+                int at = stopTime(sc, day, atText); // no time = now (the screen's "Now" sends none)
+                if (future && at <= minutesNow(sc, day)) {
+                    throw new UserException("roster.stopNotLater", sc.text(minutesNow(sc, day)));
+                }
                 for (int[] s : dao.stops(conn, rosterId)) {
                     if (s[2] < 0) {
                         throw new UserException("roster.alreadyStopped");
@@ -3424,7 +3770,7 @@ public class RosterService {
                 }
                 dao.insertStop(conn, rosterId, at, user.getEmployeeId(), auditDao.now());
                 auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_STOP", "ROSTER", rosterId,
-                        rosterText(conn, day) + ": line stopped from " + sc.text(at));
+                        rosterText(conn, day) + ": line " + (future ? "set to stop at " : "stopped from ") + sc.text(at));
                 return null;
             }
         });
@@ -3476,8 +3822,9 @@ public class RosterService {
     /** The stopped stretches of a roster, for the screen. */
     List<StopView> stopViews(Connection conn, RosterDay day, ShiftClock sc) throws SQLException {
         List<StopView> out = new ArrayList<StopView>();
+        int now = minutesNow(sc, day);
         for (int[] s : dao.stops(conn, day.getRosterId())) {
-            out.add(new StopView(sc.text(s[1]), s[2] < 0 ? null : sc.text(s[2])));
+            out.add(new StopView(sc.text(s[1]), s[2] < 0 ? null : sc.text(s[2]), s[1] > now));
         }
         return out;
     }
@@ -3623,11 +3970,16 @@ public class RosterService {
         }
         Map<Long, String> home = new HashMap<Long, String>();
         Map<Long, List<String>> coversElsewhere = new HashMap<Long, List<String>>();
+        // Where people "Missing" here work (owner, 2026-12-10): their allocated slots elsewhere.
+        Map<Long, List<RosterEntry>> workingElsewhere = new HashMap<Long, List<RosterEntry>>();
         for (RosterEntry o : dao.slotsOfDay(conn, day.getWorkDate(), day.getShiftCode())) {
             if (o.getRosterId() == day.getRosterId()) {
                 continue;
             }
             String otherLine = lineNames.get(days.get(o.getRosterId()).getLineId());
+            if (REGULAR.equals(o.getKind()) && o.isAllocated()) {
+                workingElsewhere.computeIfAbsent(o.getEmployeeId(), k -> new ArrayList<RosterEntry>()).add(o);
+            }
             if (REGULAR.equals(o.getKind())) {
                 home.putIfAbsent(o.getEmployeeId(), otherLine);
             } else {
@@ -3651,6 +4003,16 @@ public class RosterService {
                 e.setHomeLineName(home.get(e.getEmployeeId()));
                 block.getCovers().add(e);
             } else {
+                if (e.isMissing()) {
+                    for (RosterEntry o : workingElsewhere.getOrDefault(e.getEmployeeId(),
+                            Collections.<RosterEntry>emptyList())) {
+                        if (o.getSlotStart() < e.getSlotEnd() && o.getSlotEnd() > e.getSlotStart()) {
+                            e.setMissingWhere(lineNames.get(days.get(o.getRosterId()).getLineId()),
+                                    sc.text(Math.max(o.getSlotStart(), e.getSlotStart())));
+                            break;
+                        }
+                    }
+                }
                 List<String> notes = coversElsewhere.get(e.getEmployeeId());
                 if (notes != null) {
                     for (String n : notes) {

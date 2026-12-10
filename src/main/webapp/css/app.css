@@ -2317,6 +2317,34 @@ body:has(.home-style-switch) main.page { padding-bottom: 44px; }
 .layout-spot.paused:not(.dim):not(.lit) .spot-shape polygon { fill: rgba(120, 205, 145, 0.22); stroke: #8fd1a4; }
 .layout-spot.line-spot.paused:not(.dim) .spot-label { background: #4caf6e; }
 .layout-spot .spot-status.off { background: #6cc287; }
+/* Trainings counted everywhere (owner, 2026-12-10): tags and "missing training" marks. */
+.badge.tag-training { display: inline-flex; align-items: center; gap: 4px; background: #e8eefb; color: #1546a8; border: 1px solid #c6d4f2; }
+.badge.tag-training .icon { width: 14px; height: 14px; margin: 0; }
+.mx-train-pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 8px; border-radius: 6px;
+    background: #e8eefb; color: #1546a8; font-size: 12px; font-weight: 600; }
+.mx-train-pill .icon { width: 13px; height: 13px; margin: 0; }
+.mx-pill.untrained { background: #fff1d6; color: #7a4a00; box-shadow: inset 0 0 0 2px #e0a53a; }
+.cov-missing, .cov-needs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; color: #8a5a00; font-size: 0.92em; }
+.cov-needs { color: #1546a8; }
+.cov-missing .icon, .cov-needs .icon { width: 16px; height: 16px; margin: 0; }
+/* Certification pages (owner, 2026-12-10; layMark): the assessed section's stations highlighted
+   in dark blue, the others faded; a still picture (no hover cards). */
+.layout-spot.marked { background: rgba(13, 47, 110, 0.65); border: 3px solid #0d2f6e; box-shadow: 0 0 0 2px #ffffff; z-index: 2; }
+.layout-spot.marked .spot-label { background: #0d2f6e; color: #ffffff; }
+.layout-spot.shape.marked { background: transparent; border: 0; box-shadow: none; }
+.layout-spot.shape.marked .spot-shape polygon { fill: rgba(13, 47, 110, 0.65); stroke: #0d2f6e; stroke-width: 3; }
+.layout-spot.unmarked { opacity: 0.45; }
+.layout-map .layout-spot.marked, .layout-map .layout-spot.unmarked { cursor: default; }
+.cert-card.cert-layout .layout-map { margin: 0; padding: 0 24px 22px; }
+.cert-layout-note { margin: 0 0 10px; color: #52606d; }
+.cert-card.cert-layout .cert-layout-note { padding: 14px 24px 0; }
+.cert-layout-dialog { width: min(1180px, 96vw); }
+/* A section of the line empty at some time (owner, 2026-12-10): yellow box + warning mark, also
+   on a line that has started. */
+.layout-spot.line-spot.has-empty:not(.shape):not(.dim):not(.lit):not(:hover) { background: rgba(245, 180, 0, 0.45);
+    border-color: #d99a00; }
+.layout-spot.has-empty:not(.dim):not(.lit) .spot-shape polygon { fill: rgba(245, 180, 0, 0.45); stroke: #d99a00; }
+.layout-spot.line-spot.has-empty:not(.dim) .spot-label { background: #f5b400; color: #3b2a00; }
 /* Attendance list (owner's design, 2026-12-05; roster/attendance.jsp): "Attendance by line" =
    filter row + one folding card per roster with a table and big Present / Absent buttons
    (floor tablets); "Employees without a roster" = filters + the same table, in batches. */
@@ -2689,7 +2717,21 @@ body:not(.sidebar-open) .sidebar .timebar-now strong { font-size: 11px; font-wei
 .att-fold-space { display: inline-block; width: 40px; }
 .att-pill.none { background: #e9edf3; color: #243b53; }.att-people .att-tap { flex-wrap: nowrap; }
 .att-people .att-btn { min-width: 124px; }
-.att-people td:nth-child(3) { white-space: nowrap; }
+.att-people td:nth-child(4) { white-space: nowrap; }
+/* Tick several people (owner, 2026-12-10; js/att-bulk.js) and a wider Employee column. */
+.att-table th.att-pick, .att-table td.att-pick { width: 44px; padding-right: 0; }
+.att-pick input[type="checkbox"] { width: 22px; height: 22px; margin: 0; cursor: pointer; }
+.att-table .att-name-col { min-width: 260px; }
+.att-people th, .att-people td { padding-left: 14px; padding-right: 14px; }
+.att-people td:nth-child(3) { min-width: 140px; }
+@media (min-width: 1200px) {
+    .att-people td:nth-child(2) .att-who strong, .att-free-table td:nth-child(2) .att-who strong { white-space: nowrap; }
+}
+.att-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.att-bulk-count { font-weight: 700; color: #102a43; margin-right: 6px; }
+.att-bulk-count.none { color: #829ab1; font-weight: 600; }
+.att-bulk .att-btn { min-width: 0; min-height: 42px; font-size: 16px; }
+.att-bulk .att-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .att-regular .att-filters select, .att-regular .att-filters .search-box input { font-size: 16px; }.att-empty-card .att-card-name { flex: 0 0 300px; }
 .att-empty-card .att-open { background: #ffffff; color: #0d1f45; border: 1px solid #243b53; }
 .att-empty-card .att-open:hover, .att-empty-card .att-open:focus-visible { background: #eef4fb; }.att-regular .att-filters { gap: 12px 16px; }
@@ -3595,3 +3637,27 @@ td.right { text-align: right; }
 .hire-due-row-meta { color: #52606d; font-size: 0.92rem; }
 .hire-due-ratings { margin: 4px 0 6px; }
 .hire-due-row textarea { width: 100%; }
+
+/* Roster list: tick lines, then "Starting now" / "Line won’t start now" (owner, 2026-12-10). */
+.bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.bulk-bar .hint { flex: 1 1 200px; }
+.bulk-bar .button svg.icon { margin-right: 4px; }
+.tick-col { width: 36px; text-align: center; }
+.tick-col input[type="checkbox"] { width: 20px; height: 20px; }
+
+/* "Not running" tag in the roster list: grey (owner, 2026-12-10). */
+.badge.not-running { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #d5dbe1; }
+.badge.not-running .icon { width: 15px; height: 15px; margin: 0; }
+
+/* "Confirm roster · Start line" with gaps (owner, 2026-12-10). */
+.bar-coverage { color: #52606d; font-size: 0.92rem; white-space: nowrap; }
+.gap-list { margin: 6px 0 10px; padding-left: 20px; max-height: 40vh; overflow-y: auto; }
+.gap-list li { margin: 2px 0; }
+/* Stop the line "Now" or at a "Future time": the time box only for a future time. */
+.stop-when { border: 0; padding: 0; margin: 0 0 8px; display: flex; gap: 16px; flex-wrap: wrap; }
+.stop-when legend { font-weight: 600; margin-bottom: 4px; }
+.stop-when .choice { display: inline-flex; align-items: center; gap: 6px; }
+.stop-form:has(input[name="when"][value="now"]:checked) .stop-later { display: none; }
+/* Bulk "Starting now" preview on the roster list. */
+.bulk-preview h3 { margin: 12px 0 4px; font-size: 1rem; }
+.bulk-preview ul { margin: 0 0 6px; padding-left: 20px; }

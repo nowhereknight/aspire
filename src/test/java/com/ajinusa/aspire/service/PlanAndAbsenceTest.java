@@ -165,6 +165,7 @@ class PlanAndAbsenceTest {
         TestData.exec(ds, "INSERT INTO roster_assignment (roster_id, work_date, shift_code, employee_id, section_id, slot_end, "
                 + "attendance, updated_by) VALUES (?, ?, 'DAY', ?, ?, 720, 'PRESENT', ?)",
                 Long.parseLong(rosterL1), java.sql.Date.valueOf(FRI), w2, s2, admin);
+        TestData.present(ds, "roster_id = ?", Long.parseLong(rosterL1));    // the daily mark (2026-12-10)
         PlanService.OffResult r = plans.addHolidays(user(admin), FRI, null, Collections.singletonList("DAY"), "WEATHER",
                 "Snow storm");
         assertEquals(1, r.getAdded());

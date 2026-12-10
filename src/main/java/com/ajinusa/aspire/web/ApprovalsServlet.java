@@ -58,6 +58,27 @@ public class ApprovalsServlet extends BaseServlet {
             Page<CertRow> pg = ApprovalList.page(user(req), all, q, line, level, state, pr).withFilters(filters);
             req.setAttribute("pg", pg);
             req.setAttribute("pending", pg.getRows());
+            // Where on the line (owner, 2026-12-10): one picture per section of this batch
+            // (section id -> its line's picture), opened from the row's "Layout" button.
+            java.util.Map<Long, com.ajinusa.aspire.service.LayoutService.Layout> byLine =
+                    new java.util.HashMap<Long, com.ajinusa.aspire.service.LayoutService.Layout>();
+            java.util.Map<Long, com.ajinusa.aspire.service.LayoutService.Layout> layouts =
+                    new java.util.LinkedHashMap<Long, com.ajinusa.aspire.service.LayoutService.Layout>();
+            com.ajinusa.aspire.service.LayoutService ls = new com.ajinusa.aspire.service.LayoutService(dataSource());
+            for (CertRow c : pg.getRows()) {
+                if (layouts.containsKey(c.getSectionId())) {
+                    continue;
+                }
+                com.ajinusa.aspire.service.LayoutService.Layout lay = byLine.get(c.getLineId());
+                if (lay == null) {
+                    lay = ls.lineLayout(c.getLineId());
+                    byLine.put(c.getLineId(), lay);
+                }
+                if (lay.getImage() != null && CertServlet.marked(lay, c.getSectionId())) {
+                    layouts.put(c.getSectionId(), lay);
+                }
+            }
+            req.setAttribute("sectionLayouts", layouts);
             req.setAttribute("allCount", all.size());
             req.setAttribute("lineChoices", ApprovalList.lines(all));
             req.setAttribute("levelChoices", ApprovalList.levels(all));

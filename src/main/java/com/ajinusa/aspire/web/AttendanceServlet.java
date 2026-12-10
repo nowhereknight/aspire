@@ -134,6 +134,53 @@ public class AttendanceServlet extends BaseServlet {
                 }
                 new com.ajinusa.aspire.service.DriverService(dataSource()).setAttendance(user(req), row, value);
                 back += employee == null ? "" : "#att-emp-" + employee;
+            } else if ("markMany".equals(action)) {
+                // Several people ticked at once (owner, 2026-12-10). Each tick is saved on its own,
+                // through the same rule as its own Present / Absent button: "a:<assignment>" =
+                // someone on a roster, "d:<driver row>" = a forklift driver, "f:<employee>" =
+                // someone on no roster. A refusal for one person does not stop the others.
+                String[] picks = req.getParameterValues("pick");
+                if (picks == null || picks.length == 0) {
+                    throw new UserException("attendance.bulkPickPeople");
+                }
+                RosterService roster = new RosterService(dataSource());
+                com.ajinusa.aspire.service.DriverService drivers = new com.ajinusa.aspire.service.DriverService(dataSource());
+                int done = 0;
+                java.util.Set<String> why = new java.util.LinkedHashSet<String>();
+                int failed = 0;
+                Messages t = (Messages) req.getAttribute("t");
+                for (String pick : new java.util.LinkedHashSet<String>(Arrays.asList(picks))) {
+                    try {
+                        int colon = pick == null ? -1 : pick.indexOf(':');
+                        long id;
+                        try {
+                            id = Long.parseLong(pick.substring(colon + 1));
+                        } catch (RuntimeException e) {
+                            throw new UserException("error.invalidInput");
+                        }
+                        String kind = colon < 0 ? "" : pick.substring(0, colon);
+                        if ("a".equals(kind)) {
+                            roster.setAttendance(user(req), id, value);
+                        } else if ("d".equals(kind)) {
+                            drivers.setAttendance(user(req), id, value);
+                        } else if ("f".equals(kind)) {
+                            service.markUnplaced(user(req), id, value);
+                        } else {
+                            throw new UserException("error.invalidInput");
+                        }
+                        done++;
+                    } catch (UserException e) {
+                        failed++;
+                        Msg m = e.getMsg();
+                        why.add(t == null ? m.getKey() : java.text.MessageFormat.format(t.get(m.getKey()), m.getArgs()));
+                    }
+                }
+                String key = "PRESENT".equals(value) ? "attendance.bulkPresent" : "attendance.bulkAbsent";
+                if (failed > 0) {
+                    Flash.setError(req, Msg.of(key + "Some", done, failed, String.join(" | ", why)));
+                } else {
+                    Flash.set(req, Msg.of(key, done));
+                }
             } else if ("allPresent".equals(action)) {
                 Long roster = longParam(req, "roster");
                 Long line = longParam(req, "line");

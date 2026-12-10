@@ -102,6 +102,8 @@ public class SettingsService {
                 new Setting(Settings.NEW_EMPLOYEE_DAYS, false, 0, 365, "PEOPLE", "days"),
                 new Setting(Settings.WARNING_COUNT_MONTHS, false, 1, 60, "PEOPLE", "months"),
                 new Setting(Settings.ROSTER_CONFIRM_MINUTES, false, 5, 240, "ROSTERS", "minAfterStart"),
+                // Owner, 2026-12-10: a line may start with at least 50 % of its spots covered.
+                new Setting(Settings.ROSTER_MIN_START_PERCENT, false, 1, 100, "ROSTERS", "percent"),
                 // Planned absences: times every 4 h from the shift start (owner, 2026-12-05; may change).
                 new Setting(Settings.ABSENCE_SLOT_HOURS, false, 1, 12, "ROSTERS", "hours"),
                 new Setting(Settings.LOGIN_MAX_FAILED_ATTEMPTS, false, 1, 20, "SIGNIN", "attempts"),

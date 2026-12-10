@@ -12,9 +12,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Attendance list (owner, 2026-12-05; no ADP API): table attendance_mark holds the marks of
- * people of a shift who are on NO roster yet. Marks of people on a roster stay on
- * roster_assignment (RosterService.setAttendance).
+ * Attendance (owner, 2026-12-10): table attendance_mark holds ONE mark per person per work
+ * date + shift, present or absent in the plant, whoever they are placed with (one roster,
+ * several, a forklift, or none yet). Marked by hand (source MANUAL) or from the clock-in
+ * report (PUNCH). Where a present person works is the roster's business: their slot is
+ * "allocated" (RosterService.markPlant / allocate).
  */
 public class AttendanceDao {
 
@@ -63,9 +65,9 @@ public class AttendanceDao {
                 + "WHERE e.status = 'ACTIVE' AND e.role_code = 'OPERATOR' "
                 + "AND (e.shift_code = ? OR e.shift_code IS NULL) "
                 + "AND NOT EXISTS (SELECT 1 FROM roster_assignment a WHERE a.employee_id = e.employee_id "
-                + "AND a.work_date = ? AND a.shift_code = ?) "
+                + "AND a.work_date = ? AND a.shift_code = ? AND " + RUNNING.replace("#", "a") + ") "
                 + "AND NOT EXISTS (SELECT 1 FROM roster_driver d WHERE d.employee_id = e.employee_id "
-                + "AND d.work_date = ? AND d.shift_code = ?) "
+                + "AND d.work_date = ? AND d.shift_code = ? AND " + RUNNING.replace("#", "d") + ") "
                 + "ORDER BY " + NameColumns.last("e") + ", " + NameColumns.first("e") + ", e.employee_id")) {
             Date d = Date.valueOf(workDate);
             ps.setDate(1, d);
@@ -98,33 +100,115 @@ public class AttendanceDao {
         }
     }
 
-    /** Sets (or replaces) the mark of one person for this date + shift. */
+    /** The mark of one person for this date + shift as {attendance, source}, or null = not marked. */
+    public String[] markRow(Connection conn, long employeeId, LocalDate workDate, String shift) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT attendance, source FROM attendance_mark "
+                + "WHERE employee_id = ? AND work_date = ? AND shift_code = ?")) {
+            ps.setLong(1, employeeId);
+            ps.setDate(2, Date.valueOf(workDate));
+            ps.setString(3, shift);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? new String[] {rs.getString(1), rs.getString(2)} : null;
+            }
+        }
+    }
+
+    /** Every mark of a date + shift: employee id -> {attendance, source}. */
+    public Map<Long, String[]> marks(Connection conn, LocalDate workDate, String shift) throws SQLException {
+        Map<Long, String[]> out = new java.util.HashMap<Long, String[]>();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT employee_id, attendance, source FROM attendance_mark "
+                + "WHERE work_date = ? AND shift_code = ?")) {
+            ps.setDate(1, Date.valueOf(workDate));
+            ps.setString(2, shift);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.put(rs.getLong(1), new String[] {rs.getString(2), rs.getString(3)});
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Sets (or replaces) the mark of one person for this date + shift, marked by hand. */
     public void setMark(Connection conn, long employeeId, LocalDate workDate, String shift, String attendance,
                         Long by, Timestamp at) throws SQLException {
+        setMark(conn, employeeId, workDate, shift, attendance, "MANUAL", by, at);
+    }
+
+    /**
+     * Sets (or replaces) the mark of one person for this date + shift.
+     *
+     * @param source MANUAL (marked by a TL / SV) or PUNCH (from the clock-in report; by = null)
+     */
+    public void setMark(Connection conn, long employeeId, LocalDate workDate, String shift, String attendance,
+                        String source, Long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE attendance_mark SET attendance = ?, marked_by = ?, marked_at = ? "
+                "UPDATE attendance_mark SET attendance = ?, source = ?, marked_by = ?, marked_at = ? "
                 + "WHERE employee_id = ? AND work_date = ? AND shift_code = ?")) {
             ps.setString(1, attendance);
-            setLongOrNull(ps, 2, by);
-            ps.setTimestamp(3, at);
-            ps.setLong(4, employeeId);
-            ps.setDate(5, Date.valueOf(workDate));
-            ps.setString(6, shift);
+            ps.setString(2, source);
+            setLongOrNull(ps, 3, by);
+            ps.setTimestamp(4, at);
+            ps.setLong(5, employeeId);
+            ps.setDate(6, Date.valueOf(workDate));
+            ps.setString(7, shift);
             if (ps.executeUpdate() > 0) {
                 return;
             }
         }
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO attendance_mark (work_date, shift_code, employee_id, attendance, marked_by, marked_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?)")) {
+                "INSERT INTO attendance_mark (work_date, shift_code, employee_id, attendance, source, marked_by, "
+                + "marked_at) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
             ps.setDate(1, Date.valueOf(workDate));
             ps.setString(2, shift);
             ps.setLong(3, employeeId);
             ps.setString(4, attendance);
-            setLongOrNull(ps, 5, by);
-            ps.setTimestamp(6, at);
+            ps.setString(5, source);
+            setLongOrNull(ps, 6, by);
+            ps.setTimestamp(7, at);
             ps.executeUpdate();
         }
+    }
+
+    /** Takes a person's mark away (back to "Attendance pending"). */
+    public void clearMark(Connection conn, long employeeId, LocalDate workDate, String shift) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "DELETE FROM attendance_mark WHERE employee_id = ? AND work_date = ? AND shift_code = ?")) {
+            ps.setLong(1, employeeId);
+            ps.setDate(2, Date.valueOf(workDate));
+            ps.setString(3, shift);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * SQL condition "the roster of row # runs" (owner, 2026-12-10: a roster marked "won’t start
+     * now" keeps its people, but they are not expected at work, so they count as on no roster).
+     * Replace # with the row's alias.
+     */
+    public static final String RUNNING =
+            "NOT EXISTS (SELECT 1 FROM roster_day nr WHERE nr.roster_id = #.roster_id AND nr.status = 'NOT_RUN')";
+
+    /** People on a running roster (sections or forklift) this date + shift. */
+    public java.util.Set<Long> onAnyRoster(Connection conn, LocalDate workDate, String shift) throws SQLException {
+        java.util.Set<Long> out = new java.util.HashSet<Long>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT a.employee_id FROM roster_assignment a WHERE a.work_date = ? AND a.shift_code = ? "
+                + "AND a.kind = 'REGULAR' AND " + RUNNING.replace("#", "a") + " "
+                + "UNION SELECT d.employee_id FROM roster_driver d WHERE d.work_date = ? AND d.shift_code = ? AND "
+                + RUNNING.replace("#", "d"))) {
+            Date d = Date.valueOf(workDate);
+            ps.setDate(1, d);
+            ps.setString(2, shift);
+            ps.setDate(3, d);
+            ps.setString(4, shift);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getLong(1));
+                }
+            }
+        }
+        return out;
     }
 
     /** True if the person is an ACTIVE operator. */
@@ -139,11 +223,13 @@ public class AttendanceDao {
         }
     }
 
-    /** True if the person is on any roster (or drives on one) this date + shift. */
+    /** True if the person is on any running roster (or drives on one) this date + shift. */
     public boolean onRoster(Connection conn, long employeeId, LocalDate workDate, String shift) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT (SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? AND work_date = ? AND shift_code = ?) "
-                + "+ (SELECT COUNT(*) FROM roster_driver WHERE employee_id = ? AND work_date = ? AND shift_code = ?) FROM dual")) {
+                "SELECT (SELECT COUNT(*) FROM roster_assignment a WHERE a.employee_id = ? AND a.work_date = ? "
+                + "AND a.shift_code = ? AND " + RUNNING.replace("#", "a") + ") "
+                + "+ (SELECT COUNT(*) FROM roster_driver d WHERE d.employee_id = ? AND d.work_date = ? "
+                + "AND d.shift_code = ? AND " + RUNNING.replace("#", "d") + ") FROM dual")) {
             Date d = Date.valueOf(workDate);
             ps.setLong(1, employeeId);
             ps.setDate(2, d);

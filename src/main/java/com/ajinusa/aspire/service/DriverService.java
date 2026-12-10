@@ -529,8 +529,9 @@ public class DriverService {
     }
 
     /**
-     * Marks a driver PRESENT or ABSENT: on every roster of that date + shift (one person, one
-     * fact). Overriding the clock-in report is audited like on the roster.
+     * Marks a driver PRESENT or ABSENT: the person's ONE mark of the day (owner, 2026-12-10;
+     * RosterService.markPlant), so the same on every roster and on the attendance list.
+     * Audited ATTENDANCE_MARK (and on the roster).
      */
     public boolean setAttendance(final CurrentUser user, final long rowId, final String attendance)
             throws SQLException {
@@ -545,8 +546,8 @@ public class DriverService {
                 if (attendance.equals(r.row.getAttendance()) && !r.row.isNotMarked()) {
                     return false; // already so: nothing changed
                 }
-                dao.updateAttendance(conn, day.getWorkDate(), day.getShiftCode(), r.row.getEmployeeId(), attendance,
-                        "MANUAL", user.getEmployeeId(), auditDao.now());
+                rosters().markPlant(conn, user.getEmployeeId(), day.getWorkDate(), day.getShiftCode(),
+                        r.row.getEmployeeId(), attendance, "MANUAL", null);
                 audit(conn, user, day, "forklift driver " + r.row.getAssociateId() + " attendance "
                         + (r.row.isNotMarked() ? "PENDING" : r.row.getAttendance()) + " -> " + attendance
                         + ("PUNCH".equals(r.row.getAttendanceSource()) ? " (overrides punch)" : ""));

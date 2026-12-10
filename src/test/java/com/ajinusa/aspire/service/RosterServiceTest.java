@@ -2,6 +2,7 @@ package com.ajinusa.aspire.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -139,6 +140,7 @@ class RosterServiceTest {
         // Confirming late still works, and the record says it was late.
         long r = rs.start(user(tlDay), l1, d, "DAY").getRosterId();
         fillAll(rs, r);
+        allPresent(r);
         rs.confirm(user(tlDay), r);
         assertFalse(rs.view(user(tlDay), l1, d, "DAY").isLate());
         assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_CONFIRM'")
@@ -319,8 +321,7 @@ class RosterServiceTest {
 
     /** The TL marks everyone on the roster present (everyone starts absent, owner 2026-11-30). */
     private void allPresent(long rosterId) throws Exception {
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                + "WHERE roster_id = ? AND kind = 'REGULAR'", rosterId);
+        TestData.present(ds, "roster_id = ?", rosterId);
     }
 
     /** An ACTIVE certification put straight into the table (the rules are tested elsewhere). */
@@ -466,9 +467,9 @@ class RosterServiceTest {
     }
 
     @Test
-    void markedPresentOnOneLineIsAbsentFromThenOnOnTheOthers() throws Exception {
-        // Owner, 2026-12-04: on two rosters; marked present on Line 2 at 10:00 = absent on
-        // Line 1 from 10:00 (before 10:00 her Line 1 mark stays as it was).
+    void attendanceIsOneMarkPerPersonWhateverTheRoster() throws Exception {
+        // Owner, 2026-12-10: attendance is a daily flag. On two rosters (not confirmed yet), one
+        // mark shows on both; nobody is "absent elsewhere" until a line is confirmed (started).
         LocalDate d = LocalDate.of(2026, 11, 25);
         TestClock clock = new TestClock(java.time.LocalDateTime.of(2026, 11, 25, 8, 0)
                 .atZone(java.time.ZoneId.systemDefault()).toInstant());
@@ -478,25 +479,17 @@ class RosterServiceTest {
         rs.add(user(tlDay), r1, "3001", null, s1);
         rs.add(user(admin), r2, "3001", null, t1);
         long on1 = id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ?", r1);
+        rs.setAttendance(user(tlDay), on1, "PRESENT");
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM attendance_mark WHERE employee_id = ?", w1));
+        assertTrue(block(rs.view(user(tlDay), l1, d, "DAY"), s1).getEntries().get(0).isPresent());
+        assertTrue(block(rs.view(user(admin), l2, d, "DAY"), t1).getEntries().get(0).isPresent());
+        // Marked absent from Line 2 = absent on Line 1 too (one person, one mark).
         long on2 = id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ?", r2);
-        rs.setAttendance(user(tlDay), on1, "PRESENT"); // 08:00: on Line 1 -> absent on Line 2 from 08:00
-        assertEquals("ABSENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE assignment_id = ?", on2));
-        assertEquals("MANUAL", TestData.one(ds, "SELECT attendance_src FROM roster_assignment WHERE assignment_id = ?", on2));
-
-        clock.advance(java.time.Duration.ofHours(2)); // 10:00: she moves to Line 2
-        rs.setAttendance(user(admin), on2, "PRESENT");
-        // Line 1: present 06:30-10:00 kept, absent from 10:00 (slot split at now).
-        assertEquals("2", TestData.one(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r1));
-        assertEquals("PRESENT", TestData.one(ds,
-                "SELECT attendance FROM roster_assignment WHERE roster_id = ? AND slot_start = 0", r1));
-        assertEquals("210", TestData.one(ds,
-                "SELECT slot_end FROM roster_assignment WHERE roster_id = ? AND slot_start = 0", r1));
-        assertEquals("ABSENT", TestData.one(ds,
-                "SELECT attendance FROM roster_assignment WHERE roster_id = ? AND slot_start = 210", r1));
-        assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_EDIT' AND entity_id = ? "
-                + "ORDER BY audit_id DESC FETCH FIRST 1 ROWS ONLY", r1).contains("ABSENT from 10:00"));
-        // Line 1 now shows the absence (an alert).
+        rs.setAttendance(user(admin), on2, "ABSENT");
+        assertTrue(block(rs.view(user(tlDay), l1, d, "DAY"), s1).getEntries().get(0).isPlantAbsent());
         assertEquals(1, rs.view(user(tlDay), l1, d, "DAY").getAbsentCount());
+        // "Working here" needs the person marked present first.
+        assertEquals("roster.markPresentFirst", keyOf(() -> rs.workHere(user(tlDay), on1)));
     }
 
     @Test
@@ -512,13 +505,13 @@ class RosterServiceTest {
         long emp = id("SELECT employee_id FROM roster_assignment WHERE assignment_id = ?", a);
         assertFalse(rs.markPresentAfterAssess(user(tlDay), r, emp, s2)); // not placed on that section
         assertTrue(rs.markPresentAfterAssess(user(tlDay), r, emp, s1));
-        assertEquals("PRESENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE assignment_id = ?", a));
+        assertEquals("PRESENT", TestData.one(ds, "SELECT attendance FROM attendance_mark WHERE employee_id = ?", emp));
         assertFalse(rs.markPresentAfterAssess(user(tlDay), r, emp, s1)); // already present
 
         // The TL's own "Absent" mark wins.
         rs.setAttendance(user(tlDay), a, "ABSENT");
         assertFalse(rs.markPresentAfterAssess(user(tlDay), r, emp, s1));
-        assertEquals("ABSENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE assignment_id = ?", a));
+        assertEquals("ABSENT", TestData.one(ds, "SELECT attendance FROM attendance_mark WHERE employee_id = ?", emp));
     }
 
     @Test
@@ -696,32 +689,44 @@ class RosterServiceTest {
         assertEquals("NONE", TestData.one(ds, "SELECT attendance_src FROM roster_assignment WHERE employee_id = ?", w1));
         rosters.setAttendance(user(tlDay), assignment(w1), "PRESENT");
         assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ROSTER_EDIT'"));
+        assertEquals("PRESENT/MANUAL", TestData.one(ds, "SELECT attendance || '/' || source FROM attendance_mark "
+                + "WHERE employee_id = ?", w1));                                // the person's one daily mark
         // "Attendance pending" -> Mark absent: the TL's mark is recorded (owner, 2026-12-01).
         rosters.setAttendance(user(tlDay), assignment(w2), "ABSENT");
-        assertEquals("MANUAL", TestData.one(ds, "SELECT attendance_src FROM roster_assignment WHERE employee_id = ?", w2));
+        assertEquals("ABSENT/MANUAL", TestData.one(ds, "SELECT attendance || '/' || source FROM attendance_mark "
+                + "WHERE employee_id = ?", w2));
         assertFalse(block(rosters.view(user(tlDay), l1, DAY1, "DAY"), s2).getEntries().get(0).isNotMarked());
 
-        // Every section needs someone placed before confirming (owner, 2026-11-30): B1 is empty.
-        assertEquals("roster.sectionsUnplaced", keyOf(() -> rosters.confirm(user(tlDay), r)));
+        // Owner, 2026-12-10: the line starts with at least 50 % of its spots covered (someone present).
+        // 1 of 3 (S1; S2 absent, B1 empty) = 33 %: refused.
+        assertEquals("roster.coverageTooLow", keyOf(() -> rosters.confirm(user(tlDay), r)));
         assertEquals("Line 1 sub: Sub section", rosters.view(user(tlDay), l1, DAY1, "DAY").getUnplacedText());
-        rosters.add(user(tlDay), r, "3003", null, b1); // placed (absent still counts as placed)
+        rosters.add(user(tlDay), r, "3003", null, b1);
+        assertEquals("roster.coverageTooLow", keyOf(() -> rosters.confirm(user(tlDay), r)));   // B1 pending
+        rosters.setAttendance(user(tlDay), assignment(w3), "PRESENT");
+        // 2 of 3 = 66 %: may start, but only once the person says OK to the gap (S2: w2 absent).
+        assertEquals("roster.confirmGapsAsk", keyOf(() -> rosters.confirm(user(tlDay), r)));
+        RosterService.Coverage cov = rosters.view(user(tlDay), l1, DAY1, "DAY").getCoverage();
+        assertEquals(66, cov.getPercent());
+        assertEquals("absent", cov.getGapList().get(0)[1]);
+        long w4 = person("3004", "OPERATOR", "DAY");
+        rosters.add(user(tlDay), r, "3004", null, s2);                        // marked absent: the place is free
+        rosters.setAttendance(user(tlDay), assignment(w4), "PRESENT");
 
         rosters.confirm(user(tlDay), r);
         assertEquals("CONFIRMED", TestData.one(ds, "SELECT status FROM roster_day WHERE roster_id = ?", r));
         assertEquals("PRESENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE employee_id = ?", w1));
         assertEquals("ABSENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE employee_id = ?", w2));
         assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_CONFIRM'")
-                .contains("confirmed with 3 people (1 marked present, 2 absent)"));
+                .contains("confirmed, line started, 4 people (3 working here"));
         assertEquals("roster.alreadyConfirmed", keyOf(() -> rosters.confirm(user(tlDay), r)));
 
-        // Late arrival, a change of section and a removal after confirmation: allowed, each audited.
-        long w4 = person("3004", "OPERATOR", "DAY");
-        rosters.add(user(tlDay), r, "3004", null, s2);                        // S2 now has its person (w2 is absent)
+        // A change of section and a removal after confirmation: allowed, each audited.
         assertEquals("roster.sectionFull", keyOf(() -> rosters.update(user(tlDay), assignment(w1), s2, "06:30", "18:30")));
         rosters.setAttendance(user(tlDay), assignment(w4), "ABSENT");          // marked absent: the place is free
         rosters.update(user(tlDay), assignment(w1), s2, "06:30", "18:30");
         rosters.remove(user(tlDay), assignment(w2));
-        assertEquals(4, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ROSTER_EDIT'"));
+        assertEquals(2, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ROSTER_EDIT'"));
         assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_EDIT' "
                 + "AND details LIKE '%removed%'").contains("Employee 3002 removed (regular 06:30-18:30, was ABSENT)"));
     }
@@ -915,8 +920,7 @@ class RosterServiceTest {
         // w2 left the company. w1 worked (marked present), so B1 goes to w1, not to w3 (B1 takes
         // one person; w3 was last there until 10:00).
         TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", w2);
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                + "WHERE employee_id = ?", w1);
+        TestData.present(ds, "employee_id = ?", w1);
         RosterService.StartResult next = rosters.start(user(tlDay), l1, DAY2, "DAY");
         assertEquals(2, next.getCopied()); // w4 on S1, w1 on B1: where they were last
         assertEquals(2, next.getSkipped()); // w2 (terminated), w3 (B1 is full)
@@ -947,6 +951,7 @@ class RosterServiceTest {
         assertEquals(0, rosters.clear(user(tlDay), r)); // nothing left
 
         fillAll(rosters, r);
+        allPresent(r);
         rosters.confirm(user(tlDay), r);
         assertEquals("roster.clearConfirmed", keyOf(() -> rosters.clear(user(tlDay), r)));
     }
@@ -977,31 +982,67 @@ class RosterServiceTest {
     }
 
     @Test
-    void aRosterIsCompleteOnceEveryPlaceIsFilledAndEveryoneMarked() throws Exception {
-        // Owner, 2026-12-05: no "Confirm roster"; filled + attendance marked = not overdue.
+    void confirmRosterStartsTheLineOnceEveryoneIsMarked() throws Exception {
+        // Owner, 2026-12-10: attendance is ONE daily mark per person (present in the plant);
+        // "Confirm roster · Start line" allocates the present people to this line.
         // The test clock is in DAY2's day shift, past its deadline.
         long r = rosters.start(user(tlDay), l1, DAY2, "DAY").getRosterId();
         fillAll(rosters, r);
         RosterService.RosterView v = rosters.view(user(tlDay), l1, DAY2, "DAY");
-        assertFalse(v.isDone());                       // everyone still "Attendance pending"
+        assertFalse(v.isDone());
         assertTrue(v.isLate());
-        assertEquals(0, rosters.recordDone(DAY2));     // nothing recorded yet
-        // Marked absent counts as marked; the place is still filled.
+        assertEquals("roster.coverageTooLow", v.getConfirmBlockKey());  // everyone still pending: 0 %
+        assertEquals("roster.coverageTooLow", keyOf(() -> rosters.confirm(user(tlDay), r)));
+
         rosters.setAttendance(user(tlDay), assignment(w1), "PRESENT");
         rosters.setAttendance(user(tlDay), assignment(w2), "PRESENT");
-        rosters.setAttendance(user(tlDay), assignment(w3), "ABSENT");
+        rosters.setAttendance(user(tlDay), assignment(w3), "PRESENT");
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM attendance_mark WHERE employee_id = ? "
+                + "AND attendance = 'PRESENT' AND source = 'MANUAL'", w1));
+        v = rosters.view(user(tlDay), l1, DAY2, "DAY");
+        assertNull(v.getConfirmBlockKey());
+        assertEquals("DRAFT", v.getDay().getStatus());
+        assertEquals("Line 1", rosters.confirm(user(tlDay), r));
         v = rosters.view(user(tlDay), l1, DAY2, "DAY");
         assertTrue(v.isDone());
         assertFalse(v.isLate());
-        assertEquals("DRAFT", v.getDay().getStatus());   // recorded by the every-minute check
-        assertEquals(1, rosters.recordDone(DAY2));
-        assertEquals(0, rosters.recordDone(DAY2));       // once
-        assertEquals("CONFIRMED", TestData.one(ds, "SELECT status FROM roster_day WHERE roster_id = ?", r));
-        assertNull(TestData.one(ds, "SELECT confirmed_by FROM roster_day WHERE roster_id = ?", r));
+        assertEquals("CONFIRMED", v.getDay().getStatus());
+        assertEquals(String.valueOf(tlDay), TestData.one(ds, "SELECT confirmed_by FROM roster_day WHERE roster_id = ?", r));
         assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_CONFIRM'")
                 .contains("LATE"));
-        // Still the shift running: it can be cleared to start over.
-        assertEquals(3, rosters.clear(user(tlDay), r));
+        // Present people are allocated here (working on this line).
+        assertEquals(3, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ? "
+                + "AND attendance = 'PRESENT' AND attendance_src = 'MANUAL'", r));
+
+        // w1 also placed on Line 2's roster: present in the plant, but working on Line 1 = Missing there.
+        long r2 = rosters.start(user(admin), l2, DAY2, "DAY").getRosterId();
+        rosters.add(user(admin), r2, "3001", null, t1);
+        RosterEntry there = block(rosters.view(user(admin), l2, DAY2, "DAY"), t1).getEntries().get(0);
+        assertTrue(there.isPlantPresent());
+        assertTrue(there.isPresent());                  // Line 2 not confirmed yet: counted for now
+        // The attendance list shows w1 once (the old bug: once per roster).
+        AttendanceService att = new AttendanceService(ds, new TestClock(Instant.parse("2026-11-24T14:00:00Z")));
+        int seen = 0;
+        for (AttendanceService.Person p : att.list(user(admin)).getPeople()) {
+            if (p.getEmployeeId() == w1) seen++;
+        }
+        assertEquals(1, seen);
+        // Line 2 confirmed = w1 goes to work there and is MISSING on Line 1 from now (alarm).
+        rosters.confirm(user(admin), r2);
+        assertTrue(block(rosters.view(user(admin), l2, DAY2, "DAY"), t1).getEntries().get(0).isPresent());
+        RosterEntry back = null;
+        for (RosterEntry e : block(rosters.view(user(tlDay), l1, DAY2, "DAY"), s1).getEntries()) {
+            if (e.isMissing()) back = e;
+        }
+        assertNotNull(back);
+        assertEquals("Line 2", back.getMissingLine());
+        // "Working here" brings w1 back to Line 1: missing on Line 2 instead.
+        rosters.workHere(user(tlDay), back.getAssignmentId());
+        boolean missingOn2 = false;
+        for (RosterEntry e : block(rosters.view(user(admin), l2, DAY2, "DAY"), t1).getEntries()) {
+            missingOn2 |= e.isMissing();
+        }
+        assertTrue(missingOn2);
     }
 
     // ---------------------------------------------------------------- Phase 7
@@ -1011,14 +1052,16 @@ class RosterServiceTest {
         // Owner, 2026-12-03: "skip for the day, keep the roster for next time the line runs".
         long r1 = rosters.start(user(tlDay), l1, DAY1, "DAY").getRosterId();
         fillAll(rosters, r1);
+        allPresent(r1);
         rosters.confirm(user(tlDay), r1);
         assertEquals("roster.notRunningConfirmed", keyOf(() -> rosters.markNotRunning(user(tlDay), l1, DAY1, "DAY")));
 
         long r2 = rosters.start(user(tlDay), l1, DAY2, "DAY").getRosterId(); // copies the 3 people
         assertEquals("roster.notAllowed", keyOf(() -> rosters.markNotRunning(user(tlNight), l1, DAY2, "DAY")));
-        assertEquals(3, rosters.markNotRunning(user(tlDay), l1, DAY2, "DAY"));   // 3 people taken off
+        // Owner, 2026-12-10: the people STAY on it (only "Clear roster" empties a roster).
+        assertEquals(3, rosters.markNotRunning(user(tlDay), l1, DAY2, "DAY"));   // 3 people kept
         assertEquals(-1, rosters.markNotRunning(user(tlDay), l1, DAY2, "DAY"));  // already: nothing changed
-        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r2));
+        assertEquals(3, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r2));
         RosterService.RosterView v = rosters.view(user(tlDay), l1, DAY2, "DAY");
         assertTrue(v.getDay().isNotRunning());
         assertFalse(v.isLate());                // never late
@@ -1027,13 +1070,27 @@ class RosterServiceTest {
         assertEquals(0, v.getRedCount());       // no alarms
         assertEquals("roster.isNotRunning", keyOf(() -> rosters.add(user(tlDay), r2, "3001", null, s1)));
         assertEquals("roster.isNotRunning", keyOf(() -> rosters.confirm(user(tlDay), r2)));
-        // The people are free to work on another line that shift.
+        // The people are free to work on another line that shift, and count as on no roster.
         long other = rosters.start(user(admin), l2, DAY2, "DAY").getRosterId();
         rosters.add(user(admin), other, "3001", null, t1);
+        try (java.sql.Connection c = ds.getConnection()) {
+            java.util.Set<Long> on = new com.ajinusa.aspire.dao.AttendanceDao().onAnyRoster(c, DAY2, "DAY");
+            assertTrue(on.contains(w1));        // on Line 2's running roster
+            assertFalse(on.contains(w2));       // only on the paused one
+        }
         // Not for days long past.
         assertEquals("roster.notRunningPast",
                 keyOf(() -> rosters.markNotRunning(user(tlDay), l1, DAY1.minusDays(1), "DAY")));
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ROSTER_NOT_RUNNING'"));
+        // "Line started": the people kept are still there (nothing copied over them) ...
+        RosterService.StartResult kept = rosters.runsAfterAll(user(tlDay), r2);
+        assertEquals(3, kept.getKept());
+        assertFalse(kept.isCopiedFromEarlier());
+        assertEquals(3, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r2));
+        // ... and paused again, "Clear roster" (the only way) still empties it.
+        rosters.markNotRunning(user(tlDay), l1, DAY2, "DAY");
+        assertEquals(3, rosters.clear(user(tlDay), r2));
+        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r2));
 
         // Ahead of time, before the roster exists: a roster marked not running is created.
         LocalDate day3 = DAY2.plusDays(1);
@@ -1047,6 +1104,77 @@ class RosterServiceTest {
         assertEquals(3, again.getCopied());
         assertFalse(rosters.view(user(tlDay), l1, day3, "DAY").getDay().isNotRunning());
         assertEquals("roster.isRunning", keyOf(() -> rosters.runsAfterAll(user(tlDay), r3)));
+    }
+
+    @Test
+    void severalLinesCanStartOrBePausedAtOnce() throws Exception {
+        // Owner, 2026-12-10: tick lines on the roster list, "Starting now" / "Line won’t start now".
+        java.util.List<Long> both = java.util.Arrays.asList(l1, l2);
+        RosterService.BulkRunResult r = rosters.setRunningMany(user(tlDay), both, DAY2, "DAY", true);
+        assertTrue(r.getChanged().isEmpty());
+        assertEquals("Line 1", r.getTooLow().get(0).getLineName());                // roster made, nobody there: 0 %
+        assertEquals("roster.notAllowed", r.getFailed().get("Line 2").getKey());    // not this TL's line
+        long r1 = rosters.view(user(tlDay), l1, DAY2, "DAY").getDay().getRosterId();
+        assertEquals("DRAFT", rosters.view(user(tlDay), l1, DAY2, "DAY").getDay().getStatus());
+        rosters.add(user(tlDay), r1, "3001", null, s1);
+
+        r = rosters.setRunningMany(user(admin), both, DAY2, "DAY", false);
+        assertEquals(2, r.getChanged().size());                                     // Line 2: created paused
+        assertTrue(rosters.view(user(admin), l1, DAY2, "DAY").getDay().isNotRunning());
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r1)); // kept
+        assertEquals(2, rosters.setRunningMany(user(admin), both, DAY2, "DAY", false).getUnchanged().size());
+
+        // "Starting now": both run again (people kept) but stay below 50 % covered: not started.
+        r = rosters.setRunningMany(user(admin), both, DAY2, "DAY", true);
+        assertEquals(2, r.getTooLow().size());
+        assertTrue(r.getChanged().isEmpty());
+        assertFalse(rosters.view(user(admin), l1, DAY2, "DAY").getDay().isNotRunning());
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r1)); // still there
+
+        // Line 1 at 2 of 3 spots: above the minimum with a gap = asked first, started once OK'd.
+        rosters.setAttendance(user(admin), assignment(w1), "PRESENT");
+        rosters.add(user(admin), r1, "3002", null, s2);
+        rosters.setAttendance(user(admin), assignment(w2), "PRESENT");
+        r = rosters.setRunningMany(user(admin), both, DAY2, "DAY", true);
+        assertEquals("Line 1", r.getGaps().get(0).getLineName());
+        assertEquals("empty", r.getGaps().get(0).getCoverage().getGapList().get(0)[1]); // B1
+        assertEquals("Line 2", r.getTooLow().get(0).getLineName());
+        assertEquals("DRAFT", rosters.view(user(admin), l1, DAY2, "DAY").getDay().getStatus());
+        r = rosters.confirmMany(user(admin), java.util.Arrays.asList(r1));
+        assertEquals(java.util.Arrays.asList("Line 1"), r.getChanged());
+        assertEquals("CONFIRMED", rosters.view(user(admin), l1, DAY2, "DAY").getDay().getStatus());
+        assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_CONFIRM'")
+                .contains("started with gaps agreed: Line 1 sub: Sub section (empty)"));
+        assertEquals(java.util.Arrays.asList("Line 1"),
+                rosters.setRunningMany(user(admin), both, DAY2, "DAY", true).getUnchanged()); // started already
+    }
+
+    @Test
+    void aLineCanBeSetToStopAtAFutureTime() throws Exception {
+        // Owner, 2026-12-10: stop "Now" or at a "Future time"; running until then.
+        LocalDate d = LocalDate.of(2026, 11, 25);
+        TestClock clock = new TestClock(java.time.LocalDateTime.of(2026, 11, 25, 8, 0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant());
+        RosterService rs = new RosterService(ds, clock);
+        long r = rs.start(user(tlDay), l1, d, "DAY").getRosterId();
+        assertEquals("roster.stopPickTime", keyOf(() -> rs.stopLine(user(tlDay), r, "", true)));
+        assertEquals("roster.stopNotLater", keyOf(() -> rs.stopLine(user(tlDay), r, "07:30", true)));
+        rs.stopLine(user(tlDay), r, "12:00", true);
+        RosterService.RosterView v = rs.view(user(tlDay), l1, d, "DAY");
+        assertFalse(v.isStopped());                                   // still running until 12:00
+        assertEquals("12:00", v.getPlannedStop());
+        assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'ROSTER_STOP'").contains("set to stop at"));
+        // Cancel a planned stop (at 11:00): restarting before it starts undoes it.
+        clock.advance(java.time.Duration.ofHours(3));
+        rs.restartLine(user(tlDay), r, "");
+        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_stop WHERE roster_id = ?", r));
+        assertNull(rs.view(user(tlDay), l1, d, "DAY").getPlannedStop());
+        // Planned again for 12:00; at 12:30 the line is stopped.
+        rs.stopLine(user(tlDay), r, "12:00", true);
+        clock.advance(java.time.Duration.ofMinutes(90));
+        v = rs.view(user(tlDay), l1, d, "DAY");
+        assertTrue(v.isStopped());
+        assertNull(v.getPlannedStop());
     }
 
     @Test
@@ -1104,7 +1232,8 @@ class RosterServiceTest {
         assertTrue(block(v, t1).isEmptySpot());
         assertTrue(block(v, b1).isEmptySpot());
         assertFalse(v.isIdle());
-        assertEquals("roster.sectionsUnplaced", keyOf(() -> rosters.confirm(user(tlDay), r)));
+        // 2 of 4 spots covered (50 %): may start, once the person says OK to the 2 empty ones.
+        assertEquals("roster.confirmGapsAsk", keyOf(() -> rosters.confirm(user(tlDay), r)));
         rosters.add(user(tl2), r, "3003", null, b1);
         rosters.add(user(tl2), r, "3004", null, t1);
         allPresent(r);
@@ -1229,13 +1358,19 @@ class RosterServiceTest {
         assertEquals("roster.sectionFull", keyOf(() -> rs.swap(user(tlDay), a2, s2, null, true)));
         assertEquals(2, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r));
 
-        // From now: the time before stays on record where they were; attendance goes with them.
+        // From now: the time before stays on record where they were; attendance (one daily
+        // mark, owner 2026-12-10) goes with them.
         rs.swap(user(tlDay), a2, s2, a3, false);
         assertEquals(4, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ?", r));
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? "
                 + "AND section_id = ? AND slot_end = 150", w2, b1));
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? "
-                + "AND section_id = ? AND slot_start = 150 AND attendance = 'PRESENT'", w2, s2));
+                + "AND section_id = ? AND slot_start = 150", w2, s2));
+        boolean presentOnS2 = false;
+        for (RosterEntry e : block(rs.view(user(tlDay), l1, DAY2, "DAY"), s2).getEntries()) {
+            presentOnS2 |= e.getEmployeeId() == w2 && e.isPresent();
+        }
+        assertTrue(presentOnS2);
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE employee_id = ? "
                 + "AND section_id = ? AND slot_start = 150", w3, b1));
         assertEquals("roster.swapSame", keyOf(() -> rs.swap(user(tlDay), a2, b1, null, false)));
@@ -1315,14 +1450,14 @@ class RosterServiceTest {
         assertEquals(2, att.markAllPresent(user(tlDay), r));                    // one tap for the roster
         assertEquals(2, att.list(user(tlDay)).getPresent());
         rs.add(user(tlDay), r, "3003", null, b1);
-        assertEquals("PRESENT", TestData.one(ds, "SELECT attendance FROM roster_assignment WHERE roster_id = ? "
-                + "AND employee_id = ?", r, w3));
+        assertTrue(block(rs.view(user(tlDay), l1, DAY2, "DAY"), b1).getEntries().get(0).isPlantPresent());
         assertEquals("attendance.onRosterNow", keyOf(() -> att.markUnplaced(user(tlDay), w3, "ABSENT")));
         // Marked absent on the roster later: the list mark follows (never out of date).
         rs.setAttendance(user(tlDay), id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? "
                 + "AND employee_id = ?", r, w3), "ABSENT");
         assertEquals("ABSENT", TestData.one(ds, "SELECT attendance FROM attendance_mark WHERE employee_id = ?", w3));
         assertEquals("roster.notAllowed", keyOf(() -> att.list(user(w1))));     // operators: no
-        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ATTENDANCE_MARK'"));
+        // One audit per mark: w3 on the list, the two "mark all", w3 absent from the roster.
+        assertEquals(4, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ATTENDANCE_MARK'"));
     }
 }

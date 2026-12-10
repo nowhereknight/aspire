@@ -27,6 +27,11 @@
                         </c:choose>
                     </span>
                 </div>
+                <%-- Trainings the section needs that this person lacks (owner, 2026-12-10). --%>
+                <c:if test="${not empty w.missingTrainings}">
+                    <p class="cov-missing"><ic:icon name="graduation-cap"/><c:out value="${t['coverage.missingTraining']}"/>:
+                        <c:forEach items="${w.missingTrainings}" var="mt" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:local(t, mt)}"/></c:forEach></p>
+                </c:if>
                 <details class="cov-more">
                     <summary><ic:icon name="chevron-down"/><c:out value="${t['coverage.experience']}"/></summary>
                     <dl class="cov-facts">

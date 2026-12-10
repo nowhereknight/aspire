@@ -122,8 +122,7 @@ class CoverageServiceTest {
         long old = rosters.start(user(admin), l1, D.minusDays(7), "DAY").getRosterId();
         rosters.add(user(admin), old, "3003", null, s1);
         rosters.add(user(admin), old, "3004", null, s2);
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                + "WHERE roster_id = ?", old);
+        TestData.present(ds, "roster_id = ?", old);
         rosters.confirm(user(admin), old);
 
         // Today: 3002 on S2, 3003 on T1 (both present); 3001 only clocked in.
@@ -132,8 +131,7 @@ class CoverageServiceTest {
         rosters.add(user(admin), r1, "3002", null, s2);
         long r2 = rosters.start(user(admin), l2, D, "DAY").getRosterId();
         rosters.add(user(admin), r2, "3003", null, t1);
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                + "WHERE work_date = ?", java.sql.Date.valueOf(D));
+        TestData.present(ds, "work_date = ?", java.sql.Date.valueOf(D));
         new PunchImportService(ds, clock).importCsv(new StringReader(
                 "Associate ID,Date,Clock In\n3001,12/01/2026,6:20 AM\n"), "atd.csv", admin, "UPLOAD");
 
@@ -190,5 +188,67 @@ class CoverageServiceTest {
         assertEquals(1, r.getNoShift());
         assertTrue(r.isBelowMinimum()); // night shift has nobody
         assertEquals(2, risks.getShortCount());
+    }
+
+    @Test
+    void trainingsCountInTheCoverageFinderRisksAndMatrix() throws Exception {
+        // Owner, 2026-12-10: a station of S2 needs CO2 welding. A U/O on S2 without a valid
+        // certificate is shown apart and never counted as qualified there.
+        TestData.exec(ds, "INSERT INTO station_training (station_id, training_id) SELECT st.station_id, "
+                + "t.training_id FROM station st, training t WHERE st.station_code = 'ST2' AND t.code = 'CO2_WELDING'");
+        long trained = person("3001", "DAY", "ACTIVE");
+        long untrained = person("3002", "DAY", "ACTIVE");
+        cert(trained, s2, "U", LocalDate.of(2027, 6, 1));
+        cert(untrained, s2, "O", LocalDate.of(2027, 6, 1));
+        TestData.trainingCert(ds, trained, "CO2_WELDING", admin);
+
+        // Coverage finder.
+        CoverageService.Coverage cov = coverage.forLine(l1, D, "DAY").getSections().get(1);
+        assertEquals(s2, cov.getSection().getSectionId());
+        assertTrue(cov.isNeedsTraining());
+        assertEquals(java.util.Arrays.asList("3001"), ids(cov.getQualified()));
+        assertEquals(java.util.Arrays.asList("3002"), ids(cov.getUntrained()));
+        assertEquals(1, cov.getUntrained().get(0).getMissingTrainings().size());
+
+        // Single points of failure: S2 is listed now (it works like a critical section), 1 on days.
+        CoverageService.Risks risks = coverage.risks();
+        CoverageService.Risk r2 = null;
+        for (CoverageService.Risk r : risks.getRows()) {
+            r2 = r.getSectionId() == s2 ? r : r2;
+        }
+        assertTrue(r2 != null && !r2.getTrainings().isEmpty());
+        int day = risks.getShifts().get(0).getCode().equals("DAY") ? 0 : 1;
+        assertEquals(1, r2.getPerShift().get(day)[0]);
+
+        // Training matrix: the cell is shown, marked, and not counted.
+        ReportService.Matrix m = new ReportService(ds, clock).matrix(l1, null);
+        ReportService.Column col = m.getColumns().get(1);
+        assertEquals(1, col.getQualifiedCount());
+        assertTrue(col.isHasMinimum());
+        for (ReportService.Row row : m.getRows()) {
+            ReportService.Cell cell = row.getCells().get(s2);
+            assertEquals(row.getEmployeeId() == untrained, cell.isUntrained());
+            assertEquals(row.getEmployeeId() == trained, cell.isQualified());
+        }
+    }
+
+    @Test
+    void daysDrivenAreOnTheWorkerRecord() throws Exception {
+        // Owner, 2026-12-10: forklift driving shows with the days worked (confirmed roster, marked present).
+        long driver = person("3009", "DAY", "ACTIVE");
+        long r = rosters.start(user(admin), l1, D.minusDays(3), "DAY").getRosterId();
+        TestData.exec(ds, "INSERT INTO roster_driver (roster_id, work_date, shift_code, line_id, employee_id, "
+                + "slot_start, slot_end, updated_at) VALUES (?, ?, 'DAY', ?, ?, 0, 720, CURRENT_TIMESTAMP)",
+                r, java.sql.Date.valueOf(D.minusDays(3)), l1, driver);
+        TestData.exec(ds, "INSERT INTO attendance_mark (work_date, shift_code, employee_id, attendance, marked_at) "
+                + "VALUES (?, 'DAY', ?, 'PRESENT', CURRENT_TIMESTAMP)", java.sql.Date.valueOf(D.minusDays(3)), driver);
+        ReportService reports = new ReportService(ds, clock);
+        assertTrue(reports.daysWorked(driver).isEmpty()); // roster not confirmed yet
+        TestData.exec(ds, "UPDATE roster_day SET status = 'CONFIRMED' WHERE roster_id = ?", r);
+        List<com.ajinusa.aspire.dao.ReportDao.DaysWorked> dw = reports.daysWorked(driver);
+        assertEquals(1, dw.size());
+        assertTrue(dw.get(0).isDriver());
+        assertEquals("Line 1", dw.get(0).getLineName());
+        assertEquals(1, dw.get(0).getDays());
     }
 }

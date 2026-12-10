@@ -237,7 +237,11 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   "Pending approval" with a clock), "Line · Section" under it, "Print record" (printer icon) on
   the right; two white cards side by side, "Record details" (worker + ID chip, stations, assessed
   level "U · name", assessed by + when, note, decision, dates, void) and "Assessment results" (the
-  four ratings as green Good / grey OK / red Needs work pills); then a "Signatures" card, two
+  four ratings as green Good / grey OK / red Needs work pills); then **"Where on the line"** (owner,
+  2026-12-10; the line picture with the section's stations dark blue, others faded, live not a copy;
+  `layout-map.jspf` param `layMark`; only when the line has a picture with that section's stations
+  marked, `CertServlet.marked`); the Approvals list has a "Layout" link per row opening the same
+  picture in a pop-up (one per section of the batch, `sectionLayouts`); then a "Signatures" card, two
   columns, each signature in a light box with who + when, a missing one on a pending cert =
   "Awaiting signature" + who must sign (`sign.awaiting*`). No section layout block. Dates stay
   yyyy-MM-dd. Action boxes (sign, approve / reject, void) unchanged below.
@@ -260,7 +264,79 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
 ## Daily roster ("who worked where")
 
 - One `roster_day` per work date + shift + line. Statuses DRAFT → CONFIRMED.
-- **No "Roster not started", no "Confirm roster"** (owner, 2026-12-05; replaces the notes below
+- **Attendance = ONE daily mark per person; "Confirm roster · Start line"** (owner, 2026-12-10;
+  replaces "Complete" / `recordDone` and "present on one line = absent on the others" below; fixes
+  people on two rosters being marked twice). A person is (1) **present in the plant** and (2)
+  **allocated** to a line:
+  - `attendance_mark` holds THE mark per person + work date + shift (PRESENT / ABSENT, `source`
+    MANUAL or PUNCH; no row = "Attendance pending"). Every Present / Absent button (roster, driver
+    card, attendance list) and the clock-in import write it (`RosterService.markPlant`; audited
+    ATTENDANCE_MARK, "(overrides punch)"); the import never changes a MANUAL mark
+    (`PunchImportService.applyToMarks`). The attendance list shows each person once.
+  - `roster_assignment.attendance` now means ALLOCATED: PRESENT/MANUAL = working on this line;
+    ABSENT/MANUAL = "Missing" (working on another line from then); ABSENT/NONE = not allocated.
+    COVER / OVERTIME / SWAP slots keep their own value. The state shown is worked out in
+    `RosterEntry.applyPlant`: not marked = pending; marked absent = absent; allocated = present;
+    on a roster NOT confirmed yet a person marked present counts as present (provisional); on a
+    confirmed roster, present in the plant but not allocated = "Waiting" (yellow), Missing = red
+    "Missing" with "Working on <line> from <time>" and a **"Working here"** button (`workHere`,
+    needs the person marked present: `roster.markPresentFirst`).
+  - **"Confirm roster · Start line"** (bottom bar, `roster.confirmStart`, action `confirm` -> back
+    to the roster list "Line started"): refused (reason shown in the bar, `getConfirmBlockKey`,
+    `RosterService.readiness`) while a section that must be staffed has nobody placed, a forklift
+    spot is empty, anyone placed is "Attendance pending" (`roster.pendingBlocks`) or a placed
+    section has nobody present (`roster.nobodyPresentOn`). Confirming ALLOCATES everyone marked
+    present (from the shift start if before it, else from now) = "Missing" on their other running
+    rosters from then (alarm there; audited ROSTER_EDIT "missing from ..."). Overdue = not
+    confirmed by the deadline. Someone added (or rotated in) on a confirmed roster and marked
+    present works there from now (`putToWorkIfStarted`). Marking someone present from a confirmed
+    roster allocates them there. Status texts "Not confirmed" / "Confirmed".
+  - Part days still come from planned absences (no times on the mark). Marking attendance is not a
+    roster edit in due diligence (it counts under manual absences).
+  - Local DB: `dev\migrate-local-2026-12-10.sql` (backup `aspiredb-2026-12-10-before-daily-attendance.zip`).
+    243 unit tests + Tomcat page check.
+- **Only "Clear roster" empties a roster** (owner, 2026-12-10). "Line won’t start now" (NOT_RUN,
+  also from the weekend plan / Cancel production) KEEPS the roster's people and drivers; the paused
+  card says so (`roster.pausedKept`). While paused they count as on NO roster
+  (`AttendanceDao.RUNNING` in `onAnyRoster`, `onRoster`, the "Employees without a roster" list, the
+  grey clock-in list, the coverage finder's placements; the clock-in import does not mark them
+  absent) and may be placed on other lines. "Line started · Set roster" (`runsAfterAll`) keeps the
+  people already on it (`StartResult.getKept`, `roster.runsKept`); only an empty paused roster is
+  filled from the last roster. "Clear roster" also works on a paused roster (`editable(..., true)`).
+  Older notes below that say "everyone is taken off" / "removes the roster's drivers" are replaced.
+- **Shortcuts** (owner, 2026-12-10): each person on a roster has a white "Remove from today’s
+  roster" button under the name (`roster.removeToday`, asks first, POST `/roster/entry` action
+  `remove`, same as Change > Remove, audited once confirmed). The roster LIST has a tick box per
+  line the user runs (+ "tick every line shown", skips rows hidden by the search) and two buttons
+  for the date + shift shown (POST `/roster`, `RosterListServlet.doPost`,
+  `RosterService.setRunningMany`, each line on its own, refusals listed with the reason):
+  **"Starting now"** = no roster -> started; "won’t start now" -> runs again with its people;
+  running -> nothing (it does NOT confirm), and **"Line won’t start now"** (people kept). A button
+  may carry its own `data-confirm` now (`js/confirm-submit.js`). 244 unit tests.
+- **Start with partial coverage; stop now or later; grey "Not running"** (owner, 2026-12-10;
+  replaces the "refused while ..." list in the attendance note above):
+  - A SPOT = an active, non-optional section of the line + sublines; covered = someone on it
+    present (`RosterService.Coverage`, `coverage()` / `coverageIn()`). "Confirm roster · Start
+    line" is refused below `ROSTER_MIN_START_PERCENT` (new ADMIN setting, seeded 50, range
+    1-100; `roster.coverageTooLow`, "cannot be marked as started until it has the minimum
+    coverage") or while a crew is idle; at or above it with spots not covered (empty, absent,
+    attendance pending, or no forklift driver present: drivers are listed but NOT counted in the
+    percent) a pop-up `#roster-start-gaps` lists them and asks OK (`confirm(user, roster,
+    acceptGaps)`, form `accept=1`; audit "started with gaps agreed: ..."). Bottom bar shows
+    "n% covered (x of y spots)". Pending attendance and empty sections are gaps now, not blocks.
+  - Bulk **"Starting now"** on the roster list also STARTS (confirms) by that rule: fully covered
+    = started; gaps = pop-up `#bulk-start-gaps` on the list (session `rosterBulkGaps`, ticked lines
+    OK'd together, action `startGaps` -> `RosterService.confirmMany`); below the minimum = listed,
+    roster runs (unpaused / created) but the line is not started (`BulkRunResult.getTooLow`).
+  - **Stop line "Now" or "At a future time"** (`stopLine(..., future)`, form `when=now|later`;
+    future must be later than now, `roster.stopNotLater`): the line shows running until then
+    (`StopView.isPlanned`, `RosterView.getPlannedStop`, menu "Stop planned at ..."); "Cancel the
+    planned stop" = restart before it starts (row removed).
+  - The roster list's "Not running" tag is grey (`badge grey not-running`); the paused card and
+    area-picture box stay light green. Local DB: `dev\migrate-local-2026-12-10b.sql` (backup
+    `aspiredb-2026-12-10-before-min-start-percent.zip`). 245 unit tests + Tomcat page check.
+- **No "Roster not started", no "Confirm roster"** (owner, 2026-12-05; the "Complete" part is
+  replaced by the 2026-12-10 note above; replaces the notes below
   on confirming and on starting only lines with history):
   - At each shift start EVERY active main line gets its roster (`startShiftRosters`; roster
     group members skipped, "won’t start now" rosters left alone), filled with the people of the
@@ -452,8 +528,12 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   nobody else drives (`hasPresentDriver`); a present driver stops at the time, an absent one stays
   recorded absent. TL/SV of the roster or ADMIN. Clock-in import marks drivers too
   (`DriverDao.applyPunches`); drivers on a roster are not in the GREY list. "Not running" removes
-  the roster's drivers. Audited DRIVER_POOL, DRIVER_LINE, ROSTER_DRIVER. Not yet: driver days on
-  the worker record, due diligence. Local DB: `dev\migrate-local-2026-12-04.sql` (backup
+  the roster's drivers. Audited DRIVER_POOL, DRIVER_LINE, ROSTER_DRIVER. **Driver history** (owner,
+  2026-12-10): days driven per line (confirmed roster, the person's daily mark PRESENT;
+  `ReportDao.daysDriven`) are rows "Line | Forklift driver" in the worker page's "Work experience"
+  and the printed record (`ReportService.daysWorked` merges them). Due diligence: no driver present at
+  some time (after the shift) = gap kind DRIVER ("No forklift driver present", counted in empty spots)
+  for the TL/SV leading the driver's line (`RosterService.Checked.drivers`). Local DB: `dev\migrate-local-2026-12-04.sql` (backup
   `aspiredb-2026-12-04-before-forklift-drivers.zip`). 207 unit tests + Tomcat page check.
 - **Shared crews REMOVED; one person may be on several rosters** (owner, 2026-12-04: "getting
   hard to manage and too untangled"; replaces Phase 7's bundles):
@@ -543,7 +623,12 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   on the page any more (servlet action kept). **Forklift drivers** placed on those rosters are
   rows too (owner, 2026-12-05; `Person.driver`, Section column "Forklift driver" with a truck;
   Line = the line(s) they drive for, listed once per driver; action `markDriver` ->
-  `DriverService.setAttendance`, i.e. every roster of the date + shift). (2) **"Empty rosters"** = rosters with nobody placed,
+  `DriverService.setAttendance`, i.e. every roster of the date + shift). **Tick several**
+  (owner, 2026-12-10; `js/att-bulk.js`, action `markMany`, `pick` = `a:<assignment>` / `d:<driver
+  row>` / `f:<employee>`): a tick box per row (+ "select everyone shown" in the heading, skips rows
+  the filters hide) in both tables, bar "n selected · Mark selected present / absent"; each person is
+  saved by their own button's rule, refusals listed (`attendance.bulk*`). Employee names stay on
+  one line from 1200 px. (2) **"Empty rosters"** = rosters with nobody placed,
   not started or won’t start now: a card each (chevron opens its sections, "Shares roster with",
   tag, white "Open roster"); the Line filter applies. (3) **"Employees without a roster"** as before
   but ONLY the shift's assembly department (AM Assembly = day, PM Assembly = night,
@@ -679,7 +764,15 @@ void, print). In the Certifications side-bar group (graduation-cap).
 - List (owner, 2026-12-05): an icon per built-in training (`Training.getIcon`: forklift, flame,
   scan-search, disc-3, scan-eye; others graduation-cap), blue "Open" and an "Edit" pop-up on every
   row (TRAINING / ADMIN; `training-form.jspf` takes `tfp` = id prefix), "+ New training" on top.
-- Not yet: coverage finder, training matrix and single points of failure ignore trainings.
+- **Counted everywhere** (owner, 2026-12-10; `TrainingDao.needs` -> `Needs`): a section needing
+  trainings has a minimum like a critical one, and a U/O there counts as qualified only while holding
+  every training valid. Coverage finder: such people are listed apart, "Certified U or O, missing a
+  training (not counted)" with "Missing training: X"; the section shows "Needs training: X" and a
+  "Training needed" tag. Single points of failure: these sections are listed too (graduation-cap tag),
+  counts = holders only (`CoverageDao.qualifiedPeople`). Training matrix: column pill with the
+  trainings, cell of a U/O without them marked "!" (orange edge, `Cell.isUntrained`, not counted),
+  minimum shown for them (`Column.isHasMinimum`). ILUO analysis: "critical sections short" includes
+  them, holders only. Versatility ranking and the I/L/U/O counts stay certifications only (my choice).
 - Local DB: `dev\migrate-local-2026-12-05d.sql` (backup `aspiredb-2026-12-05-before-warnings-trainings.zip`).
   No HR or Training manager user exists locally: ADMIN sets a role on the Users screen.
 
@@ -1047,7 +1140,10 @@ Column names live only in the parser classes.
   the table (`jspf/roster-status.jspf`; every main line, `overview(..., allLines)`), people
   count and "Open roster" (not on greyed-out lines: status only); the card stays while the mouse moves onto it. Corner mark on each
   line box: green tick = roster confirmed (the whole box green too), yellow alert = not yet
-  (owner, 2026-12-04: yellow, not red, to keep red rare). (Until 2026-12-03 the home page pictures did the
+  (owner, 2026-12-04: yellow, not red, to keep red rare). **Empty section = yellow box** (owner,
+  2026-12-10; `OverviewRow.getEmptyLines`, class `has-empty`): a line (main line or subline box)
+  with a section of its own, or of a line under it, empty at some time gets a yellow box and the
+  warning mark instead of the tick, even once started. (Until 2026-12-03 the home page pictures did the
   same (owner, 2026-12-01) for the running shift if the person works it, else their first
   led shift today ("Roster status: Day shift, date" above the pictures).
 - **Shifts** (confirmed 2026-11-24): Day 06:30-18:30, Night 18:30-06:30.

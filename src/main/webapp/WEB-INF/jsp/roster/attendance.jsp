@@ -16,11 +16,15 @@
          Attendance, Clear filters (server side, AttendanceServlet.freeList); table sorted by
          name, in batches (pager). No employee IDs shown. Only the shift's assembly department
          (AM Assembly = day, PM Assembly = night); no department filter or column (owner, 2026-12-05).
-     Every tap comes back to the same filters (hidden "back"). --%>
+     Every tap comes back to the same filters (hidden "back").
+     Tick boxes (owner, 2026-12-10): tick several people (or all shown), then "Mark present" /
+     "Mark absent" in the bar above the table (action markMany, js/att-bulk.js). --%>
 <c:set var="pageTitle" value="${t['attendance.title']}"/>
 <%@ include file="/WEB-INF/jspf/top.jspf" %>
 <script src="<c:url value='/js/attendance.js'/>" defer></script>
 <script src="<c:url value='/js/auto-submit.js'/>" defer></script>
+<script src="<c:url value='/js/check-all.js'/>" defer></script>
+<script src="<c:url value='/js/att-bulk.js'/>" defer></script>
 
 <p><a class="back-link" href="<c:url value='/roster'/>"><ic:icon name="arrow-left"/><c:out value="${t['nav.roster']}"/></a></p>
 
@@ -76,11 +80,25 @@
                     <c:choose>
                         <c:when test="${empty att.people}"><p class="hint att-empty"><c:out value="${t['attendance.nobodyPlaced']}"/></p></c:when>
                         <c:otherwise>
+                            <%-- Several at once (owner, 2026-12-10; js/att-bulk.js): tick people, then
+                                 "Mark present" / "Mark absent" saves each one by its own rule. --%>
+                            <form method="post" action="<c:url value='/roster/attendance'/>" id="att-bulk-reg" class="att-bulk" data-att-bulk>
+                                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                <input type="hidden" name="action" value="markMany">
+                                <input type="hidden" name="back" value="<c:out value='${freeBack}'/>">
+                                <span class="att-bulk-count" data-att-bulk-count data-text="<c:out value="${t['attendance.bulkSelected']}"/>"></span>
+                                <button type="submit" name="value" value="PRESENT" class="att-btn present" data-att-bulk-button disabled>
+                                    <ic:icon name="check"/><c:out value="${t['attendance.bulkMarkPresent']}"/></button>
+                                <button type="submit" name="value" value="ABSENT" class="att-btn absent" data-att-bulk-button disabled>
+                                    <ic:icon name="user-minus"/><c:out value="${t['attendance.bulkMarkAbsent']}"/></button>
+                            </form>
                             <%-- Sortable headings (js/attendance.js): tap to sort, tap again to reverse. --%>
                             <table class="att-table att-people" data-att-table>
                                 <thead>
                                 <tr>
-                                    <th aria-sort="ascending"><button type="button" class="sort-button" data-att-sort="name"><c:out value="${t['attendance.colEmployee']}"/></button></th>
+                                    <th class="att-pick"><input type="checkbox" data-check-all="att-reg" form="att-bulk-reg"
+                                            aria-label="<c:out value="${t['attendance.bulkTickAll']}"/>" title="<c:out value="${t['attendance.bulkTickAll']}"/>"></th>
+                                    <th aria-sort="ascending" class="att-name-col"><button type="button" class="sort-button" data-att-sort="name"><c:out value="${t['attendance.colEmployee']}"/></button></th>
                                     <th><button type="button" class="sort-button" data-att-sort="line"><c:out value="${t['attendance.line']}"/></button></th>
                                     <th><button type="button" class="sort-button" data-att-sort="section"><c:out value="${t['attendance.colSection']}"/></button></th>
                                     <th><button type="button" class="sort-button" data-att-sort="state"><c:out value="${t['attendance.attendance']}"/></button></th>
@@ -94,6 +112,9 @@
                                         data-att-lines="<c:out value='${p.linesKey}'/>" data-att-leaders="<c:out value='${p.leadersKey}'/>"
                                         data-sort-name="<c:out value='${p.name}'/>" data-sort-line="<c:out value='${p.linesText}'/>"
                                         data-sort-section="<c:out value='${p.driver ? t["attendance.driverRole"] : p.sectionNamesText}'/>" data-sort-state="${pState == 'pending' ? 1 : pState == 'absent' ? 2 : 3}">
+                                        <td class="att-pick"><c:if test="${p.editable}"><input type="checkbox" name="pick" form="att-bulk-reg"
+                                                data-check-group="att-reg" value="${p.driver ? 'd:' : 'a:'}${p.driver ? p.driverRowId : p.assignmentId}"
+                                                aria-label="<c:out value='${p.name}'/>"></c:if></td>
                                         <td>
                                             <span class="att-who"><ic:icon name="user"/><span>
                                                 <strong><c:out value="${p.name}"/></strong>
@@ -220,10 +241,22 @@
                     <c:when test="${empty att.unplaced}"><p class="hint att-empty"><c:out value="${t['attendance.freeNone']}"/></p></c:when>
                     <c:when test="${pg.total == 0}"><p class="hint att-empty"><c:out value="${t['attendance.freeNoMatch']}"/></p></c:when>
                     <c:otherwise>
-                        <table class="att-table">
+                        <form method="post" action="<c:url value='/roster/attendance'/>" id="att-bulk-free" class="att-bulk" data-att-bulk>
+                            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                            <input type="hidden" name="action" value="markMany">
+                            <input type="hidden" name="back" value="<c:out value='${freeBack}'/>#att-free">
+                            <span class="att-bulk-count" data-att-bulk-count data-text="<c:out value="${t['attendance.bulkSelected']}"/>"></span>
+                            <button type="submit" name="value" value="PRESENT" class="att-btn present" data-att-bulk-button disabled>
+                                <ic:icon name="check"/><c:out value="${t['attendance.bulkMarkPresent']}"/></button>
+                            <button type="submit" name="value" value="ABSENT" class="att-btn absent" data-att-bulk-button disabled>
+                                <ic:icon name="user-minus"/><c:out value="${t['attendance.bulkMarkAbsent']}"/></button>
+                        </form>
+                        <table class="att-table att-free-table">
                             <thead>
                             <tr>
-                                <th aria-sort="${pg.sort == 'name' ? (pg.ascending ? 'ascending' : 'descending') : 'none'}"><a class="sort-link" href="<c:out value="${pg.sortUrl('name')}"/>#att-free"><c:out value="${t['attendance.colEmployee']}"/></a></th>
+                                <th class="att-pick"><input type="checkbox" data-check-all="att-free" form="att-bulk-free"
+                                        aria-label="<c:out value="${t['attendance.bulkTickAll']}"/>" title="<c:out value="${t['attendance.bulkTickAll']}"/>"></th>
+                                <th class="att-name-col" aria-sort="${pg.sort == 'name' ? (pg.ascending ? 'ascending' : 'descending') : 'none'}"><a class="sort-link" href="<c:out value="${pg.sortUrl('name')}"/>#att-free"><c:out value="${t['attendance.colEmployee']}"/></a></th>
 
                                 <th><c:out value="${t['attendance.colStatus']}"/></th>
                                 <th><c:out value="${t['attendance.colMark']}"/></th>
@@ -233,6 +266,8 @@
                             <c:forEach items="${pg.rows}" var="u">
                                 <c:set var="uState" value="${u.present ? 'present' : u.absent ? 'absent' : 'pending'}"/>
                                 <tr>
+                                    <td class="att-pick"><input type="checkbox" name="pick" form="att-bulk-free" data-check-group="att-free"
+                                            value="f:${u.employeeId}" aria-label="<c:out value='${u.name}'/>"></td>
                                     <td>
                                         <span class="att-who"><ic:icon name="user"/><span>
                                             <strong><c:out value="${u.name}"/></strong>

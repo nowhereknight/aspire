@@ -61,9 +61,7 @@ public class ShiftStartJob implements ServletContextListener {
     }
 
     /**
-     * Starts the rosters of the shift running now (if any are missing), then records the
-     * rosters that are done (owner, 2026-12-05: no "Confirm roster"; every place filled and
-     * everyone marked = done). Never throws.
+     * Starts the rosters of the shift running now (if any are missing). Never throws.
      */
     static void startRunningShift(DataSource ds) {
         RosterService rosters = new RosterService(ds);
@@ -80,15 +78,8 @@ public class ShiftStartJob implements ServletContextListener {
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Shift start job: could not start the rosters", e);
         }
-        try {
-            // Rosters from the day before on (a night shift's work date is the day before).
-            int done = rosters.recordDone(rosters.today().minusDays(1));
-            if (done > 0) {
-                LOG.info("Roster check: " + done + " roster(s) done (every place filled, everyone marked)");
-            }
-        } catch (Exception e) {
-            LOG.log(Level.WARNING, "Shift start job: could not check which rosters are done", e);
-        }
+        // (Rosters are no longer recorded as done by themselves: owner, 2026-12-10, the TL / SV
+        // confirms each one with "Confirm roster · Start line".)
     }
 
     @Override

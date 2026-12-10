@@ -81,6 +81,18 @@
     </section>
 </div>
 
+<%-- Where on the line (owner, 2026-12-10): the line picture, this section's stations highlighted.
+     Only when the line has a picture with this section's stations marked on it. --%>
+<c:if test="${not empty certLayout}">
+    <section class="cert-card cert-layout">
+        <h2 class="cert-card-head"><ic:icon name="map"/><c:out value="${t['certs.whereOnLine']}"/></h2>
+        <p class="cert-layout-note"><c:out value="${ui:fmt1(t, 'certs.whereOnLineHint', c.sectionName)}"/></p>
+        <c:set var="lay" value="${certLayout}"/><c:set var="layEdit" value="${false}"/><c:set var="layMark" value="${c.sectionId}"/>
+        <%@ include file="/WEB-INF/jspf/layout-map.jspf" %>
+    </section>
+    <script src="<c:url value='/js/layout-map.js'/>" defer></script>
+</c:if>
+
 <%-- Signatures (owner, 2026-12-01): team leader on the assessment, supervisor on the approval. --%>
 <section class="cert-card">
     <h2 class="cert-card-head"><ic:icon name="pencil"/><c:out value="${t['sign.both']}"/></h2>

@@ -84,7 +84,9 @@
         <c:forEach items="${pg.rows}" var="r">
             <tr>
                 <td><c:out value="${r.lineName}"/></td>
-                <td><c:out value="${r.sectionName}"/><c:if test="${not empty r.stations}"> <span class="stations">(<c:out value="${r.stations}"/>)</span></c:if></td>
+                <td><c:out value="${r.sectionName}"/><c:if test="${not empty r.stations}"> <span class="stations">(<c:out value="${r.stations}"/>)</span></c:if>
+                    <%-- Trainings the stations need (owner, 2026-12-10): only holders are counted. --%>
+                    <c:if test="${not empty r.trainings}"><br><span class="badge tag-training" title="<c:out value="${t['coverage.trainingCounted']}"/>"><ic:icon name="graduation-cap"/><c:forEach items="${r.trainings}" var="tr" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:local(t, tr)}"/></c:forEach></span></c:if></td>
                 <td class="num"><c:out value="${r.minQualified}"/></td>
                 <c:forEach items="${r.perShift}" var="n">
                     <td class="num"><span class="badge ${n[0] < r.minQualified ? 'red' : 'green'}"><c:out value="${n[0]}"/></span>

@@ -130,18 +130,20 @@ public class DiligenceDao {
     }
 
     /**
-     * People marked absent by hand (attendance ABSENT, source MANUAL) on rosters of the
-     * period, once per person and roster, with who marked them (the last one to change it).
+     * People on rosters of the period marked absent by hand (their ONE mark of the day ABSENT,
+     * source MANUAL; owner, 2026-12-10), once per person and roster, with who marked them.
      */
     public List<Absence> manualAbsences(Connection conn, LocalDate from, LocalDate to) throws SQLException {
         List<Absence> out = new ArrayList<Absence>();
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT MAX(a.updated_by), d.work_date, d.shift_code, d.line_id, d.roster_id, e.associate_id, "
+                "SELECT MAX(m.marked_by), d.work_date, d.shift_code, d.line_id, d.roster_id, e.associate_id, "
                 + NameColumns.lastFirst("e") + " "
                 + "FROM roster_assignment a JOIN roster_day d ON d.roster_id = a.roster_id "
                 + "JOIN employee e ON e.employee_id = a.employee_id "
-                + "WHERE a.kind = 'REGULAR' AND a.attendance = 'ABSENT' AND a.attendance_src = 'MANUAL' "
-                + "AND a.updated_by IS NOT NULL AND d.work_date BETWEEN ? AND ? "
+                + "JOIN attendance_mark m ON m.employee_id = a.employee_id AND m.work_date = a.work_date "
+                + "AND m.shift_code = a.shift_code "
+                + "WHERE a.kind = 'REGULAR' AND m.attendance = 'ABSENT' AND m.source = 'MANUAL' "
+                + "AND m.marked_by IS NOT NULL AND d.work_date BETWEEN ? AND ? "
                 + "GROUP BY d.work_date, d.shift_code, d.line_id, d.roster_id, e.associate_id, "
                 + NameColumns.lastFirst("e") + " ORDER BY d.work_date, d.shift_code, 7")) {
             ps.setDate(1, Date.valueOf(from));

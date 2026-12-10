@@ -127,8 +127,7 @@ class DiligenceServiceTest {
             rosters.add(user(tlDay), r, "3002", null, id("SELECT section_id FROM section WHERE section_code = 'S2'"));
             rosters.add(user(tlDay), r, "3003", null, id("SELECT section_id FROM section WHERE section_code = 'B1'"));
         }
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' "
-                + "WHERE roster_id = ?", r);
+        TestData.present(ds, "roster_id = ?", r);
         return r;
     }
 
@@ -146,7 +145,7 @@ class DiligenceServiceTest {
         moveTo(D.minusDays(2), 6, 45);
         long r2 = rosters.start(user(admin), l2, D.minusDays(2), "DAY").getRosterId();
         rosters.add(user(admin), r2, "3004", null, id("SELECT section_id FROM section WHERE section_code = 'T1'"));
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'MANUAL' WHERE roster_id = ?", r2);
+        TestData.present(ds, "roster_id = ?", r2);
         rosters.confirm(user(admin), r2);
         // D-1: on time (06:50, due 07:00).
         moveTo(D.minusDays(1), 6, 50);
@@ -178,7 +177,9 @@ class DiligenceServiceTest {
         assertEquals(1, tl.getNotConfirmed());
         assertEquals(1, tl.getEmptySpots());
         assertEquals(2, tl.getUnqualified()); // w1 on D-1 and on D (their S1 certification ran out)
-        assertEquals(1, tl.getEditsAfterConfirm());
+        // Marking w2 absent is the person's daily attendance mark (owner, 2026-12-10), counted
+        // under manual absences, not a roster edit.
+        assertEquals(0, tl.getEditsAfterConfirm());
         assertEquals(1, tl.getManualAbsences());
         assertEquals(1, tl.getAssessed());
         assertTrue(tl.isAttention());
@@ -197,6 +198,34 @@ class DiligenceServiceTest {
         assertEquals(0, other.getEmptySpots());                       // no roster = nothing to check
         // A shorter period: only D-2, everything fine for Line 2.
         assertFalse(diligence.person(user(admin), tlOther, D.minusDays(2), D.minusDays(2)).isAttention());
+    }
+
+    @Test
+    void noForkliftDriverPresentIsAGapForTheLinesLeader() throws Exception {
+        // Owner, 2026-12-10: the driver spot is checked like a section in due diligence too.
+        DriverService drivers = new DriverService(ds, clock);
+        long d = person("4001", "OPERATOR", "DAY");
+        drivers.addToPool(user(admin), null, d);
+        TestData.trainingCert(ds, d, "FORKLIFT", admin);
+        java.util.Map<String, Long> choice = new java.util.LinkedHashMap<String, Long>();
+        choice.put(l1 + ":DAY", d);
+        drivers.saveAssignments(user(admin), choice);
+
+        moveTo(D, 6, 50);
+        long r = l1Roster(D); // the driver is placed when the roster starts, attendance pending
+        rosters.confirm(user(tlDay), r, true);
+        moveTo(D.plusDays(1), 12, 0);
+        DiligenceService.Row tl = diligence.person(user(admin), tlDay, D, D);
+        int driverGaps = 0;
+        for (DiligenceService.GapItem g : tl.getGaps()) {
+            driverGaps += g.isDriver() ? 1 : 0;
+        }
+        assertEquals(1, driverGaps);
+        assertEquals(1, tl.getEmptySpots());
+        // Marked present: no gap.
+        TestData.exec(ds, "INSERT INTO attendance_mark (work_date, shift_code, employee_id, attendance, marked_at) "
+                + "VALUES (?, 'DAY', ?, 'PRESENT', CURRENT_TIMESTAMP)", Date.valueOf(D), d);
+        assertEquals(0, diligence.person(user(admin), tlDay, D, D).getEmptySpots());
     }
 
     @Test

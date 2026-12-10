@@ -124,6 +124,8 @@ class EvaluationServiceTest {
         if (TestData.count(ds, "SELECT COUNT(*) FROM roster_assignment WHERE roster_id = ? AND section_id = ?", r, s2) == 0) {
             rosters.add(user(tlDay), r, "3002", null, s2);
         }
+        // Nobody may be "Attendance pending" when the line starts (owner, 2026-12-10).
+        TestData.present(ds, "roster_id = ? AND employee_id <> ?", r, newbie);
         rosters.confirm(user(tlDay), r);
     }
 
@@ -157,7 +159,7 @@ class EvaluationServiceTest {
         TestData.exec(ds, "UPDATE section SET max_people = 2 WHERE section_id IN (?, ?)", s1, s2);
         rosters.add(user(tlDay), r, "3002", null, s2); // veteran: hired long ago
         rosters.add(user(tlDay), r, "3003", null, s1); // new, but already U on S1
-        TestData.exec(ds, "UPDATE roster_assignment SET attendance = 'PRESENT' WHERE roster_id = ?", r);
+        TestData.present(ds, "roster_id = ?", r);
         long absent = person("3004", "OPERATOR", "DAY", DAY1.minusDays(3));
         rosters.add(user(tlDay), r, "3004", null, s2); // new, but never marked present = absent
 

@@ -150,19 +150,57 @@ public class ReportDao {
         public final String sectionName;
         public final int days;
         public final LocalDate lastDay;
+        public final boolean driver;
 
         DaysWorked(long sectionId, String lineName, String sectionName, int days, LocalDate lastDay) {
+            this(sectionId, lineName, sectionName, days, lastDay, false);
+        }
+
+        DaysWorked(long sectionId, String lineName, String sectionName, int days, LocalDate lastDay, boolean driver) {
             this.sectionId = sectionId;
             this.lineName = lineName;
             this.sectionName = sectionName;
             this.days = days;
             this.lastDay = lastDay;
+            this.driver = driver;
         }
 
         public String getLineName() { return lineName; }
         public String getSectionName() { return sectionName; }
         public int getDays() { return days; }
         public String getLastDayText() { return lastDay == null ? "" : lastDay.toString(); }
+        /** Forklift driving for the line (owner, 2026-12-10), not a section. */
+        public boolean isDriver() { return driver; }
+    }
+
+    /**
+     * Days a person drove a forklift for each line from 'from' to 'to' (owner, 2026-12-10):
+     * placed as the driver on a confirmed roster and marked present that date + shift (the
+     * person's one daily mark). Most days first. sectionId = 0.
+     */
+    public List<DaysWorked> daysDriven(Connection conn, long employeeId, LocalDate from, LocalDate to)
+            throws SQLException {
+        List<DaysWorked> out = new ArrayList<DaysWorked>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT l.name, COUNT(DISTINCT r.work_date), MAX(r.work_date) "
+                + "FROM roster_driver r JOIN roster_day d ON d.roster_id = r.roster_id "
+                + "JOIN line l ON l.line_id = r.line_id "
+                + "JOIN attendance_mark m ON m.employee_id = r.employee_id AND m.work_date = r.work_date "
+                + "AND m.shift_code = r.shift_code AND m.attendance = 'PRESENT' "
+                + "WHERE r.employee_id = ? AND d.status = 'CONFIRMED' AND r.work_date BETWEEN ? AND ? "
+                + "GROUP BY l.name ORDER BY 2 DESC, 1")) {
+            ps.setLong(1, employeeId);
+            ps.setDate(2, Date.valueOf(from));
+            ps.setDate(3, Date.valueOf(to));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Date last = rs.getDate(3);
+                    out.add(new DaysWorked(0, rs.getString(1), null, rs.getInt(2),
+                            last == null ? null : last.toLocalDate(), true));
+                }
+            }
+        }
+        return out;
     }
 
     /**

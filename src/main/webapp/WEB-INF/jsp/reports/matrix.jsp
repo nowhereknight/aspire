@@ -98,6 +98,8 @@
                             <c:out value="${col.section.name}"/>
                             <c:if test="${not empty col.section.stationNames}"><span class="stations"><c:out value="${col.section.stationNames}"/></span></c:if>
                             <c:if test="${col.section.critical}"><span class="mx-crit-pill"><c:out value="${t['structure.critical']}"/></span></c:if>
+                            <%-- Trainings the stations need (owner, 2026-12-10). --%>
+                            <c:if test="${not empty col.trainings}"><span class="mx-train-pill" title="<c:out value="${t['coverage.trainingCounted']}"/>"><ic:icon name="graduation-cap"/><c:forEach items="${col.trainings}" var="tr" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:local(t, tr)}"/></c:forEach></span></c:if>
                         </th>
                         <c:set var="prevLine" value="${col.lineName}"/>
                     </c:forEach>
@@ -122,8 +124,10 @@
                                 <c:when test="${empty cell}"><td class="${colClass}"></td></c:when>
                                 <c:otherwise>
                                     <c:set var="cellTitle" value="${cell.expired ? ui:fmt1(t, 'report.expiredOn', cell.expiresOnText) : (cell.expiringSoon ? ui:fmt1(t, 'report.expiresOn', cell.expiresOnText) : '')}"/>
+                                    <%-- U/O without a training the section needs (owner, 2026-12-10): marked, not counted. --%>
+                                    <c:if test="${cell.untrained}"><c:set var="cellTitle"><c:out value="${t['coverage.missingTraining']}"/>: <c:forEach items="${cell.missingTrainings}" var="mt" varStatus="st"><c:if test="${not st.first}">, </c:if><c:out value="${ui:local(t, mt)}"/></c:forEach></c:set></c:if>
                                     <td class="${colClass}" title="<c:out value='${cellTitle}'/>">
-                                        <c:if test="${not empty cell.levelCode}"><span class="mx-pill lvl-${cell.levelCode}${cell.expired ? ' expired' : ''}${cell.expiringSoon ? ' soon' : ''}"><c:out value="${cell.levelCode}"/><c:if test="${cell.expired}"><span class="matrix-flag">!</span></c:if></span></c:if>
+                                        <c:if test="${not empty cell.levelCode}"><span class="mx-pill lvl-${cell.levelCode}${cell.expired ? ' expired' : ''}${cell.expiringSoon ? ' soon' : ''}${cell.untrained ? ' untrained' : ''}"><c:out value="${cell.levelCode}"/><c:if test="${cell.expired or cell.untrained}"><span class="matrix-flag">!</span></c:if></span></c:if>
                                         <c:if test="${not empty cell.pendingLevel}"><span class="matrix-pending" title="<c:out value="${t['report.pending']}"/>">&rarr;<c:out value="${cell.pendingLevel}"/></span></c:if>
                                     </td>
                                 </c:otherwise>
@@ -147,7 +151,7 @@
                     <th colspan="3"><c:out value="${t['report.minimum']}"/></th>
                     <c:set var="prevLine" value=""/>
                     <c:forEach items="${matrix.columns}" var="col">
-                        <td class="matrix-count${col.section.critical ? ' critical' : ''}${col.belowMinimum ? ' below' : ''}${col.lineName != prevLine ? ' mx-start' : ''}"><c:out value="${col.section.critical ? col.section.minQualified : '—'}"/></td>
+                        <td class="matrix-count${col.section.critical ? ' critical' : ''}${col.belowMinimum ? ' below' : ''}${col.lineName != prevLine ? ' mx-start' : ''}"><c:out value="${col.hasMinimum ? col.section.minQualified : '—'}"/></td>
                         <c:set var="prevLine" value="${col.lineName}"/>
                     </c:forEach>
                     <td class="mx-total"></td>
@@ -168,6 +172,7 @@
         <span><span class="mx-pill lvl-I">I</span> = <c:out value="${t['report.legend.I']}"/></span>
         <span><span class="mx-pill lvl-U soon">U</span> = <c:out value="${t['report.legend.soon']}"/></span>
         <span><span class="mx-pill lvl-U expired">U<span class="matrix-flag">!</span></span> = <c:out value="${t['report.legend.expired']}"/></span>
+        <span><span class="mx-pill lvl-U untrained">U<span class="matrix-flag">!</span></span> = <c:out value="${t['report.legend.untrained']}"/></span>
         <span class="matrix-legend-pending"><span class="matrix-pending">&rarr;U</span> = <c:out value="${t['report.legend.pending']}"/></span>
     </div>
 

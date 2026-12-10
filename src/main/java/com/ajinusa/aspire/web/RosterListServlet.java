@@ -14,6 +14,7 @@ import com.ajinusa.aspire.model.CurrentUser;
 import com.ajinusa.aspire.model.ShiftMoment;
 import com.ajinusa.aspire.service.ClockService;
 import com.ajinusa.aspire.service.RosterService;
+import com.ajinusa.aspire.util.Msg;
 import com.ajinusa.aspire.util.UserException;
 
 /**
@@ -25,6 +26,9 @@ import com.ajinusa.aspire.util.UserException;
 public class RosterListServlet extends BaseServlet {
 
     private static final long serialVersionUID = 1L;
+    /** Session: lines of a bulk "Starting now" with gaps (ask OK) / below the minimum (refused). */
+    private static final String BULK_GAPS = "rosterBulkGaps";
+    private static final String BULK_TOO_LOW = "rosterBulkTooLow";
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -69,6 +73,14 @@ public class RosterListServlet extends BaseServlet {
             req.setAttribute("lineStatus", status);
             // Clock-ins (Phase 5): who clocked in but is on no roster yet (GREY flag).
             req.setAttribute("clockIns", service.clockIns(date, shift));
+            // Bulk "Starting now" (owner, 2026-12-10): lines that need a word come back in a pop-up, once.
+            javax.servlet.http.HttpSession session = req.getSession(false);
+            if (session != null && session.getAttribute(BULK_GAPS) != null) {
+                req.setAttribute("bulkGaps", session.getAttribute(BULK_GAPS));
+                req.setAttribute("bulkTooLow", session.getAttribute(BULK_TOO_LOW));
+                session.removeAttribute(BULK_GAPS);
+                session.removeAttribute(BULK_TOO_LOW);
+            }
         } catch (UserException e) {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
@@ -76,6 +88,75 @@ public class RosterListServlet extends BaseServlet {
             throw new ServletException(e);
         }
         render(req, resp, "roster/list.jsp");
+    }
+
+    /**
+     * Several lines ticked on the list (owner, 2026-12-10): action "starts" = "Starting now",
+     * "notRunning" = "Line won’t start now", for the date + shift shown. Back to the same list.
+     */
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        RosterService service = new RosterService(dataSource());
+        String shift = req.getParameter("shift");
+        LocalDate date = date(req, null);
+        String back = "/roster" + (date == null || shift == null ? ""
+                : "?date=" + date + "&shift=" + java.net.URLEncoder.encode(shift, "UTF-8"));
+        try {
+            String action = req.getParameter("action");
+            if (date == null || shift == null
+                    || !("starts".equals(action) || "notRunning".equals(action) || "startGaps".equals(action))) {
+                throw new UserException("error.invalidInput");
+            }
+            // "startGaps" = OK to start these rosters with their gaps (second step of "Starting now").
+            boolean gapsOk = "startGaps".equals(action);
+            java.util.List<Long> ids = ids(req, gapsOk ? "roster" : "line");
+            if (ids.isEmpty()) {
+                throw new UserException("roster.bulkPickLines");
+            }
+            boolean runs = !"notRunning".equals(action);
+            RosterService.BulkRunResult r = gapsOk ? service.confirmMany(user(req), ids)
+                    : service.setRunningMany(user(req), ids, date, shift, runs);
+            if (!r.getGaps().isEmpty() || !r.getTooLow().isEmpty()) {
+                req.getSession().setAttribute(BULK_GAPS, new java.util.ArrayList<RosterService.BulkLine>(r.getGaps()));
+                req.getSession().setAttribute(BULK_TOO_LOW,
+                        new java.util.ArrayList<RosterService.BulkLine>(r.getTooLow()));
+            }
+            if (!r.getFailed().isEmpty()) {
+                // Each refused line with its reason, in the visitor's language.
+                Messages t = (Messages) req.getAttribute("t");
+                java.util.List<String> why = new java.util.ArrayList<String>();
+                for (java.util.Map.Entry<String, com.ajinusa.aspire.util.Msg> f : r.getFailed().entrySet()) {
+                    String text = t == null ? f.getValue().getKey() : java.text.MessageFormat.format(
+                            t.get(f.getValue().getKey()), f.getValue().getArgs());
+                    why.add(f.getKey() + ": " + text);
+                }
+                Flash.setError(req, Msg.of("roster.bulkSome", r.getChanged().size(), String.join(" | ", why)));
+            } else {
+                Flash.set(req, Msg.of(runs ? "roster.bulkStarted" : "roster.bulkNotRunning",
+                        r.getChanged().size(), r.getUnchanged().size()));
+            }
+        } catch (UserException e) {
+            Flash.setError(req, e.getMsg());
+        } catch (SQLException e) {
+            throw new ServletException(e);
+        }
+        redirect(req, resp, back);
+    }
+
+    /** The ids sent in a parameter (bad values ignored; the server checks every one anyway). */
+    private static java.util.List<Long> ids(HttpServletRequest req, String name) {
+        java.util.List<Long> ids = new java.util.ArrayList<Long>();
+        String[] picked = req.getParameterValues(name);
+        if (picked != null) {
+            for (String p : picked) {
+                try {
+                    ids.add(Long.parseLong(p.trim()));
+                } catch (NumberFormatException e) {
+                    // ignore
+                }
+            }
+        }
+        return ids;
     }
 
     /** True if this person sees every line (ADMIN, QUALITY) or leads a line on this shift. */

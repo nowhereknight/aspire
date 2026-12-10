@@ -136,10 +136,12 @@ public class PunchDao {
                 + "MIN(p.punch_at) FROM clock_punch p JOIN employee e ON e.employee_id = p.employee_id "
                 + "WHERE p.work_date = ? AND p.shift_code = ? AND e.status = 'ACTIVE' AND e.role_code = 'OPERATOR' "
                 + "AND NOT EXISTS (SELECT 1 FROM roster_assignment a WHERE a.employee_id = e.employee_id "
-                + "AND a.work_date = p.work_date AND a.shift_code = p.shift_code) "
+                + "AND a.work_date = p.work_date AND a.shift_code = p.shift_code AND "
+                + AttendanceDao.RUNNING.replace("#", "a") + ") "   // a paused roster's people are not placed
                 // Forklift drivers on a roster that day are placed too (owner, 2026-12-04).
                 + "AND NOT EXISTS (SELECT 1 FROM roster_driver d WHERE d.employee_id = e.employee_id "
-                + "AND d.work_date = p.work_date AND d.shift_code = p.shift_code) "
+                + "AND d.work_date = p.work_date AND d.shift_code = p.shift_code AND "
+                + AttendanceDao.RUNNING.replace("#", "d") + ") "
                 + "GROUP BY e.employee_id, e.associate_id, " + NameColumns.last("e") + ", " + NameColumns.first("e")
                 + ", e.department ORDER BY MIN(p.punch_at), e.associate_id")) {
             ps.setDate(1, Date.valueOf(workDate));
@@ -155,37 +157,6 @@ public class PunchDao {
         return out;
     }
 
-    /**
-     * After an import: everyone on a roster of this work date + shift whose attendance
-     * nobody marked by hand (source NONE) or that came from punches before is set from
-     * the punches: clocked in = PRESENT, not clocked in = ABSENT ("No clock-in"); source
-     * PUNCH. Marks a TL made by hand (MANUAL) are left alone. Regular slots only (cover
-     * slots are lunch relief, always present). Returns {present, absent} rows changed.
-     */
-    public int[] applyToRosters(Connection conn, LocalDate workDate, String shift, Timestamp at) throws SQLException {
-        int present;
-        int absent;
-        String punched = "EXISTS (SELECT 1 FROM clock_punch p WHERE p.employee_id = roster_assignment.employee_id "
-                + "AND p.work_date = roster_assignment.work_date AND p.shift_code = roster_assignment.shift_code)";
-        try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE roster_assignment SET attendance = 'PRESENT', attendance_src = 'PUNCH', updated_at = ? "
-                + "WHERE work_date = ? AND shift_code = ? AND kind = 'REGULAR' AND attendance_src IN ('NONE', 'PUNCH') "
-                + "AND attendance <> 'PRESENT' AND " + punched)) {
-            ps.setTimestamp(1, at);
-            ps.setDate(2, Date.valueOf(workDate));
-            ps.setString(3, shift);
-            present = ps.executeUpdate();
-        }
-        try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE roster_assignment SET attendance = 'ABSENT', attendance_src = 'PUNCH', updated_at = ? "
-                + "WHERE work_date = ? AND shift_code = ? AND kind = 'REGULAR' "
-                + "AND (attendance_src = 'NONE' OR (attendance_src = 'PUNCH' AND attendance <> 'ABSENT')) "
-                + "AND NOT " + punched)) {
-            ps.setTimestamp(1, at);
-            ps.setDate(2, Date.valueOf(workDate));
-            ps.setString(3, shift);
-            absent = ps.executeUpdate();
-        }
-        return new int[] {present, absent};
-    }
+    // (applyToRosters was replaced on 2026-12-10 by PunchImportService.applyToMarks: the clock-in
+    // report now sets each person's ONE attendance mark of the day.)
 }

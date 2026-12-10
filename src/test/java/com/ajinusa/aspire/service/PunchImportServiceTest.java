@@ -93,9 +93,11 @@ class PunchImportServiceTest {
         return punches.importCsv(new StringReader(csv), "atd.csv", admin, "UPLOAD");
     }
 
+    /** The person's ONE attendance mark for the day (owner, 2026-12-10); none = "ABSENT/NONE" (pending). */
     private String attendance(long employeeId) throws Exception {
-        return TestData.one(ds, "SELECT attendance || '/' || attendance_src FROM roster_assignment "
-                + "WHERE employee_id = ? AND kind = 'REGULAR'", employeeId);
+        String m = TestData.one(ds, "SELECT attendance || '/' || source FROM attendance_mark "
+                + "WHERE employee_id = ? AND work_date = ? AND shift_code = 'DAY'", employeeId, java.sql.Date.valueOf(D));
+        return m == null ? "ABSENT/NONE" : m;
     }
 
     @Test
