@@ -1,0 +1,46 @@
+<%-- Look menu (owner, 2026-12-10): a round palette button floating in the lower right of EVERY signed-in
+     page (owner, 2026-12-11: "keep the style selector hovering in all pages"; was the home page only).
+     Pointing at it (mouse) or tapping it (tablet, js/home-look.js) shows the home page style and the
+     background choices, each background as a small swatch of itself. A choice goes through /home, which
+     saves it on the person and sends the browser back to the page it came from (lookBack, BaseServlet). --%>
+<c:set var="lookStyle" value="${not empty homeStyle ? homeStyle : sessionScope.homeStyle}"/>
+<c:set var="lookBg" value="${not empty homeBg ? homeBg : sessionScope.homeBg}"/>
+<div class="home-look" data-home-look>
+    <button type="button" class="home-look-btn" data-home-look-btn aria-expanded="false"
+            aria-label="<c:out value="${t['home.lookLabel']}"/>" title="<c:out value="${t['home.lookLabel']}"/>">
+        <ic:icon name="palette"/>
+    </button>
+    <nav class="home-look-panel" aria-label="<c:out value="${t['home.lookLabel']}"/>">
+        <p class="home-look-head"><c:out value="${t['home.styleLabel']}"/></p>
+        <div class="home-look-styles">
+            <c:forEach items="1,2" var="sn">
+                <c:choose>
+                    <c:when test="${lookStyle == sn}"><span class="home-look-opt current" aria-current="true"><c:out value="${t['home.style'.concat(sn)]}"/></span></c:when>
+                    <c:otherwise><a class="home-look-opt" href="<c:url value='/home'><c:param name='style' value='${sn}'/><c:param name='back' value='${lookBack}'/></c:url>"><c:out value="${t['home.style'.concat(sn)]}"/></a></c:otherwise>
+                </c:choose>
+            </c:forEach>
+        </div>
+        <p class="home-look-head"><c:out value="${t['home.bgLabel']}"/></p>
+        <div class="home-look-bgs">
+            <c:forEach items="${lookChoices}" var="bn">
+                <c:choose>
+                    <c:when test="${lookBg == bn}"><span class="home-look-bg current" aria-current="true"><span class="look-swatch sw-${bn}"></span><c:out value="${t['home.bg'.concat(bn)]}"/></span></c:when>
+                    <c:otherwise><a class="home-look-bg" href="<c:url value='/home'><c:param name='bg' value='${bn}'/><c:param name='back' value='${lookBack}'/></c:url>"><span class="look-swatch sw-${bn}"></span><c:out value="${t['home.bg'.concat(bn)]}"/></a></c:otherwise>
+                </c:choose>
+            </c:forEach>
+        </div>
+        <%-- Plain's page colours (owner's list, 2026-12-11): shown while Plain is on; a pick saves it. --%>
+        <c:if test="${lookBg == '0'}">
+            <p class="home-look-head"><c:out value="${t['home.tintLabel']}"/></p>
+            <div class="home-look-tints">
+                <c:forEach items="${lookTints}" var="tn">
+                    <c:choose>
+                        <c:when test="${sessionScope.plainTint == tn.key or (empty sessionScope.plainTint and tn.key == 'WHITE')}"><span class="home-look-tint current" aria-current="true" title="<c:out value="${t['home.tint.'.concat(tn.key)]}"/>"><span class="tint-dot tint-${tn.key}"></span><c:out value="${t['home.tint.'.concat(tn.key)]}"/></span></c:when>
+                        <c:otherwise><a class="home-look-tint" href="<c:url value='/home'><c:param name='tint' value='${tn.key}'/><c:param name='back' value='${lookBack}'/></c:url>" title="<c:out value="${t['home.tint.'.concat(tn.key)]}"/>"><span class="tint-dot tint-${tn.key}"></span><c:out value="${t['home.tint.'.concat(tn.key)]}"/></a></c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </div>
+        </c:if>
+    </nav>
+</div>
+<script src="<c:url value='/js/home-look.js'/>" defer></script>

@@ -87,7 +87,7 @@
                             </td>
                             <td>
                                 <c:forEach items="${pg.layout.stations[sec.sectionId]}" var="st" varStatus="ss">
-                                    <span class="${st.critical ? 'critical-mark' : ''}"><c:out value="${st.name}"/></span><c:if test="${not empty pg.layout.image and empty pg.layout.spotOf[st.stationId]}"> <span class="hint inline">(<c:out value="${t['layoutPrint.notMarked']}"/>)</span></c:if><c:if test="${not ss.last}">, </c:if>
+                                    <span class="nowrap"><c:if test="${st.critical}"><span class="critical-mark" title="<c:out value="${t['structure.critical']}"/>"></span></c:if><c:out value="${st.name}"/></span><c:if test="${not empty pg.layout.image and empty pg.layout.spotOf[st.stationId]}"> <span class="hint inline">(<c:out value="${t['layoutPrint.notMarked']}"/>)</span></c:if><c:if test="${not ss.last}">, </c:if>
                                 </c:forEach>
                             </td>
                         </tr>

@@ -52,7 +52,7 @@
                     <thead>
                     <tr>
                         <c:forEach items="${['id', 'name', 'dept']}" var="key">
-                            <th aria-sort="${pg.sort == key ? (pg.ascending ? 'ascending' : 'descending') : 'none'}">
+                            <th class="${key == 'status' ? 'cell-status' : ''}" aria-sort="${pg.sort == key ? (pg.ascending ? 'ascending' : 'descending') : 'none'}">
                                 <a class="sort-link" href="<c:out value='${pg.sortUrl(key)}'/>"><c:out value="${t['users.col.'.concat(key)]}"/></a>
                             </th>
                         </c:forEach>
@@ -143,8 +143,9 @@
                 <table class="data cert-list">
                     <thead>
                     <tr>
-                        <c:forEach items="${['date', 'worker', 'line', 'level', 'status', 'expires']}" var="key">
-                            <th aria-sort="${pg.sort == key ? (pg.ascending ? 'ascending' : 'descending') : 'none'}">
+                        <%-- No Expires column (owner, 2026-12-11: not needed; "Expiring soon" / "Expired" still show as the status). --%>
+                        <c:forEach items="${['date', 'worker', 'line', 'level', 'status']}" var="key">
+                            <th class="${key == 'status' ? 'cell-status' : ''}" aria-sort="${pg.sort == key ? (pg.ascending ? 'ascending' : 'descending') : 'none'}">
                                 <a class="sort-link" href="<c:out value='${pg.sortUrl(key)}'/>"><c:out value="${t['certs.list.col.'.concat(key)]}"/></a>
                             </th>
                         </c:forEach>
@@ -170,8 +171,7 @@
                                 <span class="cell-sub section"><c:out value="${c.sectionName}"/><c:if test="${not empty c.sectionStations}"> (<c:out value="${c.sectionStations}"/>)</c:if></span>
                             </td>
                             <td><strong><c:out value="${c.levelCode}"/></strong> &middot; <c:out value="${ui:local(t, c.levelName)}"/></td>
-                            <td><%@ include file="/WEB-INF/jspf/cert-status.jspf" %></td>
-                            <td class="nowrap"><c:out value="${c.expiresOnText}"/></td>
+                            <td class="cell-status"><%@ include file="/WEB-INF/jspf/cert-status.jspf" %></td>
                             <td class="cell-action"><a class="button secondary small" href="<c:url value='/certs/cert'><c:param name='id' value='${c.certId}'/></c:url>"><c:out value="${t['certs.open']}"/></a></td>
                         </tr>
                     </c:forEach>

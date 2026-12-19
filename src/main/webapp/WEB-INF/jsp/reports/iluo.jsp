@@ -55,24 +55,40 @@
 <c:set var="critAll" value="0"/>
 <c:forEach items="${result.groups}" var="g"><c:set var="critShort" value="${critShort + g.criticalShort}"/><c:set var="critAll" value="${critAll + g.criticalSections}"/></c:forEach>
 <div class="iluo-cards">
+    <%-- Certified vs not certified as a pie (owner, 2026-12-11; replaced the "Operator qualifications" numbers
+         and the split bar). An SVG circle drawn with a thick stroke: pathLength 100, so the dash = the percent
+         (attributes, not inline styles: allowed by the Content-Security-Policy). Colours are attributes too, so it
+         draws right even with an old copy of the style sheet (Chrome, 2026-12-11). --%>
     <section class="iluo-card iluo-ops">
         <div class="iluo-card-head">
             <ic:icon name="users"/>
             <div>
-                <h2><c:out value="${t['analysis.opsTitle']}"/></h2>
+                <h2><c:out value="${t['analysis.certifiedVs']}"/></h2>
                 <span class="iluo-card-sub"><c:out value="${ui:fmt1(t, 'analysis.activeOps', result.operators)}"/></span>
             </div>
         </div>
-        <div class="iluo-ops-nums">
-            <div>
-                <strong class="iluo-big"><c:out value="${result.certified}"/></strong>
-                <span class="iluo-pct yes"><c:out value="${ui:fmt1(t, 'analysis.pct', result.certifiedPercent1)}"/></span>
-                <p><c:out value="${t['analysis.qualifiedSub']}"/></p>
-            </div>
-            <div>
-                <strong class="iluo-big"><c:out value="${result.uncertified}"/></strong>
-                <span class="iluo-pct no"><c:out value="${ui:fmt1(t, 'analysis.pct', result.uncertifiedPercent1)}"/></span>
-                <p><c:out value="${t['analysis.notQualifiedSub']}"/></p>
+        <div class="iluo-pie-row">
+            <svg class="iluo-pie" viewBox="0 0 100 100" role="img"
+                 aria-label="<c:out value="${t['analysis.legend.certified']}"/> ${result.certified}, <c:out value="${t['analysis.legend.uncertified']}"/> ${result.uncertified}">
+                <circle class="pie-no" cx="50" cy="50" r="25" fill="none" stroke="#c9d0d9" stroke-width="50"/>
+                <c:if test="${result.certified > 0}">
+                    <circle class="pie-yes" cx="50" cy="50" r="25" fill="none" stroke="#21a064" stroke-width="50" pathLength="100"
+                            stroke-dasharray="${result.certifiedWidth} 100" transform="rotate(-90 50 50)"><title><c:out value="${t['analysis.legend.certified']}"/>: ${result.certified}</title></circle>
+                </c:if>
+            </svg>
+            <div class="iluo-ops-nums">
+                <div>
+                    <span class="iluo-key"><span class="swatch cert-yes"></span><c:out value="${t['analysis.legend.certified']}"/></span>
+                    <strong class="iluo-big"><c:out value="${result.certified}"/></strong>
+                    <span class="iluo-pct yes"><c:out value="${ui:fmt1(t, 'analysis.pct', result.certifiedPercent1)}"/></span>
+                    <p><c:out value="${t['analysis.qualifiedSub']}"/></p>
+                </div>
+                <div>
+                    <span class="iluo-key"><span class="swatch cert-no"></span><c:out value="${t['analysis.legend.uncertified']}"/></span>
+                    <strong class="iluo-big"><c:out value="${result.uncertified}"/></strong>
+                    <span class="iluo-pct no"><c:out value="${ui:fmt1(t, 'analysis.pct', result.uncertifiedPercent1)}"/></span>
+                    <p><c:out value="${t['analysis.notQualifiedSub']}"/></p>
+                </div>
             </div>
         </div>
     </section>
@@ -93,17 +109,7 @@
     </div>
 </div>
 
-<section class="hire-chart iluo-overall">
-    <h2 class="iluo-h2"><c:out value="${t['analysis.certifiedVs']}"/></h2>
-    <div class="seg-bar iluo-bar" role="img" aria-label="<c:out value="${t['analysis.legend.certified']}"/> ${result.certified}, <c:out value="${t['analysis.legend.uncertified']}"/> ${result.uncertified}">
-        <c:if test="${result.certified > 0}"><span class="seg cert-yes" data-size="${result.certifiedWidth}" data-size-prop="flexBasis" title="<c:out value="${t['analysis.legend.certified']}"/>: ${result.certified}">${result.certified}</span></c:if>
-        <c:if test="${result.uncertified > 0}"><span class="seg cert-no" data-size="${result.uncertifiedWidth}" data-size-prop="flexBasis" title="<c:out value="${t['analysis.legend.uncertified']}"/>: ${result.uncertified}">${result.uncertified}</span></c:if>
-    </div>
-    <ul class="chart-legend">
-        <li><span class="swatch cert-yes"></span><c:out value="${t['analysis.legend.certified']}"/> (${result.certified})</li>
-        <li><span class="swatch cert-no"></span><c:out value="${t['analysis.legend.uncertified']}"/> (${result.uncertified})</li>
-    </ul>
-</section>
+<%-- The certified vs not certified split bar was here: now the pie in the first card (owner, 2026-12-11). --%>
 
 <%-- Ratio by team leader (owner, 2026-12-07): a column per team leader section below (same order), height =
      ratio, dashed line at the healthy ratio (3); green at or above it, blue below. A column jumps to

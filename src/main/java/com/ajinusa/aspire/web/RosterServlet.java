@@ -61,6 +61,11 @@ public class RosterServlet extends BaseServlet {
                     .rosterFlags(view.getDay(), now));
             // Clock-ins (Phase 5): who clocked in but is on no roster yet (GREY flag).
             req.setAttribute("clockIns", service.clockIns(date, shift));
+            // Quality defects (owner, 2026-12-11): people on this roster who still have to sign one.
+            if (view.getDay() != null) {
+                req.setAttribute("qualityAsks", new com.ajinusa.aspire.service.QualityService(dataSource())
+                        .toSignOnRoster(user(req), view.getDay().getLineId(), date, shift));
+            }
             // Layout pictures of the line and its sublines (owner, 2026-12-01): each shown
             // above its own line's sections (line_id -> picture; lines without one are skipped).
             java.util.Map<Long, com.ajinusa.aspire.service.LayoutService.Layout> layoutOf =
@@ -71,6 +76,19 @@ public class RosterServlet extends BaseServlet {
                 layoutOf.put(l.getLine().getLineId(), l);
             }
             req.setAttribute("layoutOf", layoutOf);
+            // Part produced (owner, 2026-12-10): a short spinning 3D video (or a still picture) of the part,
+            // shown small over the layout picture. One per picture page (line id): the line's own, else its
+            // main line's (a subline without one); lines with neither are left out.
+            com.ajinusa.aspire.service.PartVideoService parts = new com.ajinusa.aspire.service.PartVideoService(dataSource());
+            java.util.Map<Long, com.ajinusa.aspire.service.PartVideoService.Media> partMedia =
+                    new java.util.LinkedHashMap<Long, com.ajinusa.aspire.service.PartVideoService.Media>();
+            for (Long pageLine : layoutOf.keySet()) {
+                com.ajinusa.aspire.service.PartVideoService.Media m = parts.shown(pageLine);
+                if (m != null) {
+                    partMedia.put(pageLine, m);
+                }
+            }
+            req.setAttribute("partMedia", partMedia);
             // Boxes whose person could not be added last time: shown again, filled in.
             req.setAttribute("retry", takeRetry(req, view.getDay() == null ? null : view.getDay().getRosterId()));
             List<RosterService.ToCertify> popup = toCertify(req, service,

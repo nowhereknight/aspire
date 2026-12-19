@@ -141,6 +141,26 @@
 --               dev\migrate-local-2026-12-10.sql.
 --   2026-12-10  Setting ROSTER_MIN_START_PERCENT (50): a line may be started with at least
 --               this share of its spots covered (owner). dev\migrate-local-2026-12-10b.sql.
+--   2026-12-10  line_part_video: the spinning 3D video of the part a main line makes (owner;
+--               shown on the roster over the layout). dev\migrate-local-2026-12-10c.sql.
+--   2026-12-10  line_part_video: sublines may have one too, and a still picture (PNG / JPEG) instead
+--               of a video (owner): content_type. dev\migrate-local-2026-12-10d.sql.
+--   2026-12-10  employee.home_background (owner): the home page background a person picked
+--               ('0' plain, '1'-'3' picture styles). dev\migrate-local-2026-12-10e.sql.
+--   2026-12-10  home_background also '4'-'6' = gradients (owner). dev\migrate-local-2026-12-10f.sql.
+--   2026-12-10  home_background also '7'-'8' = magic hour gradients; plain ('0') no longer offered. dev\migrate-local-2026-12-10g.sql.
+--   2026-12-10  home_background also '9' = Sky glass. dev\migrate-local-2026-12-10h.sql.
+--   2026-12-11  Quality defects (owner): quality_defect, quality_defect_line, quality_occurrence
+--               (the first time + each recurrence), quality_picture, quality_leader_sign (TL / SV
+--               of each line and shift), quality_worker_sign (team members' drawn signatures).
+--               Then (owner): category + type lists instead of a title, section / station, where found,
+--               possible root cause; discard a report or a recurrence, remove a picture (all kept).
+--               dev\migrate-local-2026-12-11.sql.
+--   2026-12-11  quality_defect.critical_yn (owner): later roster additions sign critical defects too.
+--               dev\migrate-local-2026-12-11c.sql.
+--   2026-12-11  Floor trainings (owner): quality_defect.kind_code QUALITY / GENERAL + title; category, type,
+--               found_at and root_cause nullable (GENERAL has none). dev\migrate-local-2026-12-11e.sql.
+--   2026-12-11  employee.plain_tint (owner): page colour of the Plain look. dev\migrate-local-2026-12-11d.sql.
 -- =====================================================================
 
 
@@ -302,6 +322,8 @@ CREATE TABLE employee (
     password_hash   VARCHAR2(100 CHAR),                  -- bcrypt; NULL = cannot sign in
     supervisor_id   NUMBER(19),                          -- TL only: the SV they report to
     home_style      CHAR(1),                             -- home page style picked last (1-3); NULL = default
+    home_background CHAR(1),                             -- home background picked last: 1-3 picture styles, 4-8 gradients, 9 Sky glass (0 = Plain look); NULL = default
+    plain_tint      VARCHAR2(10 CHAR),                   -- page colour of the Plain look (WHITE, CLOUD, SKY, LAVENDER, SAGE, SAND); NULL = WHITE
     created_at      TIMESTAMP      DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at      TIMESTAMP      DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT pk_employee PRIMARY KEY (employee_id),
@@ -311,6 +333,8 @@ CREATE TABLE employee (
     CONSTRAINT ck_employee_status CHECK (status IN ('ACTIVE','TERMINATED')),
     CONSTRAINT ck_employee_name_typed CHECK (name_en_typed_yn IN ('Y','N')),
     CONSTRAINT ck_employee_home_style CHECK (home_style IN ('1','2','3')),
+    CONSTRAINT ck_employee_home_bg CHECK (home_background IN ('0','1','2','3','4','5','6','7','8','9')),
+    CONSTRAINT ck_employee_plain_tint CHECK (plain_tint IN ('WHITE','CLOUD','SKY','LAVENDER','SAGE','SAND')),
     -- HR and TRAINING (Training Manager) added 2026-12-05 (owner).
     CONSTRAINT ck_employee_role CHECK (role_code IN ('OPERATOR','TL','SV','QUALITY','ADMIN','HR','TRAINING'))
 );
@@ -1117,6 +1141,158 @@ CREATE TABLE layout_image (
     CONSTRAINT ck_layout_image_type CHECK (content_type IN ('image/png','image/jpeg')),
     CONSTRAINT ck_layout_image_owner CHECK ((line_id IS NOT NULL AND area_id IS NULL)
         OR (line_id IS NULL AND area_id IS NOT NULL))
+);
+
+-- Part produced (owner, 2026-12-10): a short spinning 3D video (MP4) or a still picture (PNG / JPEG) of
+-- the part a line makes, shown small over the layout picture on the roster. One per line (main line or
+-- subline; a subline without one shows its main line's); uploaded by ADMIN on the line page.
+CREATE TABLE line_part_video (
+    line_id       NUMBER(19)     NOT NULL,
+    content_type  VARCHAR2(20 CHAR)   DEFAULT 'video/mp4' NOT NULL,
+    video_data    BLOB           NOT NULL,
+    byte_size     NUMBER(10)     NOT NULL,
+    uploaded_by   NUMBER(19)     NOT NULL,
+    uploaded_at   TIMESTAMP      NOT NULL,
+    CONSTRAINT pk_line_part_video PRIMARY KEY (line_id),
+    CONSTRAINT fk_part_video_line FOREIGN KEY (line_id) REFERENCES line (line_id),
+    CONSTRAINT fk_part_video_by FOREIGN KEY (uploaded_by) REFERENCES employee (employee_id),
+    CONSTRAINT ck_part_video_type CHECK (content_type IN ('video/mp4','image/png','image/jpeg'))
+);
+
+-- Quality defects (owner, 2026-12-11). QUALITY records a defect (title, the lines it concerns) and its
+-- first occurrence (date, description, pictures); every recurrence is another occurrence. For each
+-- occurrence the TL and the SV of every line on every shift sign (quality_leader_sign), then they have
+-- the team members working on those lines sign on the tablet (quality_worker_sign, the drawing kept).
+-- A defect never closes (owner). Nothing is deleted.
+-- Changed 2026-12-11 (owner): category + type from fixed lists (codes in QualityDefect.CATEGORIES,
+-- texts in the message files) instead of a title; optional section and station; a defect report can be
+-- discarded (kept, with who, when and why). critical_yn (owner, 2026-12-11): Y = people working on the
+-- lines (or section) later must sign the latest occurrence too.
+-- Floor trainings (owner, 2026-12-11): the same tables hold QUALITY trainings (a defect: category + type)
+-- and GENERAL trainings (e.g. no overstacking: a title, no category / type, no where found / root cause).
+CREATE TABLE quality_defect (
+    defect_id     NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    kind_code     VARCHAR2(10 CHAR)   DEFAULT 'QUALITY' NOT NULL,
+    title         VARCHAR2(200 CHAR),                -- GENERAL only
+    category_code VARCHAR2(20 CHAR),                 -- QUALITY only
+    type_code     VARCHAR2(40 CHAR),                 -- QUALITY only
+    section_id    NUMBER(19),
+    station_id    NUMBER(19),
+    critical_yn   CHAR(1)             DEFAULT 'N' NOT NULL,
+    status        VARCHAR2(12 CHAR)   DEFAULT 'OPEN' NOT NULL,
+    created_by    NUMBER(19)          NOT NULL,
+    created_at    TIMESTAMP           NOT NULL,
+    updated_by    NUMBER(19),
+    updated_at    TIMESTAMP,
+    discarded_by  NUMBER(19),
+    discarded_at  TIMESTAMP,
+    discard_note  VARCHAR2(1000 CHAR),
+    CONSTRAINT pk_quality_defect PRIMARY KEY (defect_id),
+    CONSTRAINT fk_qd_creator FOREIGN KEY (created_by) REFERENCES employee (employee_id),
+    CONSTRAINT fk_qd_updater FOREIGN KEY (updated_by) REFERENCES employee (employee_id),
+    CONSTRAINT fk_qd_discarder FOREIGN KEY (discarded_by) REFERENCES employee (employee_id),
+    CONSTRAINT fk_qd_section FOREIGN KEY (section_id) REFERENCES section (section_id),
+    CONSTRAINT fk_qd_station FOREIGN KEY (station_id) REFERENCES station (station_id),
+    CONSTRAINT ck_qd_critical CHECK (critical_yn IN ('Y','N')),
+    CONSTRAINT ck_qd_kind CHECK ((kind_code = 'QUALITY' AND category_code IS NOT NULL AND type_code IS NOT NULL)
+        OR (kind_code = 'GENERAL' AND title IS NOT NULL)),
+    CONSTRAINT ck_qd_status CHECK (status IN ('OPEN','DISCARDED'))
+);
+
+-- The lines (main lines or sublines) a defect concerns.
+CREATE TABLE quality_defect_line (
+    defect_id     NUMBER(19)     NOT NULL,
+    line_id       NUMBER(19)     NOT NULL,
+    CONSTRAINT pk_quality_defect_line PRIMARY KEY (defect_id, line_id),
+    CONSTRAINT fk_qdl_defect FOREIGN KEY (defect_id) REFERENCES quality_defect (defect_id),
+    CONSTRAINT fk_qdl_line   FOREIGN KEY (line_id)   REFERENCES line (line_id)
+);
+
+-- Each time the defect happened: seq 1 = the first time, 2, 3 ... = recurrences.
+-- work_date = the work date when it was recorded (the crews asked to sign are counted from it).
+CREATE TABLE quality_occurrence (
+    occurrence_id NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    defect_id     NUMBER(19)          NOT NULL,
+    seq           NUMBER(5)           NOT NULL,
+    occurred_on   DATE                NOT NULL,
+    work_date     DATE                NOT NULL,
+    description   VARCHAR2(2000 CHAR) NOT NULL,
+    found_at      VARCHAR2(12 CHAR),                 -- QUALITY only
+    root_cause    VARCHAR2(2000 CHAR),               -- QUALITY only
+    status        VARCHAR2(12 CHAR)   DEFAULT 'OPEN' NOT NULL,
+    recorded_by   NUMBER(19)          NOT NULL,
+    recorded_at   TIMESTAMP           NOT NULL,
+    updated_by    NUMBER(19),
+    updated_at    TIMESTAMP,
+    discarded_by  NUMBER(19),
+    discarded_at  TIMESTAMP,
+    discard_note  VARCHAR2(1000 CHAR),
+    CONSTRAINT pk_quality_occurrence PRIMARY KEY (occurrence_id),
+    CONSTRAINT uq_quality_occurrence UNIQUE (defect_id, seq),
+    CONSTRAINT fk_qo_defect   FOREIGN KEY (defect_id)   REFERENCES quality_defect (defect_id),
+    CONSTRAINT fk_qo_recorder FOREIGN KEY (recorded_by) REFERENCES employee (employee_id),
+    CONSTRAINT fk_qo_updater  FOREIGN KEY (updated_by)  REFERENCES employee (employee_id),
+    CONSTRAINT fk_qo_discarder FOREIGN KEY (discarded_by) REFERENCES employee (employee_id),
+    -- Where it was found (owner): PLANT = AJIN production floor, SALES, CUSTOMER (KGA, HMMA).
+    CONSTRAINT ck_qo_found  CHECK (found_at IN ('PLANT','SALES','CUSTOMER')),
+    CONSTRAINT ck_qo_status CHECK (status IN ('OPEN','DISCARDED'))
+);
+
+-- Pictures of an occurrence (PNG / JPEG, checked by content).
+CREATE TABLE quality_picture (
+    picture_id    NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    occurrence_id NUMBER(19)          NOT NULL,
+    content_type  VARCHAR2(20 CHAR)   NOT NULL,
+    image_data    BLOB                NOT NULL,
+    byte_size     NUMBER(10)          NOT NULL,
+    uploaded_by   NUMBER(19)          NOT NULL,
+    uploaded_at   TIMESTAMP           NOT NULL,
+    removed_by    NUMBER(19),
+    removed_at    TIMESTAMP,
+    CONSTRAINT pk_quality_picture PRIMARY KEY (picture_id),
+    CONSTRAINT fk_qp_remover    FOREIGN KEY (removed_by)    REFERENCES employee (employee_id),
+    CONSTRAINT fk_qp_occurrence FOREIGN KEY (occurrence_id) REFERENCES quality_occurrence (occurrence_id),
+    CONSTRAINT fk_qp_uploader   FOREIGN KEY (uploaded_by)   REFERENCES employee (employee_id),
+    CONSTRAINT ck_qp_type CHECK (content_type IN ('image/png','image/jpeg'))
+);
+CREATE INDEX ix_qp_occurrence ON quality_picture (occurrence_id);
+
+-- The TL / SV signatures of an occurrence: one per line + shift + role, by the person leading it then.
+CREATE TABLE quality_leader_sign (
+    occurrence_id NUMBER(19)          NOT NULL,
+    line_id       NUMBER(19)          NOT NULL,
+    shift_code    VARCHAR2(10 CHAR)   NOT NULL,
+    role_code     VARCHAR2(10 CHAR)   NOT NULL,
+    employee_id   NUMBER(19)          NOT NULL,
+    signature_id  NUMBER(19)          NOT NULL,
+    signed_at     TIMESTAMP           NOT NULL,
+    CONSTRAINT pk_quality_leader_sign PRIMARY KEY (occurrence_id, line_id, shift_code, role_code),
+    CONSTRAINT fk_qls_occurrence FOREIGN KEY (occurrence_id) REFERENCES quality_occurrence (occurrence_id),
+    CONSTRAINT fk_qls_line   FOREIGN KEY (line_id)      REFERENCES line (line_id),
+    CONSTRAINT fk_qls_shift  FOREIGN KEY (shift_code)   REFERENCES shift (shift_code),
+    CONSTRAINT fk_qls_emp    FOREIGN KEY (employee_id)  REFERENCES employee (employee_id),
+    CONSTRAINT fk_qls_sig    FOREIGN KEY (signature_id) REFERENCES signature (signature_id),
+    CONSTRAINT ck_qls_role CHECK (role_code IN ('TL','SV'))
+);
+
+-- A team member's signature on an occurrence (drawn on the TL / SV's tablet), once per person.
+CREATE TABLE quality_worker_sign (
+    sign_id       NUMBER(19)          GENERATED BY DEFAULT AS IDENTITY,
+    occurrence_id NUMBER(19)          NOT NULL,
+    employee_id   NUMBER(19)          NOT NULL,
+    line_id       NUMBER(19)          NOT NULL,     -- the line they were working on when they signed
+    work_date     DATE                NOT NULL,
+    shift_code    VARCHAR2(10 CHAR)   NOT NULL,
+    signature_png BLOB                NOT NULL,     -- checked PNG (util.SignatureImage)
+    requested_by  NUMBER(19)          NOT NULL,     -- the TL / SV holding the tablet
+    signed_at     TIMESTAMP           NOT NULL,
+    CONSTRAINT pk_quality_worker_sign PRIMARY KEY (sign_id),
+    CONSTRAINT uq_quality_worker_sign UNIQUE (occurrence_id, employee_id),
+    CONSTRAINT fk_qws_occurrence FOREIGN KEY (occurrence_id) REFERENCES quality_occurrence (occurrence_id),
+    CONSTRAINT fk_qws_emp   FOREIGN KEY (employee_id)  REFERENCES employee (employee_id),
+    CONSTRAINT fk_qws_line  FOREIGN KEY (line_id)      REFERENCES line (line_id),
+    CONSTRAINT fk_qws_shift FOREIGN KEY (shift_code)   REFERENCES shift (shift_code),
+    CONSTRAINT fk_qws_by    FOREIGN KEY (requested_by) REFERENCES employee (employee_id)
 );
 
 -- A box on a picture: over a station (line pictures) or over a line (area pictures).

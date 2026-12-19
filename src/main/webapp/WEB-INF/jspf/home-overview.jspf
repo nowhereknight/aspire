@@ -1,0 +1,100 @@
+<%-- "Shift overview" (owner's picture, 2026-12-10; both home styles: the Picture list shows the 3D pictures,
+     Simple icons the line icons team-clock / user-check in their place): heading "Shift overview" (the running
+     shift's name and times were taken off by the owner: the sidebar time card shows the shift, with the
+     3D sun / moon), then two cards side by side, redrawn from the owner's second pictures the same day:
+     - Daily roster: picture | title + "Due by 7:00 AM", a blue double chevron (top right) = open the
+       roster list; three stat tiles with a shadow (overdue rosters, unfilled positions, employees absent;
+       TL / SV only, links as the old Needs attention strip, zero = grey; their own colours kept).
+     - Shift attendance (when HomeServlet sets attHome): picture | title, "x of y marked" + "n pending"
+       pill, double chevron = attendance list; progress bar; "n of m attendance lists complete" with a
+       green tick, which opens the list of every attendance list (done = green tick, else "n pending").
+     No buttons at the bottom any more (the chevrons, pictures and titles are the links).
+     A chevron by the heading folds both cards (js/home-fold.js, remembered in the browser tab).
+     Empty rosters count as absent as before (attHome.homeTotal / homeMarked). --%>
+<c:set var="ovListUrl"><c:url value='/roster'><c:param name='date' value='${moment.workDateText}'/><c:param name='shift' value='${moment.shiftCode}'/></c:url></c:set>
+<c:set var="ovLate" value="${fn:length(lateRosters)}"/>
+<c:set var="ovEmpty" value="${0}"/>
+<c:set var="ovAbsent" value="${0}"/>
+<c:forEach items="${alertRosters}" var="ovRow">
+    <c:set var="ovEmpty" value="${ovEmpty + ovRow.emptyCount}"/>
+    <c:set var="ovAbsent" value="${ovAbsent + ovRow.absentCount}"/>
+</c:forEach>
+<%-- One line with alerts: straight to its roster; several: the roster list. --%>
+<c:set var="ovStaffUrl" value="${ovListUrl}"/>
+<c:if test="${fn:length(alertRosters) == 1}">
+    <c:set var="ovStaffUrl"><c:url value='/roster/line'><c:param name='line' value='${alertRosters[0].line.lineId}'/><c:param name='date' value='${moment.workDateText}'/><c:param name='shift' value='${moment.shiftCode}'/></c:url></c:set>
+</c:if>
+<c:set var="ovRosterUrl"><c:url value='/roster'/></c:set>
+<c:set var="ovAttUrl"><c:url value='/roster/attendance'/></c:set>
+
+<section class="ov fold-card" data-fold-card="home-overview">
+    <div class="ov-head">
+        <h2 data-fold-title><c:out value="${t['home.overviewTitle']}"/></h2>
+        <button type="button" class="fold-toggle" data-fold-toggle aria-expanded="true"
+                aria-label="<c:out value="${t['home.foldToggle']}"/>" title="<c:out value="${t['home.foldToggle']}"/>"><ic:icon name="chevron-down"/></button>
+    </div>
+
+    <div class="ov-row${not empty attHome ? ' two' : ''}">
+        <%-- Daily roster --%>
+        <div class="ov-card">
+            <div class="ov-top">
+                <a class="ov-pic${n4 ? '' : ' ov-icon'}" href="${ovRosterUrl}" tabindex="-1" aria-hidden="true"><c:choose><c:when test="${n4}"><img src="<c:url value='${homePicDir}Daily_Roster.png'/>" alt="" width="418" height="384"></c:when><c:otherwise><ic:icon name="team-clock"/></c:otherwise></c:choose></a>
+                <div class="ov-titles">
+                    <h3><a href="${ovRosterUrl}"><c:out value="${t['nav.roster']}"/></a></h3>
+                    <c:if test="${not empty moment.shift}"><p class="ov-sub"><c:out value="${ui:fmt1(t, 'home.dueBy', ui:ampm(t, moment.confirmByText))}"/></p></c:if>
+                </div>
+                <a class="ov-go" href="${ovRosterUrl}" title="<c:out value="${t['layout.openRoster']}"/>"><ic:icon name="chevrons-right"/><span class="visually-hidden"><c:out value="${t['layout.openRoster']}"/></span></a>
+            </div>
+            <c:if test="${user.tl or user.sv}">
+                <div class="ov-stats">
+                    <a class="ov-stat overdue${ovLate == 0 ? ' zero' : ''}" href="${ovListUrl}"><ic:icon name="calendar-clock"/>
+                        <strong><c:out value="${ovLate}"/></strong><span><c:out value="${ovLate == 1 ? t['home.statOverdueOne'] : t['home.statOverdue']}"/></span></a>
+                    <a class="ov-stat unfilled${ovEmpty == 0 ? ' zero' : ''}" href="${ovStaffUrl}"><ic:icon name="scan-user"/>
+                        <strong><c:out value="${ovEmpty}"/></strong><span><c:out value="${ovEmpty == 1 ? t['home.statUnfilledOne'] : t['home.statUnfilled']}"/></span></a>
+                    <a class="ov-stat absent${ovAbsent == 0 ? ' zero' : ''}" href="${ovStaffUrl}"><ic:icon name="user-round-minus"/>
+                        <strong><c:out value="${ovAbsent}"/></strong><span><c:out value="${ovAbsent == 1 ? t['home.statAbsentOne'] : t['home.statAbsent']}"/></span></a>
+                </div>
+            </c:if>
+        </div>
+
+        <%-- Shift attendance --%>
+        <c:if test="${not empty attHome}">
+            <c:set var="ovPending" value="${attHome.homeTotal - attHome.homeMarked}"/>
+            <div class="ov-card ov-att ${ovPending > 0 ? 'todo' : 'done'}">
+                <div class="ov-top">
+                    <a class="ov-pic${n4 ? '' : ' ov-icon'}" href="${ovAttUrl}" tabindex="-1" aria-hidden="true"><c:choose><c:when test="${n4}"><img src="<c:url value='${homePicDir}Attendance_List.png'/>" alt="" width="345" height="418"></c:when><c:otherwise><ic:icon name="user-check"/></c:otherwise></c:choose></a>
+                    <div class="ov-titles">
+                        <h3><a href="${ovAttUrl}"><c:out value="${t['attendance.homeTitle']}"/></a></h3>
+                        <c:choose>
+                            <c:when test="${attHome.homeTotal == 0}"><p class="ov-sub"><c:out value="${t['attendance.homeNobody']}"/></p></c:when>
+                            <c:otherwise>
+                                <p class="ov-sub ov-marked"><span><c:out value="${ui:fmt2(t, 'home.markedOf', attHome.homeMarked, attHome.homeTotal)}"/></span>
+                                    <span class="ov-pill"><c:out value="${ovPending > 0 ? ui:fmt1(t, 'attendance.homePending', ovPending) : t['attendance.homeAllMarked']}"/></span></p>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                    <a class="ov-go" href="${ovAttUrl}" title="<c:out value="${t['attendance.homeOpen']}"/>"><ic:icon name="chevrons-right"/><span class="visually-hidden"><c:out value="${t['attendance.homeOpen']}"/></span></a>
+                </div>
+                <c:if test="${attHome.homeTotal > 0}">
+                    <div class="ov-bar" data-progress="${attHome.homeMarked}" data-progress-of="${attHome.homeTotal}"
+                         role="progressbar" aria-valuemin="0" aria-valuemax="${attHome.homeTotal}" aria-valuenow="${attHome.homeMarked}"><span></span></div>
+                </c:if>
+                <c:set var="ovDone" value="${attHome.complete}"/>
+                <details class="ov-lists">
+                    <summary class="ov-lists-line" title="<c:out value="${t['home.viewLists']}"/>"><span class="ov-tick"><ic:icon name="check"/></span>
+                        <c:out value="${ui:fmt2(t, 'home.listsDone', fn:length(ovDone), attHome.homeListCount)}"/></summary>
+                    <div class="ov-lists-menu">
+                        <%-- Every list once (toMark = every roster with people): complete = green tick,
+                             else an amber clock and "n pending". --%>
+                        <c:forEach items="${attHome.toMark}" var="dl">
+                            <a class="ov-list-item${dl.pendingCount == 0 ? ' done' : ''}" href="<c:url value='/roster/line'><c:param name='line' value='${dl.lineId}'/></c:url>"><ic:icon name="${dl.pendingCount == 0 ? 'circle-check' : 'clock'}"/><c:out value="${dl.lineName}"/>
+                                <c:if test="${dl.pendingCount > 0}"><span class="ov-list-pending"><c:out value="${ui:fmt1(t, 'attendance.homePending', dl.pendingCount)}"/></span></c:if></a>
+                        </c:forEach>
+                        <a class="ov-list-all" href="${ovAttUrl}"><c:out value="${t['attendance.homeOpen']}"/> &rarr;</a>
+                    </div>
+                </details>
+            </div>
+        </c:if>
+    </div>
+</section>
+<script src="<c:url value='/js/progress-bar.js'/>" defer></script>

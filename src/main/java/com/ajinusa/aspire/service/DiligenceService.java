@@ -372,9 +372,28 @@ public class DiligenceService {
             return n == 0 ? "" : String.format(java.util.Locale.ROOT, "%.1f", approveMinutes / 1440.0 / n);
         }
 
-        /** Anything to look at: late or missing rosters, gaps, open questionnaires. */
+        /**
+         * Anything to look at: late or missing rosters, empty spots (or no driver, idle crew).
+         * Not-qualified-on-critical and open questionnaires are no longer shown (owner, 2026-12-11).
+         */
         public boolean isAttention() {
-            return !rosterItems.isEmpty() || !gaps.isEmpty() || !questionnaires.isEmpty();
+            if (!rosterItems.isEmpty()) return true;
+            for (GapItem g : gaps) if (!g.isUnqualified()) return true;
+            return false;
+        }
+
+        /** The gaps shown on screen: everything but "not qualified on a critical section" (owner, 2026-12-11). */
+        public List<GapItem> getShownGaps() {
+            List<GapItem> out = new java.util.ArrayList<>();
+            for (GapItem g : gaps) if (!g.isUnqualified()) out.add(g);
+            return out;
+        }
+
+        /** The certification work shown: no "signed as team leader" rows (owner, 2026-12-11). */
+        public List<CertItem> getShownCerts() {
+            List<CertItem> out = new java.util.ArrayList<>();
+            for (CertItem c : certs) if (!CertItem.SIGNED.equals(c.getWhat())) out.add(c);
+            return out;
         }
 
         public List<RosterItem> getRosterItems() { return rosterItems; }

@@ -40,8 +40,6 @@
         <span class="badge ${row.late > 0 ? 'red' : ''}"><c:out value="${t['diligence.col.late']}"/>: <c:out value="${row.late}"/></span>
         <span class="badge ${row.notConfirmed > 0 ? 'red' : ''}"><c:out value="${t['diligence.col.notConfirmed']}"/>: <c:out value="${row.notConfirmed}"/></span>
         <span class="badge ${row.emptySpots > 0 ? 'red' : ''}"><c:out value="${t['diligence.col.empty']}"/>: <c:out value="${row.emptySpots}"/></span>
-        <span class="badge ${row.unqualified > 0 ? 'red' : ''}"><c:out value="${t['diligence.col.unqualified']}"/>: <c:out value="${row.unqualified}"/></span>
-        <span class="badge ${row.questionnairesOpen > 0 ? 'red' : ''}"><c:out value="${t['diligence.col.openQuest']}"/>: <c:out value="${row.questionnairesOpen}"/></span>
     </p>
     <p class="hint"><c:out value="${t['diligence.note']}"/></p>
 
@@ -73,12 +71,12 @@
     <%-- Gaps left on rosters (shift ended). --%>
     <h2 class="print-new-page"><c:out value="${t['diligence.list.gaps']}"/></h2>
     <c:choose>
-        <c:when test="${empty row.gaps}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
+        <c:when test="${empty row.shownGaps}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>
             <div class="table-wrap"><table class="data">
                 <thead><tr><th><c:out value="${t['diligence.col.date']}"/></th><th><c:out value="${t['diligence.col.line']}"/></th><th><c:out value="${t['diligence.col.section']}"/></th><th></th></tr></thead>
                 <tbody>
-                <c:forEach items="${row.gaps}" var="x">
+                <c:forEach items="${row.shownGaps}" var="x">
                     <tr>
                         <td><c:out value="${x.dateText}"/> &middot; <c:out value="${ui:local(t, shiftNames[x.shiftCode])}"/></td>
                         <td><a href="<c:url value='/roster/line'><c:param name='line' value='${x.lineId}'/><c:param name='date' value='${x.dateText}'/><c:param name='shift' value='${x.shiftCode}'/></c:url>"><c:out value="${x.lineName}"/></a></td>
@@ -105,76 +103,16 @@
         </c:otherwise>
     </c:choose>
 
-    <%-- Questionnaires left open (shift ended). --%>
-    <h2 class="print-new-page"><c:out value="${t['diligence.list.quest']}"/></h2>
-    <c:choose>
-        <c:when test="${empty row.questionnaires}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
-        <c:otherwise>
-            <div class="table-wrap"><table class="data">
-                <thead><tr><th><c:out value="${t['diligence.col.date']}"/></th><th><c:out value="${t['diligence.col.line']}"/></th><th><c:out value="${t['diligence.col.worker']}"/></th><th><c:out value="${t['diligence.col.section']}"/></th></tr></thead>
-                <tbody>
-                <c:forEach items="${row.questionnaires}" var="x">
-                    <tr>
-                        <td><c:out value="${x.dateText}"/> &middot; <c:out value="${ui:local(t, shiftNames[x.shiftCode])}"/></td>
-                        <td><c:out value="${x.lineName}"/></td>
-                        <td><c:out value="${x.associateId}"/> &middot; <c:out value="${x.name}"/></td>
-                        <td><a href="<c:url value='/roster/questionnaire'><c:param name='roster' value='${x.rosterId}'/><c:param name='employee' value='${x.employeeId}'/><c:param name='section' value='${x.sectionId}'/></c:url>"><c:out value="${x.sectionName}"/></a></td>
-                    </tr>
-                </c:forEach>
-                </tbody>
-            </table></div>
-        </c:otherwise>
-    </c:choose>
-
-    <%-- Edits after confirming (audit text, English: a record). --%>
-    <h2 class="print-new-page"><c:out value="${t['diligence.list.edits']}"/></h2>
-    <c:choose>
-        <c:when test="${empty row.edits}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
-        <c:otherwise>
-            <div class="table-wrap"><table class="data">
-                <thead><tr><th><c:out value="${t['diligence.col.when']}"/></th><th><c:out value="${t['diligence.col.what']}"/></th></tr></thead>
-                <tbody>
-                <c:forEach items="${row.edits}" var="x">
-                    <tr>
-                        <td class="nowrap"><c:out value="${x.dateText}"/> <c:out value="${ui:ampm(t, x.timeText)}"/></td>
-                        <td><c:if test="${x.punchOverride}"><span class="badge yellow"><c:out value="${t['diligence.col.overrides']}"/></span> </c:if><c:out value="${x.details}"/></td>
-                    </tr>
-                </c:forEach>
-                </tbody>
-            </table></div>
-        </c:otherwise>
-    </c:choose>
-
-    <%-- People marked absent by hand. --%>
-    <h2 class="print-new-page"><c:out value="${t['diligence.list.absences']}"/></h2>
-    <c:choose>
-        <c:when test="${empty row.absences}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
-        <c:otherwise>
-            <div class="table-wrap"><table class="data">
-                <thead><tr><th><c:out value="${t['diligence.col.date']}"/></th><th><c:out value="${t['diligence.col.line']}"/></th><th><c:out value="${t['diligence.col.worker']}"/></th></tr></thead>
-                <tbody>
-                <c:forEach items="${row.absences}" var="x">
-                    <tr>
-                        <td><c:out value="${x.dateText}"/> &middot; <c:out value="${ui:local(t, shiftNames[x.shiftCode])}"/></td>
-                        <td><a href="<c:url value='/roster/line'><c:param name='line' value='${x.lineId}'/><c:param name='date' value='${x.dateText}'/><c:param name='shift' value='${x.shiftCode}'/></c:url>"><c:out value="${x.lineName}"/></a></td>
-                        <td><c:out value="${x.associateId}"/> &middot; <c:out value="${x.name}"/></td>
-                    </tr>
-                </c:forEach>
-                </tbody>
-            </table></div>
-        </c:otherwise>
-    </c:choose>
-
     <%-- Assessments recorded, signed as TL, approved, rejected. --%>
     <h2 class="print-new-page"><c:out value="${t['diligence.list.certs']}"/></h2>
     <c:choose>
-        <c:when test="${empty row.certs}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
+        <c:when test="${empty row.shownCerts}"><p class="hint"><c:out value="${t['diligence.nothing']}"/></p></c:when>
         <c:otherwise>
             <c:if test="${not empty row.approveDaysText}"><p class="hint"><c:out value="${ui:fmt1(t, 'diligence.daysAvgLong', row.approveDaysText)}"/></p></c:if>
             <div class="table-wrap"><table class="data">
                 <thead><tr><th><c:out value="${t['diligence.col.when']}"/></th><th><c:out value="${t['diligence.col.what']}"/></th><th><c:out value="${t['diligence.col.worker']}"/></th><th><c:out value="${t['diligence.col.section']}"/></th><th><c:out value="${t['certs.level']}"/></th></tr></thead>
                 <tbody>
-                <c:forEach items="${row.certs}" var="x">
+                <c:forEach items="${row.shownCerts}" var="x">
                     <tr>
                         <td class="nowrap"><c:out value="${x.dateText}"/> <c:out value="${ui:ampm(t, x.timeText)}"/></td>
                         <td><c:out value="${t['diligence.what.'.concat(x.what)]}"/></td>

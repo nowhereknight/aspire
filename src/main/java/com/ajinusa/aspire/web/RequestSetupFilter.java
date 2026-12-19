@@ -54,6 +54,16 @@ public class RequestSetupFilter implements Filter {
         public boolean isCurrent() { return current; }
     }
 
+    /** When this filter started: the style sheet version when the file's time cannot be read (packed WAR). */
+    private static final long STARTED = System.currentTimeMillis();
+
+    /** css/app.css's last change time (milliseconds), else the start time. Cheap: one file look-up. */
+    static long cssVersion(HttpServletRequest request) {
+        String path = request.getServletContext().getRealPath("/css/app.css");
+        long changed = path == null ? 0L : new java.io.File(path).lastModified();
+        return changed > 0L ? changed : STARTED;
+    }
+
     @Override
     public void init(FilterConfig config) {
         // Development servers only: testers may move the time (see AppClock).
@@ -84,6 +94,9 @@ public class RequestSetupFilter implements Filter {
         request.setAttribute("lang", lang);
         request.setAttribute("t", new Messages(lang));
         request.setAttribute("langLinks", langLinks(request, lang));
+        // Style sheet version (2026-12-11: Chrome kept an old css/app.css and drew the ILUO pie black): the
+        // file's last change time goes in its address (?v=), so a browser fetches it again after each change.
+        request.setAttribute("cssVersion", cssVersion(request));
 
         // Only load scripts/styles/images from this app; no other site may frame our pages.
         response.setHeader("Content-Security-Policy",

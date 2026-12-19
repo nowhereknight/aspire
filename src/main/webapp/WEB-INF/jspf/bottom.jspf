@@ -1,4 +1,5 @@
 <%-- End of every signed-in page (opened by top.jspf). --%>
 </main>
+<c:if test="${not empty user and not empty lookChoices}"><%@ include file="/WEB-INF/jspf/look-menu.jspf" %></c:if>
 </body>
 </html>

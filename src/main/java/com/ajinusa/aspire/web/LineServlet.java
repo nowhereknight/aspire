@@ -43,6 +43,18 @@ public class LineServlet extends BaseServlet {
             req.setAttribute("layout", layouts.lineLayout(id));
             // Lines whose picture this line can use instead (owner, 2026-12-02: shared floor space).
             req.setAttribute("pictureSources", layouts.pictureSources());
+            // Part produced video (owner, 2026-12-10): main lines only; upload time = null when none.
+            // Its own video or picture (any line, owner 2026-12-10); a subline without one shows its main line's.
+            com.ajinusa.aspire.service.PartVideoService parts = new com.ajinusa.aspire.service.PartVideoService(dataSource());
+            com.ajinusa.aspire.service.PartVideoService.Media own = parts.own(id);
+            if (own != null) {
+                java.time.LocalDateTime at = own.getUploadedAt();
+                req.setAttribute("partMediaOwn", own);
+                req.setAttribute("partMediaDate", at.toLocalDate().toString());
+                req.setAttribute("partMediaTime", String.format("%02d:%02d", at.getHour(), at.getMinute()));
+            } else {
+                req.setAttribute("partMediaInherited", parts.shown(id) != null);
+            }
             // Roster groups (owner, 2026-12-04; e.g. the ROOF lines): "Roster together with".
             java.util.Map<Long, Long> groups = service.crewWith();
             req.setAttribute("groupWith", groups.get(id));

@@ -1,0 +1,27 @@
+<%-- Defect category, then its types (owner, 2026-12-11). On the new-defect form it sits just before the
+     description (owner, 2026-12-11: "move the defect type and category to before description"; included by
+     quality-occurrence-fields.jspf when qKindHere is set); in the "Edit defect" pop-up it stays at the top of
+     quality-defect-fields.jspf. js/quality-form.js narrows the types to the category picked.
+     Needs: categories. Set before including: qfp, qCat, qType. --%>
+<div class="quality-kind">
+    <div>
+        <label for="${qfp}-cat"><c:out value="${t['quality.category']}"/></label>
+        <select id="${qfp}-cat" name="category" required data-q-cat>
+            <option value=""><c:out value="${t['quality.pickCategoryOption']}"/></option>
+            <c:forEach items="${categories}" var="cat">
+                <option value="${cat.key}" ${cat.key == qCat ? 'selected' : ''}><c:out value="${t['quality.cat.'.concat(cat.key)]}"/></option>
+            </c:forEach>
+        </select>
+    </div>
+    <div>
+        <label for="${qfp}-type"><c:out value="${t['quality.type']}"/></label>
+        <select id="${qfp}-type" name="type" required data-q-type>
+            <option value=""><c:out value="${t['quality.pickTypeOption']}"/></option>
+            <c:forEach items="${categories}" var="cat">
+                <c:forEach items="${cat.value}" var="ty">
+                    <option value="${ty}" data-cat="${cat.key}" ${ty == qType ? 'selected' : ''}><c:out value="${t['quality.type.'.concat(ty)]}"/></option>
+                </c:forEach>
+            </c:forEach>
+        </select>
+    </div>
+</div>

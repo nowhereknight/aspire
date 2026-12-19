@@ -49,8 +49,7 @@
             <p class="hint">
                 <c:choose>
                     <c:when test="${empty matrix.shift}"><c:out value="${t['report.allShifts']}"/></c:when>
-                    <c:otherwise><c:forEach items="${shifts}" var="s"><c:if test="${s.code == matrix.shift}"><c:out value="${ui:local(t, s.name)}"/></c:if></c:forEach>
-                        &middot; <c:out value="${t['report.noShiftIncluded']}"/></c:otherwise>
+                    <c:otherwise><c:forEach items="${shifts}" var="s"><c:if test="${s.code == matrix.shift}"><c:out value="${ui:local(t, s.name)}"/></c:if></c:forEach></c:otherwise>
                 </c:choose>
             </p>
         </div>
@@ -75,6 +74,10 @@
     <c:choose>
         <c:when test="${empty matrix.columns}"><p class="notice"><c:out value="${t['coverage.noSections']}"/></p></c:when>
         <c:otherwise>
+        <%-- Owner, 2026-12-11: no employee ID column; the Shift column only when every shift is shown (one
+             shift picked = it is named in the header). mxLead = columns before the sections. --%>
+        <c:set var="mxShowShift" value="${empty matrix.shift}"/>
+        <c:set var="mxLead" value="${mxShowShift ? 2 : 1}"/>
         <div class="table-wrap">
         <table class="data matrix">
             <thead>
@@ -83,15 +86,14 @@
                      critical sections tinted cream down the column, level as a pill, Shift column. --%>
                 <c:if test="${fn:length(matrix.lineGroups) > 1}">
                     <tr class="matrix-lines">
-                        <th colspan="3" class="mx-corner"></th>
+                        <th colspan="${mxLead}" class="mx-corner"></th>
                         <c:forEach items="${matrix.lineGroups}" var="g"><th colspan="${g.span}" class="mx-group"><c:out value="${g.name}"/></th></c:forEach>
                         <th class="mx-corner"></th>
                     </tr>
                 </c:if>
                 <tr>
-                    <th class="mx-id"><c:out value="${t['users.col.id']}"/></th>
                     <th><c:out value="${t['users.col.name']}"/></th>
-                    <th><c:out value="${t['users.col.shift']}"/></th>
+                    <c:if test="${mxShowShift}"><th><c:out value="${t['users.col.shift']}"/></th></c:if>
                     <c:set var="prevLine" value=""/>
                     <c:forEach items="${matrix.columns}" var="col">
                         <th class="matrix-section${col.section.critical ? ' critical' : ''}${col.lineName != prevLine ? ' mx-start' : ''}">
@@ -108,13 +110,12 @@
             </thead>
             <tbody>
                 <c:if test="${empty matrix.rows}">
-                    <tr><td colspan="${fn:length(matrix.columns) + 4}"><c:out value="${t['report.noPeople']}"/></td></tr>
+                    <tr><td colspan="${fn:length(matrix.columns) + mxLead + 1}"><c:out value="${t['report.noPeople']}"/></td></tr>
                 </c:if>
                 <c:forEach items="${matrix.rows}" var="r">
                     <tr>
-                        <td class="mx-id"><c:out value="${r.associateId}"/></td>
                         <td class="matrix-name"><a href="<c:url value='/certs/worker'><c:param name='id' value='${r.employeeId}'/></c:url>"><c:out value="${r.name}"/></a></td>
-                        <td class="mx-shift"><c:forEach items="${shifts}" var="s"><c:if test="${s.code == r.shiftCode}"><c:out value="${ui:local(t, s.name)}"/></c:if></c:forEach><c:if test="${empty r.shiftCode}">&mdash;</c:if></td>
+                        <c:if test="${mxShowShift}"><td class="mx-shift"><c:forEach items="${shifts}" var="s"><c:if test="${s.code == r.shiftCode}"><c:out value="${ui:local(t, s.name)}"/></c:if></c:forEach><c:if test="${empty r.shiftCode}">&mdash;</c:if></td></c:if>
                         <c:set var="prevLine" value=""/>
                         <c:forEach items="${matrix.columns}" var="col">
                             <c:set var="cell" value="${r.cells[col.section.sectionId]}"/>
@@ -139,7 +140,7 @@
             </tbody>
             <tfoot>
                 <tr>
-                    <th colspan="3"><c:out value="${t['report.qualifiedCount']}"/></th>
+                    <th colspan="${mxLead}"><c:out value="${t['report.qualifiedCount']}"/></th>
                     <c:set var="prevLine" value=""/>
                     <c:forEach items="${matrix.columns}" var="col">
                         <td class="matrix-count${col.section.critical ? ' critical' : ''}${col.belowMinimum ? ' below' : ''}${col.lineName != prevLine ? ' mx-start' : ''}"><c:out value="${col.qualifiedCount}"/></td>
@@ -148,7 +149,7 @@
                     <td class="mx-total"></td>
                 </tr>
                 <tr>
-                    <th colspan="3"><c:out value="${t['report.minimum']}"/></th>
+                    <th colspan="${mxLead}"><c:out value="${t['report.minimum']}"/></th>
                     <c:set var="prevLine" value=""/>
                     <c:forEach items="${matrix.columns}" var="col">
                         <td class="matrix-count${col.section.critical ? ' critical' : ''}${col.belowMinimum ? ' below' : ''}${col.lineName != prevLine ? ' mx-start' : ''}"><c:out value="${col.hasMinimum ? col.section.minQualified : '—'}"/></td>

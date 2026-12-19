@@ -101,7 +101,7 @@
                                     <th aria-sort="ascending" class="att-name-col"><button type="button" class="sort-button" data-att-sort="name"><c:out value="${t['attendance.colEmployee']}"/></button></th>
                                     <th><button type="button" class="sort-button" data-att-sort="line"><c:out value="${t['attendance.line']}"/></button></th>
                                     <th><button type="button" class="sort-button" data-att-sort="section"><c:out value="${t['attendance.colSection']}"/></button></th>
-                                    <th><button type="button" class="sort-button" data-att-sort="state"><c:out value="${t['attendance.attendance']}"/></button></th>
+                                    <%-- No Attendance status column (owner, 2026-12-11: the table ran off to the right); the filled Present / Absent button shows it. --%>
                                     <th><c:out value="${t['attendance.colMark']}"/></th>
                                 </tr>
                                 </thead>
@@ -126,7 +126,6 @@
                                             <c:when test="${p.driver}"><span class="att-driver"><ic:icon name="truck"/><c:out value="${t['attendance.driverRole']}"/></span></c:when>
                                             <c:otherwise><c:out value="${p.sectionNamesText}"/></c:otherwise>
                                         </c:choose></td>
-                                        <td><span class="att-pill ${pState}"><c:out value="${t['attendance.f'.concat(pState == 'present' ? 'Present' : pState == 'absent' ? 'Absent' : 'Pending')]}"/></span></td>
                                         <td>
                                             <c:choose>
                                                 <c:when test="${p.editable}">

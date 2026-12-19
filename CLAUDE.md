@@ -36,18 +36,21 @@ steps. Ask before adding any new library, tool, or external service.
 
 - Deploys as a single **WAR file** into the company's existing **Apache Tomcat**
   server (the one hosting the AJINUSA MES at `https://ajinmes.towamc.com:8443`).
-  It is a **separate WAR and schema** from the uniform app; no shared tables or code
-  at runtime (copying proven classes such as the ADP CSV parser is fine).
+  It is a **separate WAR and project** from AJIN Connect (the HR & GA portal, formerly the uniform app, now
+  at `/hrga`). **Only the employee and roles tables are shared** (owner decision 2026-12-19, see "Sharing people
+  with AJIN Connect" below); every other table, ASPIRE's audit log, settings and ADP import log included, stays
+  ASPIRE's own. Copying proven classes such as the ADP CSV parser is fine.
 - **Java + plain Servlets/JSP + JDBC.** No Spring, no ORM, no Node, no Python.
 - Build with **Maven** (`mvn package` produces the WAR).
 - **Versions not yet confirmed by IT.** Until they are, target Java 8 language level,
   Servlet 3.1, **`javax.servlet`** packages (Tomcat 8.5/9). If IT reports Tomcat 10+,
   switch to `jakarta.*`.
-- Production database: its own schema in the existing database, assumed
-  **Oracle 12c+**. Connection from a Tomcat **JNDI DataSource**
-  (`java:comp/env/jdbc/AspireDB`) configured by IT. Credentials never in code.
-- Local development: **H2 in Oracle compatibility mode**, file-based. Keep SQL
-  portable between H2 and Oracle.
+- Production database: **MySQL** (IT, 2026-12-19; was assumed Oracle 12c+, and the scripts and SQL are
+  still written for Oracle until they are converted). Version not confirmed: target **MySQL 8.0+**, InnoDB,
+  `utf8mb4` (Korean). ASPIRE's own database, plus the shared people tables (below). Connection from a Tomcat
+  **JNDI DataSource** (`java:comp/env/jdbc/AspireDB`) configured by IT. Credentials never in code.
+- Local development: **H2**, file-based (Oracle compatibility mode today; MySQL mode once converted). Keep
+  SQL portable between H2 and the production database.
 - Front end: plain HTML, CSS, JavaScript. **All assets served locally; no CDNs.**
   Used on shared floor tablets and office PCs: large touch targets on floor screens.
 - **HTTPS only.**
@@ -77,6 +80,28 @@ steps. Ask before adding any new library, tool, or external service.
   Run 2026-12-04 (backup `aspiredb-2026-12-04-before-blank-start.zip`).
 - Write files with the Edit/Write tools, not PowerShell 5.1 `Get-Content`/`Set-Content`:
   those read UTF-8 as ANSI and add a BOM, which breaks Korean/Spanish text and `javac`.
+
+## Sharing people with AJIN Connect (decided 2026-12-19)
+
+ASPIRE and AJIN Connect (`..\Ajin Connect`, `/hrga`) stay separate projects but **share only the employee and
+roles tables**. ASPIRE's `audit_log`, `app_setting` and `adp_import` stay ASPIRE's own, never shared. The same
+note is in AJIN Connect's `AGENTS.md` ("Sharing people with ASPIRE"); keep the two in step.
+
+Owner's answers (2026-12-19). Management has not decided how user IDs and passwords will work, so this may change:
+- **Key**: whatever is easiest for now: the shared employee table keeps ASPIRE's number key (`employee_id`) and
+  the unique ADP Associate ID; ASPIRE links by number, AJIN Connect by Associate ID.
+- **One password** per person, stored once in the shared table and used by both apps.
+- **Both ADP employee imports** may update the shared details (names, department, status, hire date) with one
+  agreed set of rules; each app then fills its own extra details (ASPIRE: shift; AJIN Connect: SSN-4 hash,
+  birthday, office / floor type).
+- **Roles**: one shared table with a role per app: rows (person, app, role), e.g. ASPIRE / ADMIN and
+  HRGA / HR_ADMIN. Each app reads only its own roles.
+
+Conflicts found 2026-12-19 that the change must remove: the two `employee` tables differ (keys, roles, password
+column, status values, name sizes); both add `plain_tint` with a constraint of the same name
+(`ck_employee_plain_tint`) and different values (ASPIRE allows WHITE, AJIN Connect does not); ASPIRE's
+`Settings` reads every `app_setting` row (fine once each app has its own table). Still open: where the shared
+tables live (set up by IT) and which person columns stay shared vs move to each app's own table.
 
 ## Project files
 
@@ -232,6 +257,10 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   approval (by, when, SV signature), valid from / until, notes incl. void; printed landscape,
   `@page record`, headings repeat, rows never split); browser print / save as PDF (no library);
   printed date + printed by.
+  **"Where on the line" on the printout** (owner, 2026-12-11; `CertRecordServlet.places`): after the table,
+  the line picture with the section's stations marked (same rule as the cert page, `CertServlet.marked`),
+  one per printed page; one certification = its section, the whole record = each section with an ACTIVE or
+  PENDING certification, once (my choice).
 - **Certification page design** (owner's picture, 2026-12-05; `certs/cert.jsp`,
   `jspf/cert-signatures.jspf`): title "Certification record" + status pill (pending = amber
   "Pending approval" with a clock), "Line · Section" under it, "Print record" (printer icon) on
@@ -621,7 +650,8 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
   headings (name default, line, section, attendance); all in `js/attendance.js`, no reload, kept
   in the browser tab; a tap comes back to that row (`#att-emp-<id>`). No "Mark all present" button
   on the page any more (servlet action kept). **Forklift drivers** placed on those rosters are
-  rows too (owner, 2026-12-05; `Person.driver`, Section column "Forklift driver" with a truck;
+  rows too (the Attendance status column was removed 2026-12-11, owner: the table ran off to the right; the
+  filled Present / Absent button and the status filter still show it) (owner, 2026-12-05; `Person.driver`, Section column "Forklift driver" with a truck;
   Line = the line(s) they drive for, listed once per driver; action `markDriver` ->
   `DriverService.setAttendance`, i.e. every roster of the date + shift). **Tick several**
   (owner, 2026-12-10; `js/att-bulk.js`, action `markMany`, `pick` = `a:<assignment>` / `d:<driver
@@ -663,6 +693,23 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
 - **Past shift with no roster** (owner, 2026-12-04; `RosterView.isShiftEnded`): the grey box reads
   "Roster was not made this day / Need to confirm if line ran." (`roster.notMade*`) instead of
   "Roster not started"; "Start roster" stays for those allowed.
+- **Part produced video** (owner, 2026-12-10: "on the roster page, on top of the layout, not too
+  invasive", then "1.5x bigger"): a card (300 px; 225 px below 1100 px) in the top right of the roster's
+  picture panel with the MAIN line's spinning 3D part; still until pointed at / tapped, loops, muted;
+  minus = shrink to a "Part produced" chip (remembered in the tab; `js/part-video.js`).
+  **Upload** (ADMIN, line page card "Part produced", EVERY line, sublines too): table `line_part_video`
+  (one per line, BLOB, `content_type`), `PartVideoService` / `PartVideoDao` / `PartVideoServlet`; an MP4
+  video ("ftyp" box) or a still PNG / JPEG picture (owner, 2026-12-10: "maybe possible to add simple
+  png"), checked by content, at most 20 MB; replace / remove (asks first); audited LINE_PART_VIDEO
+  ("part video|picture added|replaced"). A subline without its own shows its main line's
+  (`PartVideoService.shown`; its line page says so); on the roster each line picture page gets the card
+  of ITS line (`partMedia` map by page line, `js/part-video.js` follows the page shown). A picture is a
+  plain `<img>` in the same card. Served at `/parts/video?line=&v=` (stored content type) to anyone
+  signed in, WITH byte ranges (206 / 416; iPads only play videos served in pieces), cached a day (v =
+  upload time). Local DB: `dev\migrate-local-2026-12-10c.sql` (backup
+  `aspiredb-2026-12-10-before-part-videos.zip`), then `-10d.sql` (content_type; backup
+  `aspiredb-2026-12-10-before-part-pictures.zip`); DASH No. 1's sample uploaded through the screen.
+  252 unit tests + Tomcat page check.
 - **Roster page layout** (owner, 2026-12-04): sections 40% / line picture 60%
   (`.roster-board.with-map` 2fr 3fr); a section's tags sit beside its add box at the bottom
   of the card (`.section-foot`; tags worked out at the top into `sectionTagsHtml`).
@@ -842,6 +889,9 @@ Training Manager, HR, ADMIN; QUALITY and operators no. Nobody sees their own ent
   it, blue "Write follow-ups" (pencil); table Team member | Milestone | Due date ("Nov 12, 2026") |
   white "Write" per row (opens the pop-up at that person, `data-hire-row-target`), grouped under an
   ORANGE "Overdue · n" band (`alarm-clock`) and a light amber "Due · n" band (`calendar-clock`). No red.
+  **Folds** (owner, 2026-12-10): the card is a `<details open data-remember="home-hire-due">`; tap the head
+  or chevron to hide the table, remembered in the browser tab (`js/details-remember.js`); the Write
+  button in the head opens the pop-up without folding.
 - **Initial training sessions** (owner: one session, many people; recorded by Training Manager, HR,
   ADMIN): date (may be ahead = a planned slot), topic, trainer (optional), note; attendees ticked from
   the recent hires (no-training ones marked) or looked up (`/roster/people`, HR allowed); PDFs:
@@ -849,6 +899,90 @@ Training Manager, HR, ADMIN; QUALITY and operators no. Nobody sees their own ent
   BLOB; removing a file hides it (kept). Untick "Session took place" = cancelled (kept, no longer
   counts). Audited HIRE_TRAINING_ADD / _UPDATE / _ATTENDEE / _FILE.
 - Local DB: `dev\migrate-local-2026-12-05e.sql` (backup `aspiredb-2026-12-05-before-new-hires.zip`).
+
+## Quality defects (owner, 2026-12-11; built, 262 unit tests + Tomcat page check)
+
+`QualityService`, `QualityDao`, `model.QualityDefect`, `QualityServlet`, `jsp/quality/*`, tables
+`quality_defect`, `quality_defect_line`, `quality_occurrence`, `quality_picture`, `quality_leader_sign`,
+`quality_worker_sign`; `/quality` (list: search, line, show mine / to sign, sortable, batches),
+`/quality/new`, `/quality/defect?id=`, `/quality/signoff?occurrence=` (tablet), `/quality/picture?id=`,
+`/quality/signature?id=`. Side-bar group "Quality defects" (clipboard-x) after Certifications; home item
+in "Training & qualifications" ("n defects need your signature").
+- **Recorded by QUALITY (or ADMIN)**: category + type (see second round), the line(s) (main lines and sublines; a subline counts only
+  its own sections), date it happened, description, pictures. Everyone signed in may look.
+- **Recurrences**: "It happened again" = a new occurrence (date, description, pictures) = a NEW sign-off
+  round; the defect never closes (owner).
+- **Leader signatures, both shifts** (owner): per occurrence × line × shift, the line's effective TL and its
+  area SV each sign with their own account and drawn signature (`signature` table, `SignatureParam`);
+  "Not assigned" when nobody leads it.
+- **Team members sign on the tablet** (owner: both shifts' crews): once the TL/SV signed, "Have team
+  members sign" lists the people working NOW on that user's lines (marked present, placed on a section of
+  those lines, roster not "won’t start now"), unsigned first; each draws a signature (PNG in
+  `quality_worker_sign`, one per person per occurrence). The defect page shows, per line + shift, the crew
+  expected (first roster on or after the occurrence's date, within `QualityService.CREW_DAYS` = 14) and who
+  still has to sign.
+- My choices (not asked): pictures optional, PNG / JPEG, at most 10 × 10 MB, checked by content; title and
+  lines editable by QUALITY/ADMIN; a TL/SV must sign before asking workers; anyone working now may sign even
+  if not on the expected crew. Audited QUALITY_DEFECT_ADD / _UPDATE, QUALITY_RECURRENCE, QUALITY_PICTURE,
+  QUALITY_LEADER_SIGN, QUALITY_WORKER_SIGN.
+- **Second round (owner, 2026-12-11; replaces the free title):** **Defect category + Defect type** from fixed
+  lists (`QualityDefect.CATEGORIES`, texts `quality.cat.*` / `quality.type.*`; the owner's table with "Misset
+  component", "Cold weld nut", "Cold weld stud", spot welding "Cold weld"); the type is the defect's name on
+  screen. A **description is always required**. Per occurrence: **"Where was it found?"** (PLANT = at AJIN
+  production floor, SALES, CUSTOMER = KGA, HMMA; `quality_occurrence.found_at`) and **"Possible root cause"**
+  (required, my reading: only Section was marked optional). Optional **section** (of a line ticked; its
+  stations in brackets, "Line: Section 1 (A01, A10)", owner 2026-12-11) then **station** (of that section) on the defect (`js/quality-form.js` narrows the lists; server checks).
+  New-defect form order (owner, 2026-12-11): lines, section, station, date, where found, **category + type
+  just before the description**, root cause, pictures (`jspf/quality-kind-fields.jspf`, flags `qKindLater` /
+  `qKindHere`); the "Edit defect" pop-up keeps category + type at the top.
+  Pictures shown big (grid of 340 px tiles). **Edit or discard at any time** (QUALITY / ADMIN): edit the
+  defect (category, type, lines, section, station) or an occurrence (date, found, description, root cause),
+  remove a picture (hidden, kept), discard a recurrence (note, at least one must stay) or the whole report
+  (note; status DISCARDED, kept, nobody asked to sign, list "Show: Discarded reports"); all refused on a
+  discarded one. Audited QUALITY_DEFECT_UPDATE / QUALITY_DEFECT_DISCARD / QUALITY_PICTURE. **Printable record**
+  `/quality/record?id=` (defect page "Print record") and `?line=` (list page "Print line record" once a line
+  is filtered; a main line includes its sublines; only that line's TL / SV places and team members; discarded
+  ones left out): landscape, one defect per page, every occurrence with pictures, TL / SV table (line, shift,
+  role, who, when, drawing), team members (who, ID, where worked, when, asked by, drawing), still to sign.
+  List filter Category; search = number, lines, section, station, descriptions, root causes; sort by type =
+  the lists' order. Local DB: `dev\migrate-local-2026-12-11b.sql` (backup
+  `aspiredb-2026-12-11-before-defect-categories.zip`; old test defect set to CO2 / Excessive spatter, root
+  cause "Not recorded ..."). 264 unit tests + Tomcat page check.
+- **Critical defects: later roster additions sign too** (owner, 2026-12-11; built, 265 unit tests):
+  `quality_defect.critical_yn`, "Critical defect" tick box on the new / edit form (QUALITY / ADMIN; audited
+  "made critical" / "no longer critical"). On the NEWEST occurrence of a critical defect, besides the first
+  crews, EVERYONE who worked (present + placed) on its lines from the occurrence's work date until today must
+  sign, only on its section when the defect has one (`QualityService.crews(..., newest)`,
+  `QualityDao.working(..., sectionId)`); they show "Added later" in "Still to sign" (`Person.isLater`), and the
+  TL / SV's home count and tablet page include them. Orange "Critical" tag on the defect page, list and printed
+  record. **Roster page notice** (every defect, critical or not; `QualityService.toSignOnRoster`, attribute
+  `qualityAsks`, under the roster header): "Quality defects to sign: <type> #n: names" for people on THIS
+  roster still to sign the newest occurrence, "Have them sign" (tablet page) for the TL / SV who signed.
+  My choices (not asked): no time limit, section only when set, newest occurrence only, critical is a tick
+  box (not derived from critical stations). Local DB: `dev\migrate-local-2026-12-11c.sql` (backup
+  `aspiredb-2026-12-11-before-critical-defects.zip`).
+- Local DB: `dev\migrate-local-2026-12-11.sql` (backup `aspiredb-2026-12-11-before-quality-defects.zip`).
+  Test defect #1 (2 occurrences) and #2 (discarded) were entered through the screens.
+- **Floor trainings** (owner, 2026-12-11; built, 269 unit tests + Tomcat page check): the side-bar group is now
+  "Floor trainings" (icon `hard-hat`, `floor.*` texts) with **Quality** (`/quality`, the defects above, title
+  "Quality floor trainings") and **General** (`/quality?kind=GENERAL`, e.g. "No overstacking"), plus "Record a
+  defect" / "New general training". Same tables (`quality_defect.kind_code` QUALITY / GENERAL, `title`; category,
+  type, `found_at`, `root_cause` empty for GENERAL, DB check `ck_qd_kind`), same flow: lines, optional section /
+  station, critical tick, TL / SV signatures, tablet sign-off, "Give the training again" (= recurrence, "Round n"),
+  edit, discard, printed record (`?line=&kind=`), roster notice, home item ("Floor trainings"). A general one =
+  title (required, 200) + date + description + pictures. **Who records** (owner): QUALITY = QUALITY / ADMIN;
+  GENERAL = QUALITY / ADMIN / TRAINING / HR (`QualityService.mayRecord(user, kind)`, checked again on every
+  change once the record is read). The kind never changes. Servlet `QualityServlet.kind(req)`; request attribute
+  `kind` drives the side-bar current entry; JSPs use `qGeneral`. Local DB: `dev\migrate-local-2026-12-11e.sql`
+  (backup `aspiredb-2026-12-11-before-floor-trainings.zip`); general training #3 "No overstacking" entered on
+  Cva S/OTR through the screen.
+  **Form tweaks (owner, 2026-12-11):** "Select all lines" tick box above the line list (`data-ql-all`,
+  `js/quality-lines.js`: ticks the lines shown, half-ticked when some are, then fires a change so the section
+  list follows); hint now "Tick every line it concerns." (the subline wording removed); the section / station
+  lists no longer run off the screen on an iPad (`.quality-kind select` width 100 %).
+- **Factory photos + Picture list** (owner, 2026-12-11): the 3D pictures sit on a light rounded tile (rows
+  without a picture get the same tile around their line icon) and the texts are bigger (titles 24 px, lines
+  18 px, headings 28 px; smaller below 1100 px). Last blocks of `css/app.css`.
 
 ## Coverage finder
 
@@ -923,6 +1057,16 @@ Column names live only in the parser classes.
   but on no roster that date + shift. Sample: `dev\sample-clock-ins.csv`. Deck note: clock-in
   data could also come from the ADP API (cost; management decides).
 
+## Audit log screen (owner, 2026-12-11; built, 268 unit tests + Tomcat page check)
+
+`/admin/audit` (ADMIN, read only; `AuditServlet`, `AuditDao.search/actors/actions`, `model.AuditRow`,
+`admin/audit.jsp`; side bar Users > "Audit log", icon `history`): filters User (people who appear in the log,
+plus "ASPIRE or not signed in" = actor empty), Action (codes in the log), From / To (default the last 7 days,
+inclusive; swapped dates are put the right way round), Search details (details, record kind, typed sign-in ID);
+lists and dates send themselves; sortable When (default newest first) / User / Action / Record; batches 10/20/50
+in SQL. Columns When | User (name + ID, "Typed ID: X" for failed sign-ins, "ASPIRE (automatic)") | Action |
+Record ("ROSTER #3") | Details (English, the record). Test `AuditDaoTest`.
+
 ## Reports (read only)
 
 - **ILUO analysis** (owner, 2026-12-07; `/reports/iluo?area=&shift=` (moved from `/certs/analysis` to
@@ -947,8 +1091,12 @@ Column names live only in the parser classes.
   "Qualified on at least one section" | not certified + grey pill), an ORANGE "Critical sections short"
   card ("11 of 11", orange only when > 0; the TL header's critical-short tag is orange on this page too),
   and a "How counts are calculated" info box (replaces the intro). The "Expiring soon" tile is gone.
-  I / L / U / O columns = letter badges (I slate, L orange, U blue, O purple), a light tint down each
-  column, grey zeros, numbers above zero in a pill of the level's colour (`.lv-*` in `css/app.css`). Counted like the versatility
+  I / L / U / O columns = letter badges, a light tint down each column, grey zeros, numbers above zero in a
+  pill of the level's colour. **Greens since 2026-12-11** (owner's picture; scoped `.iluo-table .lv-*`, last
+  blocks of `css/app.css`): I light mint (dark green text), L light green, U green, O dark green, mint row tint.
+  **Pie** (owner, 2026-12-11): the first card is "Certified vs. not certified people" with an SVG pie (green /
+  grey; `stroke-dasharray` attribute on a circle, pathLength 100) beside the two numbers + percents; the
+  separate split bar section was removed. Counted like the versatility
   ranking (ACTIVE certs of ACTIVE operators, active sections and lines, not expired); a line on a
   shift counts that shift's people plus no-shift people, so with every shift shown a no-shift
   person appears under each shift's TL (the plant tiles count each cert once). My choices (not
@@ -974,7 +1122,8 @@ Column names live only in the parser classes.
   Printed landscape (`@page matrix`). **Owner's picture (2026-12-07):** full-width page; light blue
   heading rows, line names centred over their sections with a divider between lines (`.mx-start`), a
   Shift column, names blue and bold, striped rows, critical columns cream with an orange "Critical"
-  pill (footer pink, red when below), each level as a pill (`.mx-pill`; O dark green, U light green,
+  pill (footer pink, red when below), no employee ID column and the Shift column only when all shifts are
+  shown, no "people with no shift on record are included" line (owner, 2026-12-11), each level as a pill (`.mx-pill`; O dark green, U light green,
   L yellow, I grey; plain system font so "O" is not drawn small), last column "Qualified sections".
   **Ratio health bar** in the header (`ReportService.Matrix.getRatio/getRatioState/getRatioPercent`):
   people qualified on at least one section shown / sections; bar 0-4 with ticks at 2 and 3; 3 and up
@@ -1200,6 +1349,12 @@ Column names live only in the parser classes.
 - Which stations are critical and `min_qualified` per section (ADMIN sets them on screen).
 - Migration of the existing training matrix (Excel/paper?) as initial certs.
 - Exact Java/Tomcat/database versions; schema approval; deployment process.
+- **Release pipeline** (owner, 2026-12-11; IT to build it): branches `main` (work), `test` and `prod` on
+  GitHub (created from a6b179b). Flow main -> test -> prod by merge + push; each push to `test` / `prod`
+  should build and deploy to that server. Plan for IT in README "Branches and releases", with the tool
+  options (suggested: GitHub Actions + a self-hosted runner on an internal server; else Jenkins, else a
+  scheduled pull script; IT decides and checks runner pricing). Never push to
+  `test` or `prod` unless the owner asks.
 
 Settled 2026-12-03 (owner): an SV may approve an assessment they recorded (`ALLOW_SELF_APPROVAL` = Y).
 Settled 2026-11-30 (owner): lunch Day 10:30-11:15, Night 22:30-23:15.
@@ -1402,6 +1557,10 @@ the owner the open questions listed under it. **Phases 7, 8, 9 and 10 done 2026-
      AND the TLs leading a line + shift in their scope, `sharesScope`), Team leader (that TL).
      Choices = only people the viewer may see (`Report.supervisors/teamLeaders`); a list with
      one choice is hidden; the filter used is printed under the period.
+     **Trimmed (owner, 2026-12-11):** the "Edits and marks" group (edits, punch overrides, marked absent),
+     "Not qualified on critical", "Open questionnaires" and "Signed as TL" are no longer shown (table, person
+     page lists and badges); `Row.isAttention` = rosters + gaps other than not-qualified; person page reads
+     `getShownGaps` / `getShownCerts`. The service still works them out (unused).
 10. **Worker versatility ranking** (owner idea 2026-11-30): rank workers by how many
     sections they are current qualified on (U/O), with L ("with supervision") shown apart.
     - **Decided (owner, 2026-12-03):** plant-wide with filters shift, area, line (main line +
@@ -1665,7 +1824,8 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   `LIST_SORT_KEYS`, read only, everyone signed in; owner's design 2026-12-03: title row with
   "Find a worker" (pop-up) + "Approvals"; search + Line + Level + Status lists send themselves,
   blue "Filters" applies, Shift / terminated under "More filters"; columns Last change (who in
-  the tooltip), Worker / ID, Line / section, Level, Status, Expires, Open), `/certs/worker`, `/certs/assess` (pick section, then
+  the tooltip), Worker / ID, Line / section, Level, Status (centred, smaller tag on one line), Open; the
+  Expires column was removed (owner, 2026-12-11)), `/certs/worker`, `/certs/assess` (pick section, then
   level + stations + note), `/certs/cert` (detail; approve / reject / void),
   `/certs/approvals` (SV: to decide; TL: own; QUALITY/ADMIN: all, read only).
   Everyone signed in can look; buttons appear only for those allowed.
@@ -1728,6 +1888,10 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
 - Long lists load in batches (`PageRequest` 10/20/50, default 20;
   `OFFSET ? ROWS FETCH NEXT ? ROWS ONLY`), sorted on the server with fixed sort keys.
 - Use sentence case in the UI.
+- **Style sheet address carries its version** (2026-12-11: Chrome kept an old `css/app.css`, so the ILUO
+  pie drew black): `RequestSetupFilter` sets `cssVersion` = the file's last change time; every `<link>` to
+  app.css (`top.jspf`, `signin.jsp`, `error.jsp`) adds `?v=${cssVersion}`. A new page with its own `<head>`
+  must do the same. (Scripts are not versioned yet.)
 - **No `style="..."` in pages, nor inline `<script>`:** the Content-Security-Policy (`RequestSetupFilter`,
   `default-src 'self'`) makes the browser ignore them. Sizes worked out on the server go in data
   attributes and a script sets them (`js/chart-sizes.js` `data-size` / `data-size-prop`,
@@ -1799,7 +1963,147 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   versions 2026-12-05; web copies trimmed to 260 px high) instead of the line icons (style 1). Icons `printer`, `pencil`, `external-link` added to `icon.tag`. Language menu has a
   globe icon, the "me" menu a person icon; top bar and time bar made shorter (owner, 2026-12-04;
   last block of `css/app.css`).
-- **Home page styles** (owner, 2026-12-04, trying three; none discarded): under the Daily roster
+- **Home page styles, now TWO** (owner, 2026-12-10; replaces the notes below on styles 2, 3 and 4):
+  **1 "Simple icons"** (default) and **2 "Picture list"** = what was the style 4 preview (Shift overview
+  cards, the owner's new 3D icons, light blue page; CSS keeps the class `icons4`). The old picture list
+  and the picture tiles were DISCARDED (code removed from `home.jsp`). `HomeServlet.retired`: a saved 3,
+  or `?style=3|4`, now means 2 (no migration; `employee.home_style` CHECK still allows 1-3).
+  **Same layout for both** (owner, 2026-12-10: "copy the layout of picture list, the only difference is
+  the simple icons"): both get the light blue page, Shift overview cards, the flat New-hire follow-ups
+  table (no head button) and the group cards (`home-grid icons4`, plus `simple` for style 1); style 1
+  shows line icons in the pictures' places (`team-clock`, `user-check`, `user-plus`, the menu icons;
+  `.ov-pic.ov-icon`, `.hire-due-icon.line`). The old Daily roster hero card, Needs attention strip and
+  Shift attendance card are no longer shown (`needs-attention.jspf`, `shift-attendance.jspf` unused).
+  **Side bar time card (owner's picture, 2026-12-10; `top.jspf`):** open = shift name big on top, the 3D
+  sun / moon beside the date and the big time, start | track | end, then a white outlined "Test time";
+  closed = the time only (no picture, no clock). Card colour (owner, 2026-12-10): day shift light yellow,
+  night shift blue, both with a shadow, in any case (`timebar day|night`; a moved test time only turns
+  the "Test time" button orange).
+  **Weather on the time card** (owner's picture, 2026-12-10): when the weather is known the card shows the
+  sky now (the owner's background picture, day or night by the sun, not the shift), the shift name with
+  the temperature in a pill ("58°F"), and the owner's 3D weather icon instead of the sun / moon
+  (`top.jspf`, CSS `.timebar.wx` + `wx-day-rain` etc.; night pictures only for thunderstorms and winter,
+  other nights = starry sky). Source: National Weather Service, free public API (api.weather.gov, no
+  key): `WeatherService` (points -> hourly forecast -> the hour running now; NWS icon code -> 7 kinds
+  CLEAR / PARTLY_CLOUDY / CLOUDY / FOG / RAIN / THUNDERSTORMS / WINTER_WEATHER), `WeatherJob` every 15 min,
+  kept in memory (pages never call out; older than 3 h = not shown). JSON read by `util.Json.parse` (no
+  library). **Off unless Tomcat has `aspire/weatherPoint`** = "lat,lon" (plant 32.7426,-85.2875); optional
+  `aspire/weatherContact` goes in the User-Agent. **On locally since 2026-12-10** (owner approved):
+  `dev\setup-local.ps1` writes weatherPoint; the contact only with `-WeatherContact` (kept out of the
+  repo; set by hand in the local aspire.xml). No wash over the pictures at all (owner, 2026-12-10;
+  `--wx-wash` transparent), the white text's shadow gives the contrast. Side bar folded = the time
+  only, with no card background of any kind (owner, 2026-12-10).
+  Dev preview (aspire/devClock): `?wx=night-rain` (any day-/night-kind; `?wx=off` = real). Pictures: originals
+  `design/img-originals/weather/`, web copies `img/weather/` (icons cut out of their white background,
+  256 px PNG; backgrounds 640 px JPEG; `Day_Thunderstorms.png` was a sky, so it is the day thunderstorm
+  background and "3D Day Thunderstorm Icon-4" the icon). Screenshots `docs/testing/screenshots/2026-12-10-weather-card/`.
+  **Page motif** (owner, 2026-12-10: "after choosing home style, a little motif at the top and/or the sides of
+  the other pages, not too much"): `top.jspf` puts `<div class="page-motif m-N">` (N = session `homeBg`, set by
+  HomeServlet) before `<main>` on every page but home (`isHome` set in `home.jsp`); CSS = a 170 px band at the
+  top of the document behind the page (z-index -1, scrolls away), the background's picture or gradient, masked
+  to fade downwards and towards the left (strongest top-right, titles stay readable); not printed.
+  **Test screenshots** (owner, 2026-12-10): take them to check work, but don't store them in the project for the owner (earlier ones stay in `docs/testing/screenshots/`).
+  **Home background pictures** (owner, 2026-12-10; originals `design/background/Style 1/`, web copies
+  `img/bg/style1/factory-1..5.jpg`, 1920 px JPEG ~150 KB): fixed behind the home page under a light wash
+  (`.home-bg`, z-index -1 inside `main.page`), one picture at a time, the next fades in every 30 s
+  (`js/home-background.js`; not when the tab is hidden or "reduce motion" is on; later pictures load only
+  when due). Choice in the bottom switch bar "Background: Plain | Factory photos" (`?bg=0|1`), saved on
+  the person (`employee.home_background` CHAR(1), CHECK '0'-'3', NULL = default '1';
+  `EmployeeDao.homeBackground/setHomeBackground`; `HomeServlet.BACKGROUNDS`). Up to 3 picture sets
+  planned: add a folder `img/bg/styleN/`, a map entry and message `home.bgN`. On photo backgrounds (owner,
+  2026-12-10: more contrast between the tiles and the photo) the cards get a deeper navy shadow and a
+  faint outline; Daily roster + Shift attendance a clearer white-to-blue gradient, New-hire follow-ups a
+  lighter one. (A yellow top line was tried and removed.) Same on Sky (gradients + shadow) and Navy
+  (gradients; it keeps its own darker shadow). **Magic hour pictures** (owner, 2026-12-10, trial): '7' orange =
+  the owner's enhanced `design/background/sunrise.png` (1672x941 -> `img/bg/magic/golden-hour.jpg`; the first
+  `sunrise.jpg` is unused), '8' purple = `pink.jpg` (1280 px), web copies `img/bg/magic/`. **Renamed (owner,
+  2026-12-10):** '7' = "Golden hour" (es Hora dorada, ko 골든 아워), '8' = "Iridescent" (es Iridiscente, ko
+  무지갯빛), keys `home.bg7/8`; the gradients stay under them; headings white with a brown shadow on orange, dark plum on
+  pink; look-menu swatches show the pictures. Then (owner, 2026-12-10) the Magic hour cards are frosted white
+  glass (about 70 % white, blur 18 px, gradient glossy rim `::after`, top highlight), dark text kept; their 3D
+  pictures use the cut-out copies (`homePicDir` includes '7' and '8'). On these three the group cards (Training & qualifications
+  ...) take the follow-ups' light gradient too. Sunrise now starts with a warm orange / golden light at
+  the top left (owner, 2026-12-10). **'9' Sky glass** (owner, 2026-12-10: "the Sky variant, liquid glass
+  UI"): a softer blue with soft pools of light (cyan, white and sky blue only; no purple, no golden,
+  owner 2026-12-10) drifting slowly (`.home-bg.grad-9::before`,
+  60 s, off with reduce motion); cards = frosted see-through glass (`backdrop-filter` blur + saturate,
+  bright 1 px rim, top highlight, diagonal sheen, soft blue shadow), stat tiles tinted glass, the look
+  menu glass too; text stays dark navy; the 3D pictures (white backgrounds, blending fails through glass)
+  are shown CUT OUT on glass (owner, 2026-12-10: "keep the background removed"; copies with the white
+  removed in `img/home/glass/`, 384 px, picked by `homePicDir` set in `home.jsp`, used by `home-item.tag`,
+  `home-overview.jspf`, `hire-due.jspf`; soft drop shadow). Simple icons on glass look like iOS app icons
+  (owner): white line icon on a coloured rounded square with a gloss, colour per icon (`icon.tag` now puts
+  `data-icon` on the svg; CSS `--tile` per `[data-icon]`). Cards on glass have glossier white edges
+  (bright 1.5 px border + inset highlights). **Sharper backdrop, blurrier glass** (owner, 2026-12-10): the
+  backdrop = hard-edged glossy sky-blue / cyan spheres (radial gradients stopping at 99 -> 100 %), the cards
+  blur them (backdrop-filter blur 40 px, stat tiles 24 px) and have a GRADIENT rim (`::after` masked to the
+  border: bright top-left and bottom-right, faint sides). **White text + iOS font** (owner, 2026-12-10: "something
+  bold"): font = Apple's San Francisco via the system-font names (`-apple-system, BlinkMacSystemFont, "SF Pro..."`;
+  the font file may not be served, so Windows shows Segoe UI Variable / Segoe UI), Sky glass page only; the sky is
+  a DEEPER blue so white text reads, the glass is tinted (not milky), titles iOS bold 700, secondary text white
+  80 %, faint text shadow; pills / bar / tick in iOS green #34c759 and orange #ff9f0a; stat tiles clear glass;
+  blue app tiles (roster, attendance, training matrix, users, upload) become white tiles with a blue symbol;
+  drop-down menus stay white with navy text. CSS = last blocks of `css/app.css`. **Static background on trial**
+  (owner, 2026-12-10: moving bubbles may make floor people dizzy): the owner's picture
+  `design/background/Liquid_Blue.png` (1672x941) -> `img/bg/glass/liquid-blue-2.jpg` (JPEG, ~200 KB); the first
+  try `liquid-blue.jpg` (554 px, soft) is no longer used,
+  no animation; glass tint a bit stronger for the white text. **Replaced the same day by a LAVA LAMP** (owner:
+  "back to the bouncing balls, slower, more like a lava lamp"): deep sky-blue gradient + 7 glossy spheres
+  (`<span class="lava lN">` in `home.jsp`, Sky glass only), each on its own slow path (45-80 s, alternate),
+  rising / sinking and squashing a little, transform only; off with "reduce motion". The Liquid Blue picture
+  copies in `img/bg/glass/` are no longer used. Cards later made more see-through (tint rgba(20,70,160,.10),
+  blur 20 px). **Navy glass** (owner, 2026-12-10, trial): Navy ('6')
+  shares every Sky glass card / text / font rule (`body:has(.home-bg:is(.grad-6, .grad-9))`) and the cut-out
+  pictures (`homePicDir`), but keeps its line icons, drawn white (no coloured app tiles; those stay grad-9 only).
+  (A frosted WHITE version with dark text was tried the same day and removed: with the sparks picture the owner
+  wanted the see-through liquid glass with white text again.)
+  Background picture on trial (owner, 2026-12-10): `design/background/Midnight navy glass waves.png` ->
+  `img/bg/navy/midnight-waves.jpg` (73 KB); swatch shows it too. **Renamed "Sparky"** (owner, 2026-12-10; es Chispas, ko 불꽃; `home.bg6`). Then the owner's `sparks.png` (welding sparks
+  on navy) -> `img/bg/navy/sparks.jpg` (188 KB) replaced it (midnight-waves.jpg kept, unused).
+  **Factory photos in glass** (owner, 2026-12-10, trial: "I'll probably regret this"): the photo background div has
+  class `photos`; the shared rules read `:is(.grad-6, .grad-9, .photos)`, the app tiles `:is(.grad-9, .photos)`;
+  its light wash is now a faint dark navy one (`.home-bg.photos::after`). Factory photos is the DEFAULT background.
+  CHECK '0'-'9': `dev\migrate-local-2026-12-10h.sql` (backup
+  `aspiredb-2026-12-10-before-sky-glass.zip`). Local DB:
+  `dev\migrate-local-2026-12-10e.sql` (backup `aspiredb-2026-12-10-before-home-background.zip`).
+  **Gradients** (owner, 2026-12-10: "let's try gradient background"): codes '4' Sky (light blues), '5'
+  Sunrise (cream with a logo-yellow glow to light blue), '6' Navy (AJIN navy, white headings outside the
+  cards); CSS only (`.home-bg.grad-N`, no wash), `HomeServlet.GRADIENTS`, messages `home.bg4..6`. CHECK
+  now '0'-'6': `dev\migrate-local-2026-12-10f.sql` (backup `aspiredb-2026-12-10-before-gradient-backgrounds.zip`).
+  **Then (owner, 2026-12-10):** "Plain" removed (brought back 2026-12-11 as the new Plain look, see above); Sunrise's yellow
+  stronger; '7' Magic hour orange (peach, amber, coral; dark brown headings) and '8' Magic hour purple
+  (violet to plum, pink glow; white headings); CHECK '0'-'8' (`dev\migrate-local-2026-12-10g.sql`, backup
+  `aspiredb-2026-12-10-before-magic-hour.zip`). The bottom switch bar is replaced by a **look menu**: a round
+  palette button floating in the lower right (`.home-look`, `js/home-look.js`); hover (mouse) or tap
+  (tablet; outside tap / Escape closes) opens a panel with Home page style (two pills) and Background
+  (a swatch + name per choice, `.look-swatch.sw-N`). Icon `palette` added.
+  **"Plain" look** (owner, 2026-12-11: "modern minimalistic, plain white background, grey and round tiles,
+  black font, status buttons in this palette"): background code '0' again (`HomeServlet.PLAIN`, first in
+  the look menu, `home.bg0`); unlike the others it restyles EVERY page: `top.jspf` adds `body.look-plain`
+  when the session's (or page's) homeBg is '0'. CSS = last "Plain look" blocks of `css/app.css`: white
+  page, no motif / home picture, cards grey `#f1f2f4` radius 20 px with no border or shadow, white tables
+  and inputs inside, black text, links and icons, white side bar with a grey current pill, black main
+  button, white outline buttons; status tags solid in the owner's palette: green `#3fb53b` (active,
+  confirmed, present), red `#ef4651` (alarms, absent, danger), orange `#fe5e21` (overdue, critical,
+  recurred), yellow `#fbbd30` with black text (pending, due), blue `#3a96db` (category, paused), grey
+  `#6b7786` (draft, not running, secondary buttons). Home uses the cut-out 3D pictures.
+  Font = San Francisco by name (`-apple-system`, "SF Pro ..."; Windows shows Segoe UI Variable). **Plain home
+  (owner's picture, 2026-12-11):** each group (`.home-group`) is ONE white card with the heading inside, faint
+  edge, soft wide shadow, radius 28 px; each row = icon on a light grey 72 px rounded tile | bold title over a
+  grey line | grey chevron; dividers start after the tile; Shift overview / follow-ups cards white the same way.
+  **Page colour** (owner's palette, 2026-12-11): while Plain is chosen the look menu shows "Page colour": White
+  `#FFFFFF` (default), Cloud gray `#E5E9EF`, Sky blue `#CDDFF4`, Lavender mist `#DDD0F0`, Sage mist `#D5E5D9`,
+  Warm sand `#EDE0CA` (`HomeServlet.TINTS`, `/home?tint=CODE&back=`, also switches to Plain); saved on the person
+  (`employee.plain_tint`, NULL = WHITE; `EmployeeDao.plainTint/setPlainTint`), session `plainTint`, body class
+  `tint-CODE`; on a coloured page the cards turn white. Local DB: `dev\migrate-local-2026-12-11d.sql` (backup
+  `aspiredb-2026-12-11-before-plain-tint.zip`).
+  **On every page** (owner, 2026-12-11: "keep the style selector hovering in all pages"):
+  `jspf/look-menu.jspf`, included by `bottom.jspf` for signed-in pages; `BaseServlet.render` sets
+  `lookChoices`, `lookBack` (this page's address) and, once per sign-in, the saved look into the
+  session (so the page motif shows even before home is opened). A choice = `/home?bg=|style=&back=`:
+  HomeServlet saves it and redirects back (`safeBack`). `js/home-look.js` lifts the button above a
+  bar along the bottom of the window (roster "Add all" / "Confirm roster", layout drawing bar).
+- **Home page styles** (owner, 2026-12-04, trying three; none discarded; HISTORY, see above): under the Daily roster
   card, style **1 (default)** = group cards "Training & qualifications" (Certifications, Approvals,
   Training matrix, Due diligence) and "Staffing & reports" (Coverage finder, Versatility ranking,
   Single points of failure), + "Administration" (Plant structure, Users) for ADMIN; one row per
@@ -1811,6 +2115,36 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   `aspiredb-2026-12-04-before-home-style.zip`) (`HomeServlet`). Daily roster card icon in style 1 =
   `team-clock` (owner's picture: three people + clock, drawn as SVG in `icon.tag`, thin lines).
   Screen names kept as in the menu (the mockup's "Find coverage" etc. not used).
+  **Daily roster and Shift attendance cards fold** (owner, 2026-12-10; `js/home-fold.js`, `data-fold-card`,
+  chevron `.fold-toggle` at the top right or a tap on the title, remembered in the browser tab): folded =
+  title + Open roster + Needs attention strip (alerts stay visible); attendance = title + pill + button.
+  **Buttons pop** (owner, 2026-12-10): "Mark attendance" / "Open attendance list" and "Write follow-ups" are
+  big solid buttons with an icon and a lifting shadow; attendance blue while pending, GREEN once all marked.
+  Their PICTURES (style 4) sit bigger on a light blue rounded tile; the icons have an opaque white
+  background, so no drop shadow (it outlines the rectangle), `mix-blend-mode: multiply` instead.
+  **Style 4 = PREVIEW of the owner's new 3D icons** (2026-12-10; `img/home/Daily_Roster.png`,
+  `Certifications.png`, ... 512x512 on white, blended into the cards with `mix-blend-mode: multiply`):
+  same layout as style 2, `?style=4` kept for the session only (NOT saved: `employee.home_style` allows
+  1-3; `HomeServlet.PREVIEW_STYLE`). Light blue page (`#dce7f6`, `body:has(.home-grid.icons4)`) with
+  white cards and a soft blue shadow so the tiles pop (owner, 2026-12-10). **Shift overview redrawn
+  (owner's second pictures, 2026-12-10):** heading "Shift overview" only (shift name + times removed,
+  owner); the owner's 3D sun / moon (`img/home/dayshift.png`, `nightshift.png`; night = a shift ending
+  "before" it starts) replaces the clock in the SIDEBAR time card on every page (`top.jspf`,
+  `.timebar-shift-pic`; clock when no shift runs); cards white to
+  light blue with a soft shadow, no divider after the picture, a big blue double chevron top right
+  (`chevrons-right`) = the link; no buttons at the bottom (Open roster / Mark attendance / View lists
+  gone); stat tiles keep their colours, get a shadow, icon + number on one row, label under; attendance
+  = "x of y marked" + pending pill, bar, "n of m attendance lists complete" (tap = the list of lists).
+  New-hire follow-ups picture 140 px high like the Daily roster's. **Top of style 4 = "Shift overview"** (owner's picture, 2026-12-10;
+  `jspf/home-overview.jspf`, replaces the Daily roster hero + Shift attendance card there): heading + running
+  shift; two cards side by side (roster card 1.18x wider so the tile labels fit): Daily roster (picture,
+  "Due by", 3 stat tiles overdue / unfilled / absent for TL/SV linking like the old strip, tinted per kind
+  from the owner's picture: peach + orange icon, lavender + purple, light blue + blue; zero = grey number; "n sections on empty rosters" or "no alerts"; Open
+  roster) and Shift attendance (picture, pending pill, "x of y marked", bar, "n of m attendance lists
+  complete", "View attendance lists" drop-down = every list once, done green / "n pending"; Mark
+  attendance). A chevron by the heading folds both. New-hire follow-ups in style 4 = one flat table with a
+  Status column (amber "Overdue" / green "Due soon"), short milestone, no head button (rows' Write). Icons trimmed by the owner and shown BIGGER than style 2 (class
+`home-grid icons4`: rows 104 x 84 px, hero 200 px high, attendance 130 px; smaller below 1100 px). Plant structure, Users and HR file keep the old pictures (no new ones).
 - **Less red** (owner, 2026-12-04: "so it doesn't become overwhelming"): roster status
   (`jspf/roster-status.jspf`, roster list + area picture cards) = status pill, orange clock
   "Overdue · Due at 7:00 AM" (`roster.overdueAt`), then "Empty spots: n | Absent: n" with square-dashed
@@ -1973,3 +2307,8 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   Korean needs a Unicode (AL32UTF8) production database.
 - Stay English (records/technical): `audit_log`, `adp_import` messages, Tomcat logs, `/health`.
 - Include a `README.md` for IT: what it does, tables, deployment, rollback, contacts.
+- **IT installation manual** (owner, 2026-12-12; same layout as the uniform app's
+  `Ajin_Gear_Installation_Manual.pdf`): source `docs/handoff/ASPIRE_Installation_Manual.html`, PDF printed by
+  `docs/handoff/make-pdf.ps1` (Edge, no library). 11 sections + cover with 4 pending decisions (clock-in data,
+  test environment + pipeline, weather outbound call, sign-in accounts; my choice of the four). Update it (and
+  reprint) when tables, settings, Tomcat entries, jobs or the install steps change.

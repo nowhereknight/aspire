@@ -13,14 +13,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><c:out value="${pageTitle}"/> - <c:out value="${t['app.name']}"/></title>
-    <link rel="stylesheet" href="<c:url value='/css/app.css'/>">
+    <link rel="stylesheet" href="<c:url value='/css/app.css'><c:param name='v' value='${cssVersion}'/></c:url>">
     <script src="<c:url value='/js/nav-menu.js'/>" defer></script>
     <script src="<c:url value='/js/time-bar.js'/>" defer></script>
 </head>
 <%-- bodyClass (optional, set by the page): "fit-screen" = the page fits one screen
      (owner, 2026-12-03: home and roster list; no page scrolling on a big enough screen,
      the panels inside scroll instead). --%>
-<body class="has-sidebar <c:out value='${bodyClass}'/>">
+<%-- "Plain" look (owner, 2026-12-11; background code "0"): restyles every page (CSS body.look-plain). --%>
+<c:set var="lookBgNow" value="${not empty homeBg ? homeBg : sessionScope.homeBg}"/>
+<body class="has-sidebar <c:out value='${bodyClass}'/>${lookBgNow == '0' ? ' look-plain tint-'.concat(empty sessionScope.plainTint ? 'WHITE' : sessionScope.plainTint) : ''}">
 <%-- Side bar on the left (owner, 2026-12-05; replaces the top bar): logo (= home), the time bar,
      Home and the groups, then language and "me" at the bottom. Each group folds open in place
      (<details>); the group of the page you are on is open, the page you are on a light blue pill.
@@ -35,12 +37,13 @@
 <%-- Warnings group (owner, 2026-12-05): SV, HR, ADMIN. --%>
 <c:set var="inWarnings" value="${fn:startsWith(navPath, '/warnings')}"/>
 <c:set var="inHires" value="${fn:startsWith(navPath, '/newhires')}"/>
+<c:set var="inQuality" value="${fn:startsWith(navPath, '/quality')}"/>
 <c:set var="inReports" value="${fn:startsWith(navPath, '/reports')}"/>
 <c:set var="inPlant" value="${navPath == '/admin/structure' or navPath == '/admin/line' or navPath == '/admin/section'
         or navPath == '/admin/structure/import' or navPath == '/admin/leaders' or navPath == '/admin/drivers' or navPath == '/admin/areas'
         or navPath == '/admin/shifts' or navPath == '/admin/calendar' or navPath == '/admin/area-map' or navPath == '/admin/structure/layouts'}"/>
 <c:set var="inUsers" value="${fn:startsWith(navPath, '/admin/user') or navPath == '/admin/import'
-        or navPath == '/admin/punch-import'}"/>
+        or navPath == '/admin/punch-import' or navPath == '/admin/audit'}"/>
 <aside class="sidebar" id="sidebar">
     <a class="brand side-brand" href="<c:url value='/home'/>" title="<c:out value="${t['nav.home']}"/>">
         <span class="brand-mark"><img class="brand-logo" src="<c:url value='/img/brand/ajin-usa-logo.svg'/>" alt="AJIN USA"></span>
@@ -53,11 +56,30 @@
          shift we are, end | clock + time | "Test time" drop-down (development servers only).
          How far in and when rosters are due: tooltip on the track. --%>
     <c:if test="${not empty moment}">
-        <div class="timebar ${clockMoved ? 'moved' : ''}">
+        <%-- Owner's picture, 2026-12-10: "Day shift" on top; the 3D sun / moon (night = a shift that
+             ends "before" it starts, i.e. past midnight; the clock when no shift runs) beside the date and
+             the big time; then start | track | end; then "Test time". Side bar closed = the time only. --%>
+        <%-- Owner, 2026-12-10: the card is light yellow on a day shift and blue on a night shift, in any
+             case (also while the test time is moved; then only the "Test time" button turns orange). --%>
+        <%-- Weather (owner's picture, 2026-12-10; WeatherService, null when off or unavailable): the card
+             shows the sky now (the owner's background picture for that weather, day or night), the
+             temperature in a pill beside the shift name and the 3D weather icon instead of the sun / moon.
+             Without weather the card stays as above. --%>
+        <c:set var="tbNight" value="${not empty moment.shift and moment.endText lt moment.startText}"/>
+        <div class="timebar ${clockMoved ? 'moved' : ''} ${not empty weather ? 'wx '.concat(weather.cardClass) : (empty moment.shift ? '' : (tbNight ? 'night' : 'day'))}">
             <div class="timebar-shift">
                 <strong><c:out value="${empty moment.shift ? t['time.noShift'] : ui:local(t, moment.shift.name)}"/></strong>
-                <span><c:out value="${ui:longDate(t, empty moment.shift ? moment.dateText : moment.workDateText)}"/></span>
+                <c:if test="${not empty weather}"><span class="timebar-temp" title="<c:out value="${t[weather.kindKey]}"/>"><c:out value="${weather.temperature}"/>°<c:out value="${weather.unit}"/></span></c:if>
             </div>
+            <div class="timebar-now"><c:choose>
+                <c:when test="${not empty weather}"><img class="timebar-shift-pic wx-icon" src="<c:url value="${weather.icon}"/>"
+                    alt="<c:out value="${t[weather.kindKey]}"/>" title="<c:out value="${t[weather.kindKey]}"/>" width="64" height="64"></c:when>
+                <c:when test="${not empty moment.shift}"><img class="timebar-shift-pic" src="<c:url value="${tbNight ? '/img/home/nightshift.png' : '/img/home/dayshift.png'}"/>"
+                    alt="" width="64" height="64"></c:when>
+                <c:otherwise><ic:icon name="clock"/></c:otherwise>
+            </c:choose><span class="timebar-when">
+                <span class="timebar-date"><c:out value="${ui:longDate(t, empty moment.shift ? moment.dateText : moment.workDateText)}"/></span>
+                <strong><c:out value="${ui:ampm(t, moment.timeText)}"/></strong></span></div>
             <c:if test="${not empty moment.shift}">
                 <c:set var="trackTip" value="${ui:fmt2(t, 'time.shiftInPercent', moment.elapsedText, moment.percent)} | ${ui:fmt1(t, 'time.confirmBy', ui:ampm(t, moment.confirmByText))}"/>
                 <div class="timebar-track" title="<c:out value='${trackTip}'/>">
@@ -68,7 +90,6 @@
                     <span><c:out value="${ui:ampm(t, moment.endText)}"/></span>
                 </div>
             </c:if>
-            <div class="timebar-now"><ic:icon name="clock"/><strong><c:out value="${ui:ampm(t, moment.timeText)}"/></strong></div>
             <c:if test="${devClock}">
                 <c:set var="backPath" value="${fn:substringAfter(requestScope['javax.servlet.forward.request_uri'], pageContext.request.contextPath)}"/>
                 <c:set var="backQuery" value="${requestScope['javax.servlet.forward.query_string']}"/>
@@ -120,6 +141,23 @@
                 <a href="<c:url value='/trainings'/>" class="${fn:startsWith(navPath, '/trainings') ? 'current' : ''}"><ic:icon name="graduation-cap"/><span><c:out value="${t['training.title']}"/></span></a>
             </div>
         </details>
+        <%-- Floor trainings (owner, 2026-12-11; was "Quality defects"): Quality (defects; QUALITY / ADMIN record) and
+             General (e.g. no overstacking; also the Training manager and HR record). Everyone may look. The kind
+             of the page shown comes from the request attribute "kind" (set by QualityServlet). --%>
+        <c:set var="qNavGeneral" value="${inQuality and kind == 'GENERAL'}"/>
+        <details class="side-group ${inQuality ? 'current' : ''}"${inQuality ? ' open' : ''}>
+            <summary class="side-link"><ic:icon name="hard-hat"/><span><c:out value="${t['floor.title']}"/></span></summary>
+            <div class="side-menu">
+                <a href="<c:url value='/quality'/>" class="${inQuality and not qNavGeneral and navPath != '/quality/new' ? 'current' : ''}"><ic:icon name="clipboard-x"/><span><c:out value="${t['floor.quality']}"/></span></a>
+                <a href="<c:url value='/quality'><c:param name='kind' value='GENERAL'/></c:url>" class="${qNavGeneral and navPath != '/quality/new' ? 'current' : ''}"><ic:icon name="hard-hat"/><span><c:out value="${t['floor.general']}"/></span></a>
+                <c:if test="${user.quality or user.admin}">
+                    <a href="<c:url value='/quality/new'/>" class="${navPath == '/quality/new' and not qNavGeneral ? 'current' : ''}"><ic:icon name="plus"/><span><c:out value="${t['quality.new']}"/></span></a>
+                </c:if>
+                <c:if test="${user.quality or user.admin or user.training or user.hr}">
+                    <a href="<c:url value='/quality/new'><c:param name='kind' value='GENERAL'/></c:url>" class="${navPath == '/quality/new' and qNavGeneral ? 'current' : ''}"><ic:icon name="plus"/><span><c:out value="${t['floor.generalNew']}"/></span></a>
+                </c:if>
+            </div>
+        </details>
         <%-- Reports (Phase 6; everyone). --%>
         <details class="side-group ${inReports ? 'current' : ''}"${inReports ? ' open' : ''}>
             <summary class="side-link"><ic:icon name="chart-column"/><span><c:out value="${t['nav.reports']}"/></span></summary>
@@ -152,6 +190,7 @@
                     <a href="<c:url value='/admin/users'/>" class="${fn:startsWith(navPath, '/admin/user') ? 'current' : ''}"><ic:icon name="users"/><span><c:out value="${t['nav.users']}"/></span></a>
                     <a href="<c:url value='/admin/import'/>" class="${navPath == '/admin/import' ? 'current' : ''}"><ic:icon name="sheet"/><span><c:out value="${t['nav.adpImport']}"/></span></a>
                     <a href="<c:url value='/admin/punch-import'/>" class="${navPath == '/admin/punch-import' ? 'current' : ''}"><ic:icon name="file-clock"/><span><c:out value="${t['nav.punchImport']}"/></span></a>
+                    <a href="<c:url value='/admin/audit'/>" class="${navPath == '/admin/audit' ? 'current' : ''}"><ic:icon name="history"/><span><c:out value="${t['nav.audit']}"/></span></a>
                 </div>
             </details>
         </c:if>
@@ -216,6 +255,10 @@
         </details>
     </div>
 </aside>
+<%-- Motif of the home background chosen (owner, 2026-12-10: "a little motif at the top of the other pages,
+     not too much"): a soft band at the top, strongest in the top-right corner (CSS .page-motif.m-N). The
+     value is the session's checked choice (HomeServlet); not on the home page itself. --%>
+<c:if test="${empty isHome and not empty sessionScope.homeBg}"><div class="page-motif m-${sessionScope.homeBg}" aria-hidden="true"></div></c:if>
 <main class="page">
 <c:if test="${not empty flash}">
     <%-- One-time message (owner's design, 2026-12-04): icon, bold title (when "<key>.title"

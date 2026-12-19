@@ -94,9 +94,8 @@
                     <tr>
                         <th rowspan="2"><c:out value="${t['diligence.col.person']}"/></th>
                         <th colspan="4" class="group"><c:out value="${t['diligence.group.rosters']}"/></th>
-                        <th colspan="2" class="group"><c:out value="${t['diligence.group.gaps']}"/></th>
-                        <th colspan="3" class="group"><c:out value="${t['diligence.group.edits']}"/></th>
-                        <th colspan="5" class="group"><c:out value="${t['diligence.group.training']}"/></th>
+                        <th colspan="1" class="group"><c:out value="${t['diligence.group.gaps']}"/></th>
+                        <th colspan="3" class="group"><c:out value="${t['diligence.group.training']}"/></th>
                     </tr>
                     <tr>
                         <th class="num"><c:out value="${t['diligence.col.due']}"/></th>
@@ -104,13 +103,7 @@
                         <th class="num"><c:out value="${t['diligence.col.late']}"/></th>
                         <th class="num"><c:out value="${t['diligence.col.notConfirmed']}"/></th>
                         <th class="num"><c:out value="${t['diligence.col.empty']}"/></th>
-                        <th class="num"><c:out value="${t['diligence.col.unqualified']}"/></th>
-                        <th class="num"><c:out value="${t['diligence.col.edits']}"/></th>
-                        <th class="num"><c:out value="${t['diligence.col.overrides']}"/></th>
-                        <th class="num"><c:out value="${t['diligence.col.absent']}"/></th>
-                        <th class="num"><c:out value="${t['diligence.col.openQuest']}"/></th>
                         <th class="num"><c:out value="${t['diligence.col.assessed']}"/></th>
-                        <th class="num"><c:out value="${t['diligence.col.signed']}"/></th>
                         <th class="num"><c:out value="${t['diligence.col.approved']}"/></th>
                         <th class="num"><c:out value="${t['diligence.col.rejected']}"/></th>
                     </tr>
@@ -125,13 +118,7 @@
                             <td class="num ${r.late > 0 ? 'bad' : ''}"><c:out value="${r.late}"/></td>
                             <td class="num ${r.notConfirmed > 0 ? 'bad' : ''}"><c:out value="${r.notConfirmed}"/></td>
                             <td class="num ${r.emptySpots > 0 ? 'bad' : ''}"><c:out value="${r.emptySpots}"/></td>
-                            <td class="num ${r.unqualified > 0 ? 'bad' : ''}"><c:out value="${r.unqualified}"/></td>
-                            <td class="num"><c:out value="${r.editsAfterConfirm}"/></td>
-                            <td class="num"><c:out value="${r.punchOverrides}"/></td>
-                            <td class="num"><c:out value="${r.manualAbsences}"/></td>
-                            <td class="num ${r.questionnairesOpen > 0 ? 'bad' : ''}"><c:out value="${r.questionnairesOpen}"/></td>
                             <td class="num"><c:out value="${r.assessed}"/></td>
-                            <td class="num"><c:out value="${r.signed}"/></td>
                             <td class="num"><c:out value="${r.approved}"/><c:if test="${not empty r.approveDaysText}"><br><span class="hint inline"><c:out value="${ui:fmt1(t, 'diligence.daysAvg', r.approveDaysText)}"/></span></c:if></td>
                             <td class="num"><c:out value="${r.rejected}"/></td>
                         </tr>

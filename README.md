@@ -203,6 +203,46 @@ day and 9021 night, Quality 9004, operators 9005 and 9010-9019) and the full pla
 the uniform app (it never changes the uniform app's settings). `dev\sample-structure.csv`
 is a small plant to try the structure import.
 
+## Branches and releases (pipeline to be set up with IT)
+
+The repository has three branches (created 2026-12-11):
+
+| Branch | What it holds | Where it should go once the pipeline exists |
+|--------|---------------|---------------------------------------------|
+| `main` | Day-to-day work by the owner | Nowhere automatically |
+| `test` | What is being tried before going live | Test Tomcat + test schema, after every push to `test` |
+| `prod` | What runs in the plant | Production Tomcat (`https://ajinmes.towamc.com:8443/aspire`), after every push to `prod` |
+
+Release flow: work is committed on `main`, then `main` is merged into `test` and pushed
+(the test server updates). Once checked there, `test` is merged into `prod` and pushed
+(production updates). Nothing goes to `prod` without passing through `test`.
+
+**Tool options** (the owner's notes, 2026-12-11; IT chooses):
+
+| Option | How it works | For | Against |
+|--------|--------------|-----|---------|
+| **GitHub Actions + self-hosted runner** (suggested) | A small GitHub program (the "runner") is installed on an internal server. It connects OUT to GitHub, picks up each push to `test` / `prod`, builds and copies the WAR into that server's Tomcat. The steps live in the repository (`.github/workflows/*.yml`). | The code is already on GitHub; no inbound firewall opening; the history of every deploy is on GitHub; nothing extra to host. | Needs outbound HTTPS to github.com from that server. GitHub has announced, then postponed, a per-minute fee for self-hosted runners: IT should check the current price (the project rule is no paid services without approval). |
+| **Jenkins** (free, open source) | Installed on an internal server; checks GitHub for new commits every few minutes (or gets a webhook), then builds and deploys. | Fully internal, free, very common. | One more server application for IT to install, update and secure; the pipeline lives in Jenkins unless kept in a `Jenkinsfile`. |
+| **Scheduled script** (Windows Task Scheduler or cron) | Every few minutes a script on the Tomcat server runs `git pull` on the branch; if something changed, `mvn package` and copies the WAR. | No new tool at all; easy to read. | No screen showing past runs or failures; errors only in a log file; IT must look after the script. |
+
+Whichever tool is used, the deploy step is the same: put the new `aspire.war` in Tomcat's
+`webapps` (Tomcat redeploys it), or send it through the Tomcat Manager.
+
+**For IT to decide and build:**
+- The tool that runs the pipeline (see the options above). Steps on each push:
+  `mvn package` (runs the unit tests; a failing test stops the release), then copy
+  `target/aspire.war` to that server's `webapps` (keep the previous WAR for rollback).
+- A test environment: a Tomcat (or a second context) and its own schema and
+  `jdbc/AspireDB` DataSource, never the production schema. `aspire/devClock` must NOT be
+  set on test or production.
+- Database changes: after the first production run every schema change is a numbered
+  migration script (`db/02_...`, `db/03_...`). Decide whether the pipeline runs them or a
+  DBA runs them by hand on test first, then prod.
+- Protect `prod` on GitHub (Settings > Branches): changes only by merge from `test`, no
+  force pushes, and the build must pass.
+- Secrets (database passwords, any weather contact) stay in the Tomcat context files on
+  the servers, never in the repository or the pipeline's logs.
+
 ## Rollback
 
 - **App:** remove `aspire.war` and the `aspire` folder from `webapps`, or put back the

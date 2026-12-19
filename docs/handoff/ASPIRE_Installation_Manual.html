@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASPIRE - Installation manual for IT</title>
+<!--
+  Source of the IT installation manual (same layout as the Ajin Gear Uniform System manual).
+  Make the PDF with Edge (see docs/handoff/make-pdf.ps1). Edit this file, then print it again.
+-->
+<style>
+  @page {
+    size: Letter;
+    margin: 18mm 20mm 20mm 20mm;
+    @bottom-left  { content: "ASPIRE - Installation manual (v0.1.0, 2026-12-12)"; font: 8.5pt "Segoe UI", sans-serif; color: #8a94a3; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8.5pt "Segoe UI", sans-serif; color: #8a94a3; }
+  }
+  @page cover { @bottom-left { content: none; } @bottom-right { content: none; } }
+
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Segoe UI", "Noto Sans", Arial, sans-serif; color: #1f2733; margin: 0; }
+  h1, h2, h3 { color: #12306b; margin: 0; }
+  h2 { font-size: 19pt; padding-bottom: 6px; border-bottom: 3px solid #12306b; margin: 26px 0 12px; break-after: avoid; }
+  h3 { font-size: 12.5pt; margin: 18px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code { font: 8.8pt Consolas, "Cascadia Mono", monospace; background: #eef1f6; padding: 1px 5px; border-radius: 3px; }
+  pre { font: 8.8pt/1.45 Consolas, "Cascadia Mono", monospace; background: #f3f6fa; border-left: 4px solid #1546a8;
+        padding: 10px 14px; margin: 8px 0; white-space: pre-wrap; break-inside: avoid; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 10px; font-size: 9.5pt; }
+  th { text-align: left; color: #12306b; background: #e9eef7; font-weight: 600; padding: 7px 8px; border-bottom: 1px solid #c9d5e6; }
+  td { padding: 7px 8px; border-bottom: 1px solid #d3dce9; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .new-page { break-before: page; }
+  .note { background: #eef3fc; border-left: 4px solid #1546a8; padding: 9px 14px; margin: 10px 0; break-inside: avoid; }
+  .muted { color: #6b7786; }
+  .pending { background: #fdf6e4; border: 1px solid #c98a1a; border-radius: 6px; padding: 12px 16px; margin: 12px 0; break-inside: avoid; }
+  .pending table th { background: #f3e9cf; }
+  .tag { display: inline-block; background: #b97a12; color: #fff; font-size: 8pt; font-weight: 700; letter-spacing: .06em;
+         padding: 2px 8px; border-radius: 3px; text-transform: uppercase; }
+  .step { display: flex; align-items: center; gap: 10px; margin: 18px 0 6px; break-after: avoid; }
+  .step b { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: #12306b; color: #fff;
+            align-items: center; justify-content: center; font-size: 10pt; flex: none; }
+  .step span { color: #12306b; font-size: 12.5pt; font-weight: 700; }
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li::before { content: "\2610"; margin-right: 8px; }
+  .bang { color: #12306b; font-weight: 700; text-align: center; width: 22px; }
+
+  /* Cover */
+  .cover { page: cover; height: 232mm; display: flex; flex-direction: column; }
+  .cover .logo { width: 62mm; margin: 10mm 0 0; }
+  .cover h1 { font-size: 34pt; margin: 22mm 0 4px; }
+  .cover .sub { color: #1546a8; font-size: 16pt; margin: 0 0 10mm; }
+  .cover table td:first-child { color: #5b6573; width: 42%; }
+  .cover .foot { margin-top: auto; border-top: 1px solid #c9d5e6; padding-top: 8px; font-size: 9pt; color: #5b6573; }
+  .tight td { padding: 5px 8px; }
+  .toc { columns: 2; column-gap: 30px; padding-left: 20px; }
+</style>
+</head>
+<body>
+
+<!-- ============================ COVER ============================ -->
+<section class="cover">
+  <img class="logo" src="../../src/main/webapp/img/brand/ajin-usa-logo.svg" alt="AJIN USA">
+  <h1>ASPIRE</h1>
+  <p class="sub">AJIN Staffing, Placement, Instruction, Records &amp; Evaluation<br>Installation manual for IT</p>
+  <table>
+    <tr><td>Application version</td><td>0.1.0 (first release, MVP under owner review)</td></tr>
+    <tr><td>Document date</td><td>December 12, 2026</td></tr>
+    <tr><td>Deliverable</td><td><code>aspire.war</code> + database script <code>db/01</code></td></tr>
+    <tr><td>Target server</td><td>Existing Apache Tomcat (AJINUSA MES host)<br><code>https://ajinmes.towamc.com:8443/aspire</code></td></tr>
+    <tr><td>Application owner</td><td>Production (with HR)</td></tr>
+  </table>
+  <div class="pending">
+    <span class="tag">Pending decisions</span>
+    <p>Four points must be agreed between production and IT before go-live. The application works as built, but these
+      choices affect how attendance is recorded, how releases reach the server and whether the app may reach the internet.
+      See <b>Section 1</b>.</p>
+    <ol>
+      <li><b>Clock-in data</b>: attendance marked by hand (today), a scheduled ADP clock-in report, or the ADP API</li>
+      <li><b>Test environment and release pipeline</b>: branches <code>test</code> and <code>prod</code>, the tool that deploys them</li>
+      <li><b>Weather on the time card</b>: one optional outbound connection to the US National Weather Service</li>
+      <li><b>Sign-in accounts</b>: app passwords (as built) or company accounts</li>
+    </ol>
+  </div>
+  <p class="foot">Internal document. Contains no passwords or secrets; those are set by IT on the server only.</p>
+</section>
+
+<!-- ============================ CONTENTS ============================ -->
+<section class="new-page">
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li>Pending decisions</li>
+    <li>What the application is</li>
+    <li>Handoff package contents</li>
+    <li>Requirements and checks before installing</li>
+    <li>Installation, step by step</li>
+    <li>Checks after installing</li>
+    <li>Day-to-day operation</li>
+    <li>Updates, releases and rollback</li>
+    <li>Security summary</li>
+    <li>Reference: pages, tables, settings</li>
+    <li>Contacts and sign-off</li>
+  </ol>
+  <h3>How to read this manual</h3>
+  <p>Sections 4 to 6 are the installation itself and are written to be followed in order. Section 1 lists what is still to be
+    decided. Commands are for Windows (Command Prompt or PowerShell); replace values in <code>UPPER_CASE</code> and
+    <code>********</code> with your own.</p>
+  <div class="note">The application contains <b>no database addresses, user names or passwords</b>. Everything environment-specific
+    is defined by IT in the Tomcat configuration (Step 3).</div>
+  <div class="note">ASPIRE runs next to the Ajin Gear Uniform System on the same Tomcat, but it is a <b>separate WAR with its own
+    schema</b>. The two apps share no tables, no code and no settings; installing or removing one never touches the other.</div>
+</section>
+
+<!-- ============================ 1. PENDING ============================ -->
+<section class="new-page">
+  <h2>1. Pending decisions</h2>
+  <p>The following points are <b>open</b>. The application can be installed and tested as built (the defaults below), but production
+    and IT need to agree on them before go-live.</p>
+
+  <div class="pending">
+    <span class="tag">Pending 1</span>
+    <h3>Clock-in data (who is at work)</h3>
+    <p>Rosters need to know who is present at each shift start. Options:</p>
+    <table>
+      <tr><th style="width:24%">Option</th><th>How it works</th><th style="width:34%">Notes</th></tr>
+      <tr><td><b>As built: marked by hand</b></td>
+        <td>Team leaders and supervisors mark each person Present or Absent on the roster or the Attendance list (big buttons, made for
+          floor tablets).</td>
+        <td><b>Ready today, no setup.</b> Takes the team leader a few minutes per shift.</td></tr>
+      <tr><td><b>Scheduled ADP clock-in report</b></td>
+        <td>ADP exports the clock-ins twice a day, by <b>06:40 and 18:40</b> at the latest (10 minutes after each shift start), as a
+          CSV: employee ID, clock-in time, optional date. Delivered to the drop folder (Step 3) or uploaded by an ADMIN at
+          <code>/aspire/admin/punch-import</code>. People who clocked in are marked present; a team leader's own mark always wins.</td>
+        <td><b>Built, needs the report.</b> Someone must schedule the report in ADP and, for the drop folder, deliver it to the server.
+          The exact column layout is not final; the accepted names are listed on the import page.</td></tr>
+      <tr><td><b>ADP API</b></td>
+        <td>The app would ask ADP for clock-ins directly, every few minutes.</td>
+        <td><b>Not built; cost decision.</b> Needs API access from ADP (a paid service, declined 2026-11-20), outbound HTTPS to ADP and
+          credentials in the Tomcat configuration.</td></tr>
+    </table>
+    <p class="muted">Until decided, plan for marking by hand.</p>
+  </div>
+
+  <div class="pending">
+    <span class="tag">Pending 2</span>
+    <h3>Test environment and release pipeline</h3>
+    <p>The source code is on GitHub (<code>github.com/nowhereknight/aspire</code>, private) with three branches: <code>main</code>
+      (day-to-day work), <code>test</code> and <code>prod</code>. The plan: a push to <code>test</code> updates a test server, a push to
+      <code>prod</code> updates the plant server, and nothing reaches <code>prod</code> without passing through <code>test</code>.</p>
+    <table>
+      <tr><th style="width:26%">Tool option</th><th>How it works</th><th style="width:34%">Notes</th></tr>
+      <tr><td><b>GitHub Actions + self-hosted runner</b> (suggested)</td>
+        <td>A small GitHub program on an internal server connects <i>out</i> to GitHub, picks up each push, runs <code>mvn package</code>
+          (all automated tests) and copies the WAR into that server's Tomcat. Steps are kept in the repository.</td>
+        <td>No inbound firewall opening; deploy history on GitHub. Needs outbound HTTPS to github.com. Check the current GitHub price for
+          self-hosted runners (no paid service without approval).</td></tr>
+      <tr><td><b>Jenkins</b></td>
+        <td>Free tool on an internal server; checks GitHub every few minutes, builds and deploys.</td>
+        <td>Fully internal; one more application for IT to maintain.</td></tr>
+      <tr><td><b>Scheduled script</b></td>
+        <td>A Windows scheduled task pulls the branch, builds and copies the WAR if something changed.</td>
+        <td>No new tool; no screen of past runs, errors only in a log file.</td></tr>
+    </table>
+    <p><b>To decide:</b> the tool; where the test environment lives (its own Tomcat or context, its own schema and
+      <code>jdbc/AspireDB</code>, never the production schema); who runs new database scripts on test, then prod.</p>
+    <p class="muted">Until decided, releases are installed by hand (Section 8).</p>
+  </div>
+
+  <div class="pending">
+    <span class="tag">Pending 3</span>
+    <h3>Weather on the time card (optional)</h3>
+    <p>The side bar's time card can show the current weather at the plant. It is <b>off unless IT sets it</b>
+      (<code>aspire/weatherPoint</code>, Step 3). When on, the server asks the US National Weather Service
+      (<code>https://api.weather.gov</code>, free, no key, no personal data sent) every 15 minutes; pages never call out.</p>
+    <p><b>To decide:</b> may the Tomcat server make this outbound HTTPS call? If not, leave the setting out: nothing else changes.
+      This is ASPIRE's only connection to anything outside the company network.</p>
+  </div>
+
+  <div class="pending">
+    <span class="tag">Pending 4</span>
+    <h3>Sign-in accounts</h3>
+    <p><b>As built:</b> team leaders, supervisors, Quality, HR, Training manager and ADMIN sign in with their employee ID and a personal
+      password (at least 12 characters, stored as bcrypt). Operators never sign in. The first ADMIN's password is set by IT with a
+      command-line tool (Step 7); after that ADMIN sets everyone else's role and password on the Users screen.</p>
+    <p><b>To decide:</b> is this acceptable, or should sign-in use company accounts (Active Directory / single sign-on)? That would need
+      development and IT configuration. Floor tablets are shared: people sign out, and the app signs them out after 10 idle minutes.</p>
+  </div>
+</section>
+
+<!-- ============================ 2. WHAT IT IS ============================ -->
+<section class="new-page">
+  <h2>2. What the application is</h2>
+  <p>An in-house web application for production. Its purpose is <b>accountability</b>: knowing who worked where at any time, and
+    keeping uncertified team members off stations, especially critical ones.</p>
+  <ul>
+    <li><b>Certifications</b>: who is certified on which section of a line, at which ILUO level (I, L, U, O). The team leader
+      assesses, the supervisor approves; both sign on screen. Certifications expire after 12 months.</li>
+    <li><b>Daily roster</b>: one per line per shift: who is placed on which section, attendance, rotations, lunch cover, overtime,
+      forklift drivers. Critical sections accept only certified people. Rosters start by themselves at each shift start.</li>
+    <li><b>Coverage</b>: who can cover a section during an absence; sections with too few certified people.</li>
+    <li><b>People</b>: new-hire follow-ups (30 / 60 / 90 days), planned absences, warnings, trainings (forklift, welding ...),
+      floor trainings (quality defects and general topics) signed by leaders and team members on a tablet.</li>
+    <li><b>Reports</b>: training matrix per line, worker certification record (printable for IATF 16949 audits), ILUO analysis,
+      versatility ranking, due diligence of team leaders and supervisors, audit log.</li>
+    <li>Every screen in <b>English, Spanish and Korean</b>. Made for shared floor tablets (iPad) and office PCs.</li>
+  </ul>
+
+  <h3>Technical summary</h3>
+  <table>
+    <tr><th style="width:30%">Item</th><th>Value</th></tr>
+    <tr><td>Type</td><td>Java web application, one WAR file (<code>aspire.war</code>)</td></tr>
+    <tr><td>Technology</td><td>Java Servlets / JSP / JDBC. No frameworks; no Node, no Python.</td></tr>
+    <tr><td>Java</td><td>Compiled for Java 8; runs on Java 8 or newer (tested on Java 17)</td></tr>
+    <tr><td>Servlet API</td><td>3.1, <code>javax.servlet</code> packages = <b>Tomcat 8.5 or 9</b> (tested on Tomcat 9.0.98)</td></tr>
+    <tr><td>Database</td><td>Its own schema in the existing Oracle database (12c or newer, <b>AL32UTF8</b>), via a Tomcat JNDI connection pool
+      <code>jdbc/AspireDB</code></td></tr>
+    <tr><td>Address</td><td><code>https://ajinmes.towamc.com:8443/aspire</code> (same Tomcat and port as the MES and the uniform app)</td></tr>
+    <tr><td>Outside services</td><td><b>None required.</b> No CDNs, no email. All pictures, fonts, styles and scripts are inside the WAR.
+      Optional: weather (Pending 3).</td></tr>
+    <tr><td>Protocol</td><td>HTTPS only (enforced by the app). Session cookies are HttpOnly and Secure.</td></tr>
+    <tr><td>Scheduled jobs</td><td>Run inside the app; nothing to schedule in Windows (see Section 7)</td></tr>
+    <tr><td>Libraries inside the WAR</td><td>JSTL 1.2.5 (page templates), jBCrypt 0.4 (password hashing). The Oracle driver is
+      <i>not</i> included (Tomcat's own is used). Same versions as the uniform app.</td></tr>
+    <tr><td>Stored files</td><td>Pictures, signatures, PDFs and part videos are stored in the database (BLOBs), not on disk. See Step 1
+      for sizing.</td></tr>
+  </table>
+
+  <h2>3. Handoff package contents</h2>
+  <table>
+    <tr><th style="width:44%">File</th><th>What it is</th></tr>
+    <tr><td><code>ASPIRE_Installation_Manual.pdf</code></td><td>This manual</td></tr>
+    <tr><td><code>aspire.war</code></td><td>The application, ready to deploy (built by <code>mvn package</code>, all automated tests passed)</td></tr>
+    <tr><td><code>aspire-source.zip</code> (or the GitHub repository)</td><td>Complete source code (see below)</td></tr>
+  </table>
+  <p>Inside the source:</p>
+  <table>
+    <tr><th style="width:44%">Folder / file</th><th>What it is</th></tr>
+    <tr><td><code>db/01_schema_and_seed.sql</code></td><td>Database script 1: all tables and reference data (settings, shifts and lunch
+      windows, ILUO levels, void reasons, built-in trainings). No plant or employee data.</td></tr>
+    <tr><td><code>aspire-structure-corrected.csv</code></td><td>The plant structure (lines, sublines, sections, stations, models). Loaded
+      through the app's structure import (Step 8).</td></tr>
+    <tr><td><code>README.md</code></td><td>Technical notes (same information as this manual, plus developer notes)</td></tr>
+    <tr><td><code>src/</code>, <code>pom.xml</code></td><td>Source code; <code>mvn package</code> rebuilds the WAR and runs all automated tests
+      (they use a temporary in-memory database: no Oracle needed to build)</td></tr>
+    <tr><td><code>dev/</code></td><td>Scripts for a developer's own PC only (local H2 database, local Tomcat, <b>fake test people</b>).
+      Never run on a server.</td></tr>
+    <tr><td><code>design/</code>, <code>docs/</code></td><td>Full-size originals of the pictures, this manual's source (not needed to run the app)</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 4. REQUIREMENTS ============================ -->
+<section class="new-page">
+  <h2>4. Requirements and checks before installing</h2>
+  <p>Please confirm these first and tell the application owner the answers. Items marked <b>!</b> change what is delivered.</p>
+  <table>
+    <tr><th class="bang"></th><th style="width:40%">Check</th><th>Why / what to do</th></tr>
+    <tr><td class="bang">!</td><td><b>Tomcat version</b> (<code>bin\version.bat</code>)</td>
+      <td>The WAR is for Tomcat 8.5 / 9. If the server runs <b>Tomcat 10 or newer</b>, tell the owner: the app must be rebuilt for the
+        <code>jakarta.*</code> packages (small, mechanical change) before installing.</td></tr>
+    <tr><td></td><td><b>Java version</b> used by Tomcat</td><td>Java 8 or newer.</td></tr>
+    <tr><td class="bang">!</td><td><b>Oracle character set</b><br><code>SELECT value FROM nls_database_parameters WHERE parameter = 'NLS_CHARACTERSET';</code></td>
+      <td>Must be <code>AL32UTF8</code> (Unicode). Korean names and screen texts cannot be stored in a Western character set (they would show
+        as <code>?</code>). If it is not Unicode, tell the owner before running the script.</td></tr>
+    <tr><td></td><td>Oracle version</td><td>12c or newer (the script uses identity columns and <code>FETCH NEXT</code>).</td></tr>
+    <tr><td></td><td>Oracle JDBC driver in <code>TOMCAT\lib</code></td><td><code>ojdbc8.jar</code> or newer. Already there for the MES and the uniform app.</td></tr>
+    <tr><td></td><td>HTTPS connector on port 8443</td><td>Already used by the MES. The app refuses plain HTTP.</td></tr>
+    <tr><td class="bang">!</td><td>The path <code>/aspire</code> is free on this Tomcat</td><td>Otherwise the WAR must be renamed and the
+      address changes.</td></tr>
+    <tr><td></td><td>A new database schema / user</td><td>For example <code>ASPIRE_APP</code>, with quota on a tablespace and rights to create
+      tables and sequences. Separate from <code>UNIFORM_APP</code>.</td></tr>
+    <tr><td></td><td>A place for secrets</td><td>IT's password safe, for the database password (Step 3).</td></tr>
+    <tr><td></td><td>First ADP employee report</td><td>A CSV from ADP with the columns in Section 7. Needed to load employees before the first
+      ADMIN can be created. <b>No SSN or birth date</b> is read: if those columns are in the file they are ignored.</td></tr>
+    <tr><td></td><td>Floor devices</td><td>Tablets (iPad) or PCs with a current browser (Safari, Chrome or Edge) that trust the server's HTTPS
+      certificate (the same as for the MES).</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 5. INSTALLATION ============================ -->
+<section class="new-page">
+  <h2>5. Installation, step by step</h2>
+
+  <div class="step"><b>1</b><span>Create the database schema</span></div>
+  <p>As the new schema owner (for example <code>ASPIRE_APP</code>), run the script <b>once</b>:</p>
+  <ol><li><code>db/01_schema_and_seed.sql</code>: every table plus the reference data and default settings.</li></ol>
+  <div class="note">The script is <b>UTF-8</b> (Spanish accents and Korean names). Use SQL Developer, or SQL*Plus with <code>NLS_LANG</code> set to
+    <code>.AL32UTF8</code>. Do <b>not</b> run anything from <code>dev\</code>: those scripts are for a developer's PC and contain fake test people.</div>
+  <p>Quick check afterwards: <code>SELECT COUNT(*) FROM app_setting;</code> returns <b>17</b>, and <code>SELECT COUNT(*) FROM training;</code> returns <b>5</b>.</p>
+  <p class="muted">The simplest setup is for the app to connect as the schema owner. If you prefer a separate login, it needs SELECT, INSERT,
+    UPDATE and DELETE on all tables of the schema.</p>
+  <p><b>Sizing:</b> pictures and files are kept in the database. Upper limits per item: layout pictures 5 MB, floor-training pictures 10 MB
+    (up to 10 per round), new-hire training PDFs 10 MB, part videos 20 MB (one per line), signatures 300 KB. Plan the tablespace for a few
+    GB in the first year and watch its growth.</p>
+
+  <div class="step"><b>2</b><span>Check the Oracle driver</span></div>
+  <p>Make sure <code>ojdbc8.jar</code> (or newer) is in <code>TOMCAT\lib</code>. If you add it, restart Tomcat.</p>
+
+  <div class="step"><b>3</b><span>Add the Tomcat configuration</span></div>
+  <p>Create the file <code>TOMCAT\conf\Catalina\localhost\aspire.xml</code> (the file name must match the WAR name):</p>
+<pre><code>&lt;Context&gt;
+    &lt;!-- Database connection pool. The name must be exactly jdbc/AspireDB. --&gt;
+    &lt;Resource name="jdbc/AspireDB" auth="Container" type="javax.sql.DataSource"
+              driverClassName="oracle.jdbc.OracleDriver"
+              url="jdbc:oracle:thin:@//DB-HOST:1521/SERVICE"
+              username="ASPIRE_APP" password="********"
+              maxTotal="20" maxIdle="5" maxWaitMillis="10000"
+              validationQuery="SELECT 1 FROM DUAL" testOnBorrow="true" /&gt;
+
+    &lt;!-- OPTIONAL. Folder where ADP reports (employees, clock-ins) are dropped.
+         Needed for the first import (Step 6). Use a folder separate from the
+         uniform app's: each app deletes the files it imports. --&gt;
+    &lt;Environment name="aspire/adpImportDir" type="java.lang.String"
+                 value="D:\aspire\adp-inbox" override="false" /&gt;
+
+    &lt;!-- OPTIONAL (Pending 3). Weather on the time card: the plant's latitude,longitude.
+         Leave out to keep the app fully offline. --&gt;
+    &lt;Environment name="aspire/weatherPoint" type="java.lang.String"
+                 value="32.7426,-85.2875" override="false" /&gt;
+    &lt;!-- OPTIONAL. A contact the weather service may use (goes in the User-Agent),
+         for example a shared IT mailbox. --&gt;
+    &lt;Environment name="aspire/weatherContact" type="java.lang.String"
+                 value="IT-MAILBOX@COMPANY" override="false" /&gt;
+&lt;/Context&gt;</code></pre>
+  <div class="note"><b>Never set <code>aspire/devClock</code> on a server.</b> It exists only on developers' PCs: it lets a tester move the app's
+    clock to test shift deadlines. Without it the app always uses the real time.</div>
+  <p>Restrict <code>aspire.xml</code> and the drop folder to the Tomcat service account (and, for the folder, the account that delivers the ADP
+    files).</p>
+
+  <div class="step"><b>4</b><span>Deploy the WAR</span></div>
+  <p>Copy <code>aspire.war</code> into <code>TOMCAT\webapps\</code> (or upload it with the Tomcat Manager). Tomcat unpacks it into
+    <code>webapps\aspire\</code> within a few seconds. The MES and the uniform app keep running.</p>
+
+  <div class="step"><b>5</b><span>Check the health page</span></div>
+  <p>Open <code>https://ajinmes.towamc.com:8443/aspire/health</code>:</p>
+  <ul>
+    <li><code>status: UP</code>, <code>database: OK</code> (HTTP 200): the app reaches the database and the schema is in place.</li>
+    <li><code>status: DOWN</code> (HTTP 503) with <code>database: unavailable</code>, <code>not configured</code> or <code>schema not seeded</code>:
+      check the Resource in Step 3, or that Step 1 ran, and the Tomcat log (<code>TOMCAT\logs\catalina.*.log</code>); details are written
+      there only.</li>
+  </ul>
+
+  <div class="step"><b>6</b><span>Load the employees (first ADP import)</span></div>
+  <p>Employees must exist before anyone can sign in. For the very first import there is no ADMIN yet to upload the file, so use the drop
+    folder:</p>
+  <ol>
+    <li>Make sure <code>aspire/adpImportDir</code> is set (Step 3) and the folder exists.</li>
+    <li>Copy the ADP employee CSV into the folder.</li>
+    <li>Within 5 minutes the app imports it and <b>deletes the file</b>. Check the result:
+      <code>SELECT run_at, status, rows_read, rows_added, message FROM adp_import ORDER BY import_id DESC;</code>
+      (<code>OK</code> = all rows loaded; <code>PARTIAL</code> = some rows skipped, see the ADP import page later).</li>
+    <li>If the file is renamed <code>*.csv.failed</code>, it could not be read at all: look at the Tomcat log, fix the file, delete the
+      <code>.failed</code> file and try again.</li>
+  </ol>
+  <p class="muted">If ADP reports will be uploaded by an ADMIN instead of delivered to the folder, the folder setting can be removed after this
+    first import.</p>
+
+  <div class="step"><b>7</b><span>Create the first ADMIN</span></div>
+  <p>Signed-in users use their employee ID and a personal password. The first account is created by IT with a tool inside the WAR. In a
+    Command Prompt, from <code>TOMCAT\webapps\aspire</code>:</p>
+<pre><code>set ASPIRE_DB_PASSWORD=********
+java -cp "WEB-INF\classes;WEB-INF\lib\*;TOMCAT\lib\ojdbc8.jar" ^
+     com.ajinusa.aspire.util.SetUserPassword ^
+     jdbc:oracle:thin:@//DB-HOST:1521/SERVICE ASPIRE_APP 1234 ADMIN</code></pre>
+  <ul>
+    <li><code>1234</code> is the employee ID (must be an <i>Active</i> employee loaded in Step 6).</li>
+    <li>The last word gives the role: <code>ADMIN</code> (it can be left out to keep the current role).</li>
+    <li>The tool asks for the new password twice without showing it (minimum 12 characters). The database password is read from
+      <code>ASPIRE_DB_PASSWORD</code>, so it never appears on the command line. Close the window afterwards.</li>
+    <li>After this, the ADMIN gives everyone else a role and password on the <b>Users</b> screen; the tool is only needed again if no ADMIN
+      can sign in. Every change is recorded in the audit log.</li>
+  </ul>
+
+  <div class="step"><b>8</b><span>Set up the plant (ADMIN, on screen)</span></div>
+  <p>Done by the application owner after signing in as ADMIN; listed so IT knows what follows:</p>
+  <ol>
+    <li><b>Structure import</b>: load lines, sublines, sections and stations from the structure CSV.</li>
+    <li><b>Plant structure</b>: mark critical stations; set each section's minimum of certified people per shift; upload line layout pictures.</li>
+    <li><b>Users</b>: roles (Team leader, Supervisor, Quality, HR, Training manager, ADMIN), shifts and passwords.</li>
+    <li><b>Areas</b> and <b>Line leaders</b>: each area's supervisor and each line's team leader per shift.</li>
+    <li><b>Shifts and breaks</b>, <b>Plant calendar</b>, <b>Forklift drivers</b>, <b>Settings</b>: check the seeded values.</li>
+  </ol>
+
+  <div class="step"><b>9</b><span>Floor tablets</span></div>
+  <ul>
+    <li>Point a bookmark (or home-screen icon) at <code>https://ajinmes.towamc.com:8443/aspire</code>.</li>
+    <li>Tablets are shared: the app signs a person out after 10 minutes without use (setting <code>IDLE_TIMEOUT_MINUTES</code>).</li>
+    <li>Team members sign floor trainings on the leader's tablet with a finger; they do not need an account.</li>
+  </ul>
+</section>
+
+<!-- ============================ 6. CHECKS ============================ -->
+<section class="new-page">
+  <h2>6. Checks after installing</h2>
+  <p>Together with the application owner (about 20 minutes):</p>
+  <ul class="checklist">
+    <li><code>/aspire/health</code> shows <code>status: UP</code>.</li>
+    <li>An <code>http://</code> address (without S) never shows the app: it is refused or switched to HTTPS.</li>
+    <li>The ADMIN from Step 7 signs in at <code>/aspire/signin</code> and sees the home page and the full side bar.</li>
+    <li>Five wrong passwords for one ID make that ID wait 15 minutes; a terminated employee is refused.</li>
+    <li>Users lists the employees from the ADP file; the ADP import page shows the first run.</li>
+    <li>Structure import loads the plant CSV with no problems; Plant structure lists the lines.</li>
+    <li>Language switch (English / Español / 한국어) works; Korean text shows correctly (not <code>?</code>).</li>
+    <li>A test roster: a team leader places a person on a section, marks them present and starts the line.</li>
+    <li>A test assessment: recorded and signed by a team leader, approved and signed by a supervisor; the training matrix shows it.</li>
+    <li>A picture upload (a line layout) works and shows on the roster.</li>
+    <li>Audit log (Users, Audit log) shows the sign-ins, the import and the test actions.</li>
+    <li>The page works on a floor tablet (iPad) and an office PC.</li>
+  </ul>
+  <div class="note">Before go-live, the owner removes the test roster and test certification through the screens (test certifications are
+    voided; nothing is ever deleted, so voided ones stay in the history marked as voided).</div>
+
+  <!-- ============================ 7. OPERATION ============================ -->
+  <h2>7. Day-to-day operation</h2>
+  <h3>Employee updates from ADP (daily CSV)</h3>
+  <p>The file needs these columns (any order; extra columns are ignored):</p>
+  <table>
+    <tr><th style="width:38%">Column</th><th>Content</th></tr>
+    <tr><td>Associate ID</td><td>Employee ID (short numeric IDs are padded to 4 digits)</td></tr>
+    <tr><td>Payroll Name</td><td>"Last, First"</td></tr>
+    <tr><td>Position Status</td><td><code>Active</code> = may work and sign in; anything else = terminated (history kept)</td></tr>
+    <tr><td>Hire Date</td><td>MM/DD/YYYY (may be blank); used for new-hire follow-ups and probation</td></tr>
+    <tr><td>Home Department Description</td><td>Department; <code>AM Assembly</code> = day shift, <code>PM Assembly</code> = night shift</td></tr>
+    <tr><td>Birth Date, Tax ID (SSN)</td><td><b>Never read or stored</b>, even if present</td></tr>
+  </table>
+  <ul>
+    <li><b>Drop folder:</b> the app checks <code>aspire/adpImportDir</code> every 5 minutes (setting <code>IMPORT_POLL_MINUTES</code>),
+      recognises the report by its columns (employees or clock-ins), imports it and deletes it.</li>
+    <li><b>Upload:</b> an ADMIN uploads it at <code>/aspire/admin/import</code> (employees) or <code>/aspire/admin/punch-import</code>
+      (clock-ins); it is processed in memory and never saved to disk.</li>
+    <li>Each run is listed on the import page and in the <code>adp_import</code> table, with skipped rows explained.</li>
+    <li>HR uploads its attendance-warning file at <code>/aspire/warnings/import</code> (upload only).</li>
+  </ul>
+
+  <h3>Scheduled jobs inside the app</h3>
+  <table>
+    <tr><th style="width:28%">Job</th><th style="width:30%">When</th><th>What</th></tr>
+    <tr><td>Shift start</td><td>Every minute</td><td>At each shift start (06:30, 18:30) starts every line's roster from its last crew; marks
+      lines not planned on weekends and plant days off as "won’t start now".</td></tr>
+    <tr><td>ADP folder import</td><td>Every 5 minutes (only if the folder is set)</td><td>Imports dropped employee and clock-in files</td></tr>
+    <tr><td>Weather</td><td>Every 15 minutes (only if <code>aspire/weatherPoint</code> is set)</td><td>Reads the current forecast hour; kept in
+      memory only</td></tr>
+  </table>
+  <p class="muted">All jobs stop cleanly with Tomcat. If two Tomcat nodes ever run ASPIRE, tell the owner first: the shift-start job must run
+    on one node only.</p>
+
+  <h3>Backups, logs and monitoring</h3>
+  <ul>
+    <li><b>Backups:</b> include the <code>ASPIRE_APP</code> schema in the normal Oracle backups (it holds the pictures and signatures too).
+      Keep a copy of each deployed <code>aspire.war</code> and of <code>aspire.xml</code>.</li>
+    <li><b>Logs:</b> Tomcat's normal logs. Business events (sign-ins, certifications, roster changes, imports, admin changes) are in the
+      <code>audit_log</code> table, visible to ADMIN in the app (Users, Audit log).</li>
+    <li><b>Monitoring:</b> <code>/aspire/health</code> can be polled (200 = fine, 503 = no database).</li>
+  </ul>
+</section>
+
+<!-- ============================ 8. UPDATES ============================ -->
+<section class="new-page">
+  <h2>8. Updates, releases and rollback</h2>
+  <h3>Installing a new version (by hand, until the pipeline exists)</h3>
+  <ol>
+    <li>Keep a copy of the currently deployed <code>aspire.war</code>.</li>
+    <li>Run any <b>new</b> database scripts that come with the release (<code>db/02_...</code>, <code>db/03_...</code>), in number order,
+      first on the test schema, then on production. Script 01 is never run again.</li>
+    <li>Copy the new <code>aspire.war</code> into <code>webapps</code>; Tomcat redeploys it. People signed in at that moment must sign in again,
+      so avoid the first 30 minutes of a shift (06:30, 18:30) when rosters are being confirmed.</li>
+    <li>Check <code>/aspire/health</code>.</li>
+  </ol>
+  <h3>Branches (see Pending 2)</h3>
+  <table>
+    <tr><th style="width:16%">Branch</th><th>What it holds</th><th style="width:40%">Where it goes once the pipeline exists</th></tr>
+    <tr><td><code>main</code></td><td>Day-to-day work</td><td>Nowhere automatically</td></tr>
+    <tr><td><code>test</code></td><td>What is being tried before going live</td><td>Test Tomcat and test schema, after every push</td></tr>
+    <tr><td><code>prod</code></td><td>What runs in the plant</td><td>Production Tomcat, after every push; only by merge from <code>test</code></td></tr>
+  </table>
+  <p>Suggested GitHub settings for <code>prod</code>: no force pushes, changes only by merge, the build must pass.</p>
+  <h3>Rollback</h3>
+  <ol>
+    <li>Put the previous <code>aspire.war</code> back; Tomcat redeploys it.</li>
+    <li>Database scripts only add things. A release that ever needs a database rollback will include its own rollback script.</li>
+  </ol>
+  <h3>Removing the application</h3>
+  <p>Delete <code>webapps\aspire.war</code>, the <code>webapps\aspire</code> folder and <code>conf\Catalina\localhost\aspire.xml</code>. The MES and
+    the uniform app are not affected. Drop the schema only after production and HR confirm the records (certifications are audit evidence)
+    are no longer needed.</p>
+
+  <!-- ============================ 9. SECURITY ============================ -->
+  <h2>9. Security summary</h2>
+  <table>
+    <tr><th style="width:24%">Topic</th><th>How it is handled</th></tr>
+    <tr><td>Secrets</td><td>None in the code, WAR, repository or database script. The database password only in Tomcat's <code>aspire.xml</code>
+      and IT's password safe.</td></tr>
+    <tr><td>Personal data</td><td>Employee ID, name, department, hire date, shift. <b>No SSN, no birth date.</b> Drawn signatures (PNG) and
+      warnings are shown only to people allowed to see them.</td></tr>
+    <tr><td>Passwords</td><td>Stored as bcrypt hashes, minimum 12 characters. Operators have no password and cannot sign in.</td></tr>
+    <tr><td>Sessions</td><td>Server-side; new session ID at every sign-in; cookies HttpOnly + Secure; 10 minutes idle (shared tablets).</td></tr>
+    <tr><td>Wrong passwords</td><td>No lockout; 15-minute cooldown per employee ID after 5 failures. Same message for every failure. Only
+      <i>Active</i> employees can sign in.</td></tr>
+    <tr><td>Who may do what</td><td>Checked on the server for every request: role, and which lines and shift the person leads.</td></tr>
+    <tr><td>Web protections</td><td>HTTPS only; all database access through prepared statements; all page output escaped; CSRF token on every
+      form; Content-Security-Policy (only the app's own files), X-Frame-Options DENY, nosniff, no-store.</td></tr>
+    <tr><td>Uploads</td><td>Checked by content, not by name (PNG / JPEG pictures, PDF, MP4), size-limited, stored in the database, served only
+      to signed-in users.</td></tr>
+    <tr><td>Audit</td><td>Sign-ins (success and failure), certifications, approvals, voids, roster edits, imports and admin changes are written
+      to <code>audit_log</code>.</td></tr>
+    <tr><td>Outbound connections</td><td>None, unless the weather is turned on (Pending 3).</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 10. REFERENCE ============================ -->
+<section class="new-page">
+  <h2>10. Reference: pages, tables, settings</h2>
+  <h3>Main pages (all under <code>https://ajinmes.towamc.com:8443/aspire</code>)</h3>
+  <table>
+    <tr><th style="width:34%">Address</th><th>Page</th><th style="width:28%">Who</th></tr>
+    <tr><td><code>/health</code></td><td>Health check</td><td>Anyone</td></tr>
+    <tr><td><code>/signin</code></td><td>Sign-in</td><td>Everyone with a password</td></tr>
+    <tr><td><code>/roster</code>, <code>/roster/line</code></td><td>Daily rosters</td><td>Team leaders, supervisors (others view)</td></tr>
+    <tr><td><code>/roster/attendance</code></td><td>Attendance list</td><td>Team leaders, supervisors, ADMIN</td></tr>
+    <tr><td><code>/certs</code>, <code>/certs/approvals</code></td><td>Certifications and approvals</td><td>Everyone signed in (actions by role)</td></tr>
+    <tr><td><code>/coverage</code>, <code>/coverage/risks</code></td><td>Coverage finder, single points of failure</td><td>Everyone signed in</td></tr>
+    <tr><td><code>/quality</code></td><td>Floor trainings (quality and general)</td><td>Everyone signed in (recorded by Quality, ADMIN, HR, Training)</td></tr>
+    <tr><td><code>/trainings</code>, <code>/newhires</code>, <code>/warnings</code></td><td>Trainings, new hires, warnings</td><td>By role</td></tr>
+    <tr><td><code>/reports/...</code></td><td>Training matrix, ILUO analysis, versatility, due diligence, expiring</td><td>Everyone signed in (due diligence: leaders, ADMIN)</td></tr>
+    <tr><td><code>/admin/...</code></td><td>Plant structure, areas, leaders, shifts, calendar, drivers, users, imports, settings, audit log</td><td>ADMIN</td></tr>
+  </table>
+
+  <h3>Database tables</h3>
+  <table>
+    <tr><th style="width:20%">Area</th><th>Tables</th></tr>
+    <tr><td>Plant</td><td><code>line</code>, <code>line_model</code>, <code>section</code>, <code>station</code>, <code>area</code>,
+      <code>area_supervisor</code>, <code>leader_line</code>, <code>layout_image</code>, <code>layout_spot</code>, <code>layout_marker</code>,
+      <code>line_part_video</code></td></tr>
+    <tr><td>People</td><td><code>employee</code>, <code>forklift_driver</code>, <code>line_driver</code></td></tr>
+    <tr><td>Certifications</td><td><code>certification</code>, <code>signature</code>, <code>skill_level</code>, <code>void_reason</code>,
+      <code>shift_evaluation</code></td></tr>
+    <tr><td>Rosters</td><td><code>shift</code>, <code>shift_break</code>, <code>roster_day</code>, <code>roster_assignment</code>,
+      <code>roster_break_run</code>, <code>roster_stop</code>, <code>roster_driver</code>, <code>roster_crew_plan</code>,
+      <code>attendance_mark</code>, <code>overtime_need</code>, <code>overtime_swap</code>, <code>planned_absence</code>,
+      <code>plant_day_off</code>, <code>line_run_plan</code></td></tr>
+    <tr><td>Trainings</td><td><code>training</code>, <code>training_cert</code>, <code>station_training</code>, <code>quality_defect</code>,
+      <code>quality_defect_line</code>, <code>quality_occurrence</code>, <code>quality_picture</code>, <code>quality_leader_sign</code>,
+      <code>quality_worker_sign</code></td></tr>
+    <tr><td>New hires, warnings</td><td><code>hire_followup</code>, <code>hire_training</code>, <code>hire_training_attendee</code>,
+      <code>hire_training_file</code>, <code>warning</code></td></tr>
+    <tr><td>Admin</td><td><code>app_setting</code>, <code>audit_log</code>, <code>adp_import</code>, <code>clock_punch</code></td></tr>
+  </table>
+
+  <h3>Settings (table <code>app_setting</code>; changed by ADMIN on the Settings screen)</h3>
+  <table>
+    <tr><th style="width:36%">Setting</th><th style="width:10%">Default</th><th>Meaning</th></tr>
+    <tr><td><code>RECERT_MONTHS</code></td><td>12</td><td>Months a certification stays valid after approval</td></tr>
+    <tr><td><code>EXPIRY_WARNING_DAYS</code></td><td>30</td><td>Certifications expiring within this many days are flagged</td></tr>
+    <tr><td><code>ALLOW_SELF_APPROVAL</code></td><td>Y</td><td>A supervisor may approve an assessment they recorded</td></tr>
+    <tr><td><code>NEW_EMPLOYEE_DAYS</code></td><td>90</td><td>Probation: new-hire questionnaires and follow-ups</td></tr>
+    <tr><td><code>ROSTER_CONFIRM_MINUTES</code></td><td>30</td><td>Rosters are due this long after the shift start</td></tr>
+    <tr><td><code>ROSTER_MIN_START_PERCENT</code></td><td>50</td><td>A line may start with at least this percent of its sections covered</td></tr>
+    <tr><td><code>ABSENCE_SLOT_HOURS</code></td><td>4</td><td>Planned absences start or end only every this many hours</td></tr>
+    <tr><td><code>WARNING_COUNT_MONTHS</code></td><td>12</td><td>A warning counts toward the next step for this long</td></tr>
+    <tr><td><code>VERSATILITY_O/L/I_PERCENT</code></td><td>150, 50, 25</td><td>Versatility ranking weights</td></tr>
+    <tr><td><code>LOGIN_MAX_FAILED_ATTEMPTS</code></td><td>5</td><td>Wrong passwords for one ID before the cooldown</td></tr>
+    <tr><td><code>LOGIN_COOLDOWN_MINUTES</code></td><td>15</td><td>Length of the cooldown; clears by itself</td></tr>
+    <tr><td><code>IDLE_TIMEOUT_MINUTES</code></td><td>10</td><td>Sign out after this idle time (shared tablets)</td></tr>
+    <tr><td><code>IMPORT_POLL_MINUTES</code></td><td>5</td><td>How often the drop folder is checked</td></tr>
+    <tr><td><code>PUNCH_EARLY_MINUTES</code>, <code>PUNCH_LATE_MINUTES</code></td><td>120, 240</td><td>A clock-in counts for a shift from this long
+      before its start until this long after</td></tr>
+  </table>
+</section>
+
+<!-- ============================ 11. CONTACTS ============================ -->
+<section class="new-page">
+  <h2>11. Contacts and sign-off</h2>
+  <table class="tight">
+    <tr><th style="width:34%">Role</th><th style="width:33%">Name</th><th>Contact</th></tr>
+    <tr><td>Application owner (production)</td><td></td><td></td></tr>
+    <tr><td>HR</td><td></td><td></td></tr>
+    <tr><td>IT: Tomcat server</td><td></td><td></td></tr>
+    <tr><td>IT: Oracle database</td><td></td><td></td></tr>
+    <tr><td>IT: release pipeline / GitHub</td><td></td><td></td></tr>
+    <tr><td>ADP report owner</td><td></td><td></td></tr>
+  </table>
+
+  <h3>Still open besides the pending decisions</h3>
+  <p class="muted">For production to settle; they do not block the installation.</p>
+  <ul>
+    <li>Which stations are critical and the minimum of certified people per section (ADMIN sets them on screen).</li>
+    <li>Moving the existing training matrix (Excel / paper) into ASPIRE as starting certifications.</li>
+    <li>Pilot lines and date (the MVP is still under the owner's review).</li>
+    <li>Spanish and Korean wording to be reviewed by native speakers.</li>
+  </ul>
+
+  <h3>Installation sign-off</h3>
+  <table class="tight">
+    <tr><th style="width:52%">Item</th><th>Done by</th><th style="width:20%">Date</th></tr>
+    <tr><td>Versions confirmed (Section 4)</td><td></td><td></td></tr>
+    <tr><td>Database script run (Step 1)</td><td></td><td></td></tr>
+    <tr><td>Tomcat configured and WAR deployed (Steps 2 to 5)</td><td></td><td></td></tr>
+    <tr><td>Employees loaded, first ADMIN created (Steps 6, 7)</td><td></td><td></td></tr>
+    <tr><td>Plant set up by the owner (Step 8)</td><td></td><td></td></tr>
+    <tr><td>Floor tablets ready (Step 9)</td><td></td><td></td></tr>
+    <tr><td>Checks after installing (Section 6)</td><td></td><td></td></tr>
+    <tr><td>Pending 1 decided: clock-in data</td><td></td><td></td></tr>
+    <tr><td>Pending 2 decided: test environment and release pipeline</td><td></td><td></td></tr>
+    <tr><td>Pending 3 decided: weather (outbound call)</td><td></td><td></td></tr>
+    <tr><td>Pending 4 decided: sign-in accounts</td><td></td><td></td></tr>
+  </table>
+</section>
+
+</body>
+</html>

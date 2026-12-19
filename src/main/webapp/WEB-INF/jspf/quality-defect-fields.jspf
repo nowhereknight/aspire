@@ -1,0 +1,49 @@
+<%-- The defect part of a quality form (owner, 2026-12-11): category and type (jspf/quality-kind-fields.jspf;
+     left out here when qKindLater is set, the new-defect form puts them just before the description); the
+     lines; then an optional section of those lines, its stations in brackets (owner, 2026-12-11), and an
+     optional station of that section. js/quality-form.js narrows each list to what was picked above it (the
+     server checks again).
+     Needs: categories (code -> type codes), lines, picked, sections (SectionChoice list).
+     Set before including: qfp (id prefix), qCat, qType, qSection, qStation (values chosen, may be empty),
+     qCritical (true = the Critical box is ticked).
+     Floor trainings (owner, 2026-12-11): qGeneral set = a GENERAL training: a title (qTitle) instead of
+     category and type. --%>
+<c:choose>
+    <c:when test="${qGeneral}">
+        <label for="${qfp}-title"><c:out value="${t['floor.titleLabel']}"/></label>
+        <input id="${qfp}-title" name="title" type="text" maxlength="200" required
+               placeholder="<c:out value="${t['floor.titleHint']}"/>" value="<c:out value='${qTitle}'/>">
+    </c:when>
+    <c:when test="${not qKindLater}">
+<%@ include file="/WEB-INF/jspf/quality-kind-fields.jspf" %>
+    </c:when>
+</c:choose>
+<%@ include file="/WEB-INF/jspf/quality-lines.jspf" %>
+
+<div class="quality-kind">
+    <div>
+        <label for="${qfp}-section"><c:out value="${t['quality.section']}"/></label>
+        <select id="${qfp}-section" name="section" data-q-section>
+            <option value=""><c:out value="${t['quality.noSection']}"/></option>
+            <c:forEach items="${sections}" var="s">
+                <option value="${s.sectionId}" data-line="${s.lineId}" ${s.sectionId == qSection ? 'selected' : ''}><c:out value="${s.lineName}"/>: <c:out value="${s.name}"/><c:if test="${not empty s.stations}"> (<c:forEach items="${s.stations}" var="st" varStatus="sv"><c:if test="${not sv.first}">, </c:if><c:out value="${st.name}"/></c:forEach>)</c:if></option>
+            </c:forEach>
+        </select>
+    </div>
+    <div>
+        <label for="${qfp}-station"><c:out value="${t['quality.station']}"/></label>
+        <select id="${qfp}-station" name="station" data-q-station>
+            <option value=""><c:out value="${t['quality.noStation']}"/></option>
+            <c:forEach items="${sections}" var="s">
+                <c:forEach items="${s.stations}" var="st">
+                    <option value="${st.stationId}" data-section="${s.sectionId}" ${st.stationId == qStation ? 'selected' : ''}><c:out value="${st.name}"/></option>
+                </c:forEach>
+            </c:forEach>
+        </select>
+    </div>
+</div>
+<p class="hint"><c:out value="${t['quality.sectionHint']}"/></p>
+<%-- Critical defect (owner, 2026-12-11): people working on the lines (or the section) later sign too. --%>
+<label class="check quality-critical"><input type="checkbox" name="critical" value="Y" ${qCritical ? 'checked' : ''}>
+    <span><strong><c:out value="${qGeneral ? t['floor.critical'] : t['quality.critical']}"/></strong><span class="hint"><c:out value="${qGeneral ? t['floor.criticalHint'] : t['quality.criticalHint']}"/></span></span></label>
+<script src="<c:url value='/js/quality-form.js'/>" defer></script>

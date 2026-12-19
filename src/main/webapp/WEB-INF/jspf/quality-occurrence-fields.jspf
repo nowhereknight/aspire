@@ -1,0 +1,34 @@
+<%-- The occurrence part of a quality form (owner, 2026-12-11): date it happened, where it was found,
+     description (always required, owner) and possible root cause. Needs: foundAts, today.
+     Set before including: qop (id prefix), qOn, qFound, qDesc, qCause (values, may be empty).
+     qKindHere set = the defect category and type come here, just before the description (new-defect form).
+     qGeneral set = a GENERAL floor training (owner, 2026-12-11): date and description only. --%>
+<div class="quality-kind">
+    <div>
+        <label for="${qop}-date"><c:out value="${qGeneral ? t['floor.date'] : t['quality.occurredOn']}"/></label>
+        <input id="${qop}-date" name="occurredOn" type="date" required max="<c:out value='${today}'/>"
+               value="<c:out value='${empty qOn ? today : qOn}'/>">
+    </div>
+    <c:if test="${not qGeneral}">
+    <div>
+        <label for="${qop}-found"><c:out value="${t['quality.foundAt']}"/></label>
+        <select id="${qop}-found" name="foundAt" required>
+            <option value=""><c:out value="${t['quality.pickFoundAtOption']}"/></option>
+            <c:forEach items="${foundAts}" var="f">
+                <option value="${f}" ${f == qFound ? 'selected' : ''}><c:out value="${t['quality.found.'.concat(f)]}"/></option>
+            </c:forEach>
+        </select>
+    </div>
+    </c:if>
+</div>
+<c:if test="${qKindHere and not qGeneral}">
+<%@ include file="/WEB-INF/jspf/quality-kind-fields.jspf" %>
+</c:if>
+<label for="${qop}-desc"><c:out value="${t['quality.description']}"/></label>
+<textarea id="${qop}-desc" name="description" rows="4" maxlength="2000" required
+          placeholder="<c:out value="${qGeneral ? t['floor.descriptionHint'] : t['quality.descriptionHint']}"/>"><c:out value="${qDesc}"/></textarea>
+<c:if test="${not qGeneral}">
+<label for="${qop}-cause"><c:out value="${t['quality.rootCause']}"/></label>
+<textarea id="${qop}-cause" name="rootCause" rows="3" maxlength="2000" required
+          placeholder="<c:out value="${t['quality.rootCauseHint']}"/>"><c:out value="${qCause}"/></textarea>
+</c:if>

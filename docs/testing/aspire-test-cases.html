@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASPIRE test cases by role</title>
+<style>
+@page { size: Letter landscape; margin: 12mm 12mm 14mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; font-size: 9.6pt; color: #1b2533; line-height: 1.35; }
+h1 { margin: 0; color: #0d1f45; font-size: 22pt; }
+h2 { margin: 18px 0 6px; padding: 6px 10px; border-radius: 6px; background: #1d4e89; color: #fff; font-size: 12.5pt; break-after: avoid; }
+h3 { margin: 12px 0 4px; color: #1d4e89; font-size: 11pt; }
+p { margin: 4px 0; }
+.cover { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #1d4e89; padding-bottom: 8px; margin-bottom: 10px; }
+.cover .sub { color: #52606d; font-size: 10.5pt; }
+.cover .meta { text-align: right; color: #52606d; font-size: 9pt; }
+.box { margin: 8px 0; padding: 8px 12px; border-left: 4px solid #1546a8; background: #eef4fc; border-radius: 4px; }
+.box.warn { border-color: #d18b0a; background: #fdf4e3; }
+table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+thead { display: table-header-group; }
+th { background: #d3e1f3; color: #0d1f45; text-align: left; font-weight: 700; padding: 4px 6px; border: 1px solid #b8c6d9; font-size: 9pt; }
+td { padding: 4px 6px; border: 1px solid #ccd6e3; vertical-align: top; }
+tr { break-inside: avoid; }
+tbody tr:nth-child(even) td { background: #f7f9fc; }
+td.id { width: 42px; font-weight: 700; color: #1d4e89; white-space: nowrap; }
+td.role { width: 92px; }
+td.res { width: 118px; color: #7b8794; font-size: 8.5pt; white-space: nowrap; }
+td.steps { width: 44%; }
+.r { display: inline-block; margin: 1px 2px 1px 0; padding: 0 6px; border-radius: 8px; font-size: 8pt; font-weight: 700; color: #fff; }
+.ADMIN { background: #1d4e89; } .SV { background: #6d4bd1; } .TL { background: #1e8e3e; } .QUALITY { background: #b45309; }
+.HR { background: #b42318; } .TRAINING { background: #0e7490; } .ANY { background: #52606d; }
+.matrix td, .matrix th { text-align: center; } .matrix td:first-child, .matrix th:first-child { text-align: left; }
+.y { color: #1e6b36; font-weight: 700; } .n { color: #9aa5b1; }
+.accounts td:first-child { font-weight: 700; white-space: nowrap; }
+.sq { display: inline-block; width: 10px; height: 10px; border: 1px solid #7b8794; margin-right: 3px; vertical-align: -1px; }
+.newpage { break-before: page; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef2f7; padding: 0 3px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div>
+    <h1>ASPIRE: test cases by role</h1>
+    <div class="sub">What to try on the local copy before the MVP review, who should try it, and what should happen.</div>
+  </div>
+  <div class="meta">Local test copy: https://localhost:8443/aspire<br>Prepared 2026-12-10 · 252 unit tests passing</div>
+</div>
+
+<div class="box">
+  <strong>How to use this list.</strong> Sign in with the account named in the Role column, follow the steps and compare with
+  "Should happen". Tick Pass or Fail and write a short note when something looks wrong (screen, line, person, time).
+  Try the important screens on an iPad too (touch, pop-ups, scrolling), and at least one case per screen in Spanish and Korean.
+</div>
+
+<h2>1. Before you start</h2>
+<h3>Test accounts (local copy only)</h3>
+<table class="accounts">
+  <thead><tr><th>Employee ID</th><th>Role</th><th>Shift</th><th>Use it for</th></tr></thead>
+  <tbody>
+    <tr><td>9001</td><td><span class="r ADMIN">ADMIN</span> Dev Admin</td><td>none</td><td>Plant structure, users, imports, settings, weekend plan, calendar</td></tr>
+    <tr><td>9002</td><td><span class="r SV">SV</span> Dev Supervisor</td><td>Day</td><td>Approvals, voids, warnings, overtime, planned absences, weekend plan of own areas</td></tr>
+    <tr><td>9022</td><td><span class="r SV">SV</span> Elena Torres</td><td>Night</td><td>Night shift checks (scope is per shift)</td></tr>
+    <tr><td>9003, 9020</td><td><span class="r TL">TL</span> José Líder, Sofía Ramírez</td><td>Day</td><td>Rosters, attendance, assessments, follow-ups</td></tr>
+    <tr><td>9021</td><td><span class="r TL">TL</span> Michael Davis</td><td>Night</td><td>Night shift rosters; check a day TL cannot change night rosters</td></tr>
+    <tr><td>9004</td><td><span class="r QUALITY">QUALITY</span> Pumjil Kim</td><td>none</td><td>Voids, read-only checks</td></tr>
+    <tr><td>9005, 9010-9019</td><td>Operators</td><td>Day / night</td><td>People to place, assess and warn (operators cannot sign in)</td></tr>
+  </tbody>
+</table>
+<p>The dev accounts use the password <code>AjinDevPassword1</code> (local copy only, never in production).</p>
+<div class="box warn">
+  <strong>No HR account exists locally.</strong> Before the HR cases, sign in as 9001, open Users, pick a person (for example an
+  operator such as 9019), set the role to <em>HR</em>, save, then set a password. The Training manager role works the same way
+  (<em>TRAINING</em>). Write down which IDs you used.
+</div>
+<h3>Moving the time (local copy only)</h3>
+<p>The time card at the top of the side bar has a <strong>Test time</strong> drop-down: pick a date and move the slider to jump
+to a shift start, past the roster deadline, or to the night shift. It only changes the time for your own sign-in; the card turns
+orange while the time is moved. Use it for the "overdue", "shift start" and "overtime" cases.</p>
+<h3>Starting from blank</h3>
+<p>If the test data gets messy, ask Claude to run the blank start (<code>dev\clear-certs-and-rosters.sql</code>, after a backup):
+it empties certifications, rosters and everything on them, and keeps plant structure, people, users and settings.</p>
+
+<h2>2. Who can do what (summary)</h2>
+<table class="matrix">
+  <thead><tr><th>Action</th><th>TL</th><th>SV</th><th>QUALITY</th><th>TRAINING</th><th>HR</th><th>ADMIN</th></tr></thead>
+  <tbody>
+    <tr><td>Fill, start and change daily rosters</td><td class="y">own lines + shift</td><td class="y">lines of own areas + shift</td><td class="n">look only</td><td class="n">look only</td><td class="n">look only</td><td class="y">all</td></tr>
+    <tr><td>Mark attendance</td><td class="y">own rosters</td><td class="y">own rosters</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="y">all</td></tr>
+    <tr><td>Record an assessment (certification)</td><td class="y">own lines</td><td class="y">own lines</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+    <tr><td>Approve / reject an assessment</td><td class="n">no</td><td class="y">own lines</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+    <tr><td>Void a certification</td><td class="n">no</td><td class="y">own lines</td><td class="y">all</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+    <tr><td>Training types / training certificates</td><td class="n">no</td><td class="y">approve if chosen</td><td class="y">void; approve if chosen</td><td class="y">create, record, void</td><td class="n">no</td><td class="y">types only</td></tr>
+    <tr><td>Warnings</td><td class="n">never see</td><td class="y">issue + serve (own shift)</td><td class="n">never see</td><td class="n">never see</td><td class="y">file upload, see + cancel all</td><td class="y">see all</td></tr>
+    <tr><td>New hires: follow-ups</td><td class="y">own shift, TL part</td><td class="y">own areas, SV part</td><td class="n">no</td><td class="y">see all</td><td class="y">see all</td><td class="y">see all</td></tr>
+    <tr><td>New hires: training sessions</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="y">record</td><td class="y">record</td><td class="y">record</td></tr>
+    <tr><td>Planned absences</td><td class="y">see</td><td class="y">record + cancel (own shift)</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="y">record + cancel</td></tr>
+    <tr><td>Weekend plan</td><td class="n">no</td><td class="y">own areas + shift</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="y">all + plant calendar</td></tr>
+    <tr><td>Overtime planning</td><td class="n">no</td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
+    <tr><td>Due diligence report</td><td class="y">self</td><td class="y">self + own TLs</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="y">everyone</td></tr>
+    <tr><td>Coverage finder, matrix, reports, worker record</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+    <tr><td>Plant structure, areas, imports, users, settings</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">no</td><td class="n">HR file only</td><td class="y">yes</td></tr>
+  </tbody>
+</table>
+
+<h2 class="newpage">3. Sign-in, security and languages</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">S-01</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Sign in with a correct ID and a wrong password; then a wrong ID.</td><td>The same general message both times (it never says which part was wrong).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-02</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Type a wrong password 5 times in a row for the same ID, then the right one.</td><td>After the 5th failure the ID must wait 15 minutes, even with the right password.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-03</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Turn Caps Lock on and click the password box.</td><td>An amber "Caps Lock is on." note under the box.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-04</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">On Users, make a test person TERMINATED (or pick one already terminated who has a password) and try to sign in as them.</td><td>"You no longer have access to this system."</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-05</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Type the address of an admin page, e.g. <code>/admin/structure</code> or <code>/admin/settings</code>.</td><td>Refused (no access page). Nothing of the admin screen shows.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-06</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">"Me" menu &gt; Change password: try 8 characters, then two different new passwords, then a good one.</td><td>Short and mismatched passwords refused while typing and on save; the good one works at the next sign-in.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-07</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Leave the screen alone longer than the idle timeout (setting IDLE_TIMEOUT_MINUTES), then click something.</td><td>Back to the sign-in page.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">S-08</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Switch the language (globe in the side bar) to Español, then 한국어, on Home, a roster and a certification.</td><td>Every text changes; no English left over, no "???" or key names. Logo on the sign-in page follows the language.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2>4. Home page and side bar</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">H-01</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">At the bottom of Home, switch between the 4 home page styles. Sign out and in again.</td><td>Styles 1-3 are kept at the next sign-in; style 4 (new 3D icons) is a preview for this sign-in only.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">H-02</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Style 4: read the Daily roster tiles (overdue, unfilled, absent) and tap each one.</td><td>Numbers match the roster list; each tile opens the right roster or the list. Zero shows grey.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">H-03</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Style 4: Shift attendance card: compare "x of y marked" with the attendance list; tap "n of m attendance lists complete".</td><td>Same counts (empty rosters count as absent); the tap lists every attendance list, done ones green.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">H-04</td><td class="role"><span class="r TL">TL</span> / <span class="r SV">SV</span></td><td class="steps">Fold the Shift overview and New-hire follow-ups cards, open another page, come back.</td><td>The folds are remembered while the browser tab stays open.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">H-05</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Look at the side bar time card in the day shift, then move the test time into the night shift.</td><td>Sun during the day shift, moon during the night shift, time under it. On a laptop the side bar opens when pointed at; on an iPad the first tap only opens it.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">H-06</td><td class="role"><span class="r TL">TL</span></td><td class="steps">Make every roster of the TL complete and everyone marked (or use a TL with no problems).</td><td>Style 1-3: green "Congratulations, no alerts" strip instead of Needs attention.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2 class="newpage">5. Plant structure and set-up (ADMIN)</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">P-01</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Plant structure &gt; "+ Add line": a main line, then a subline under it. Try a name another line already uses.</td><td>Both created and opened; the duplicate name is refused. Subline has no model / part type of its own.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-02</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">On the new line: Add section, then on the section Add station (twice).</td><td>Section and stations created; no codes shown on screen.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-03</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Section page: tick Critical on a station without a reason and Save. Then tick "Is buffing station?" on another.</td><td>The first is refused (reason needed). Buffing ticks Critical by itself and greys it out. Section shows the orange critical mark.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-04</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Edit section: make a critical section Optional. Then on a non-critical one: Optional, and "+ Add second person".</td><td>Critical + optional refused. Optional shows a grey tag; the second person allows 2 people on the roster.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-05</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Line page &gt; Line layout: upload a PNG/JPEG, mark a box for each station (rectangle and one shape), add an autoloader symbol.</td><td>Boxes stay where drawn after reload; station names on top; autoloader arrows shown.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-06</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">"Part produced": upload an MP4 on a main line and a PNG on one of its sublines. Try a PDF.</td><td>Both saved; the PDF is refused. A subline without its own says it shows the main line's.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-07</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Print layouts (structure screen) and Print layout (line page); print to PDF.</td><td>One landscape page per line, picture with boxes, critical stations orange with the icon before the name.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-08</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Areas: give an area a day SV and a night SV; put lines in it. Try to make an area with lines inactive.</td><td>Saved; the SV now sees those lines on that shift. Making the area inactive is refused.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-09</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Line leaders: give a line a day TL and a subline its own TL; leave another subline on "Follow parent line".</td><td>Saved. The subline's own TL can change only that subline's sections on the roster.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-10</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Forklift drivers: add a driver to the pool, assign to a line + shift, remove another from the pool.</td><td>Driver appears on that line's roster driver card; the removed one is off their lines too.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-11</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Shifts and breaks: change a break time and save; try to delete a break a past roster ran through.</td><td>Change saved; that delete is refused (untick "In use" instead).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-12</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Settings: change ROSTER_MIN_START_PERCENT to 70, then to 150.</td><td>70 saved; 150 refused (range 1-100). Worked examples under each setting make sense.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-13</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Users: set an operator's role to TL, save, then give lines and a supervisor; set a password.</td><td>Lines / supervisor appear only after the role is saved; "Saved" never shows when nothing changed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">P-14</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">ADP employee import with a small file (someone in "AM Assembly", someone not Active). Then the clock-in import (sample <code>dev\sample-clock-ins.csv</code>).</td><td>AM Assembly = day shift; not Active = terminated. Clock-ins mark people present on rosters (not over a TL's own mark).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2 class="newpage">6. Daily roster and attendance</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">R-01</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Move the test time to just after a shift start. Open Daily roster.</td><td>Every line has its roster, filled with the people of the last roster; everyone "Attendance pending".</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-02</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">On a roster, type part of a name in a section's box, pick a person, "Add all". Try a person already on this roster.</td><td>Added; people already here are greyed out; people on another line's roster are pickable with "Also on the X roster".</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-03</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">On a CRITICAL section, open the add box; type the employee ID of someone not certified U/O there.</td><td>The box lists only people certified U/O; the uncertified person is refused. "Certify T/M" button is there.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-04</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Add an uncertified person to a non-critical section with "Add all".</td><td>The certify pop-up opens for that person (assess now, skip or close).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-05</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Mark one person Present and one Absent. Put the same person on two rosters; mark them on one.</td><td>One mark per person per day: the second roster shows the same mark. Absent shows red.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-06</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">"Confirm roster · Start line" with less than the minimum covered (setting, default 50%).</td><td>Refused, with the reason in the bottom bar ("n% covered").</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-07</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Same, at or above the minimum but with gaps (empty section, someone pending, no driver).</td><td>Pop-up lists the gaps and asks OK; after OK the line is started and you are back on the roster list ("Line started").</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-08</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">After starting line A, mark a person of line A present on line B's started roster.</td><td>On line A they show red "Missing · Working on B from &lt;time&gt;", with a "Working here" button.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-09</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Section head "Move / Swap": move a person to a section with room, then swap two people (From now and Whole shift).</td><td>Done in one step; critical sections still refuse uncertified people; the earlier part of the shift stays as the record.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-10</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">"Remove from today’s roster" under a name.</td><td>Asks first, then removes; the person's certifications are not touched.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-11</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Roster actions &gt; Stop line: "At a future time", then "Now"; later Restart line.</td><td>Planned stop shown until it starts; while stopped no alarms; restart ends the stop.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-12</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">"Line won’t start now" on a roster with people; then "Line started · Set roster".</td><td>People are kept while paused (light green card, no alarms); after the restart they are still there.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-13</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Roster list: tick two lines, "Starting now"; tick one, "Line won’t start now".</td><td>Each line handled on its own; refusals listed with the reason.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-14</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Move the test time past the roster deadline (30 min after the shift start) with a roster not started.</td><td>Orange "Overdue" on the roster list, the roster and Home.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-15</td><td class="role"><span class="r TL">TL</span> 9021</td><td class="steps">Night TL opens a DAY roster of the same line.</td><td>Read only: no add boxes, no attendance buttons.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-16</td><td class="role"><span class="r QUALITY">QUALITY</span> 9004</td><td class="steps">Open any roster.</td><td>Read only.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-17</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Driver card: mark the driver present; then "Replace with spare" from now.</td><td>Spare present from that time; a driver without a valid forklift training is refused.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-18</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Roster actions &gt; Clear roster.</td><td>Asks first; everyone taken off; certifications untouched.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-19</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Roster actions &gt; Plan overtime on a day roster before 6:30 PM: tick a section, pick who stays. Move time to 9:30 PM, then 10:30 PM.</td><td>Stayer placed on the night roster until lunch; yellow reminder at 9:30, red alarm at 10:30 until someone else is placed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-20</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Break coverage tab / lunch cover planner on a line that runs through lunch.</td><td>Suggests free present people (U/O first); accepting adds cover slots; the lending roster shows "Covers ...".</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-21</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">End-of-shift questionnaire for a new employee (hired within 90 days, not U/O) on the roster.</td><td>Listed on Roster actions &gt; Questionnaires; answering with a grade creates a pending assessment.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">R-22</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">DASH No. 1 roster: the part video card over the layout; switch to a subline's picture; press minus.</td><td>Plays when pointed at / tapped; shows the subline's own (or the main line's); minus shrinks it to a chip.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">A-01</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Attendance list: filter by line and status; tick several people, "Mark selected present".</td><td>Filters work without reloading; each person saved; refusals listed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">A-02</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Attendance list &gt; "Employees without a roster": mark one present, then place them on a roster.</td><td>Only the shift's assembly department listed; the mark carries over when placed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2 class="newpage">7. Certifications</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">C-01</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Worker page &gt; Record assessment: pick a section, level U, leave a rating blank, save. Then fill all 4 ratings and sign.</td><td>Blank rating refused. Then saved as "Pending approval" with the TL signature.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-02</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Record a second assessment for the same person + section.</td><td>Refused: one pending at a time.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-03</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Open the pending certification.</td><td>No Approve button for a TL.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-04</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Approvals: open it, check ratings, "Where on the line" picture, sign and approve.</td><td>Active, expires in 12 months; the older active one (if any) becomes Superseded.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-05</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Reject another one without a note, then with a note.</td><td>Without a note refused; with a note Rejected.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-06</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Approvals: tick 3 rows, sign once, approve. Use "the signature I drew earlier".</td><td>All approved; any that fail are listed with the reason.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-07</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">From a roster, "Certify T/M" on a critical section and certify someone.</td><td>Approved at once (SV on a roster, setting ALLOW_SELF_APPROVAL = Y); the person can be placed straight away.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-08</td><td class="role"><span class="r QUALITY">QUALITY</span> 9004</td><td class="steps">Void an active certification with reason OTHER and no note; then with a note.</td><td>Note needed for OTHER; voided; the person no longer counts as qualified on rosters.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-09</td><td class="role"><span class="r SV">SV</span> 9022</td><td class="steps">Night SV tries to approve an assessment of a DAY worker on a line in their area.</td><td>Not allowed (only the worker's own shift).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-10</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Worker page &gt; Print record; certification page &gt; Print record.</td><td>Landscape table, one row per certification, signatures shown, printed date + by.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">C-11</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Certifications list: filters (status "expiring soon", line, shift), sort by Last change.</td><td>List narrows correctly; batches of 10 / 20 / 50.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2>8. Trainings</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">T-01</td><td class="role"><span class="r TRAINING">TRAINING</span></td><td class="steps">Trainings &gt; "+ New training": 12 months, passing score 80%, approved by SV.</td><td>Created with its own icon; editable from the list.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">T-02</td><td class="role"><span class="r TRAINING">TRAINING</span></td><td class="steps">Record a certificate with score 8 (meaning 80), then one with 85.</td><td>Score 8: red warning "out of 100" and saved as Not passed. 85: Pending (SV approves).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">T-03</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Approve the pending training certificate (sign).</td><td>Active, expires after the validity.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">T-04</td><td class="role"><span class="r ADMIN">ADMIN</span> then <span class="r TL">TL</span></td><td class="steps">ADMIN: section page, a station needs that training. TL: place someone U/O there without it.</td><td>Refused "missing training"; the add box offers only people with the training.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">T-05</td><td class="role"><span class="r QUALITY">QUALITY</span> 9004</td><td class="steps">Void a training certificate with a note.</td><td>Voided; counts nowhere any more (matrix shows "!" if the person was U/O on such a section).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">T-06</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Try to open Trainings &gt; New training or record a certificate.</td><td>No buttons; refused if the address is typed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2 class="newpage">9. New hires</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">N-01</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">New hires list: filters, sort by the 30-day column. Home &gt; "Write follow-ups" for a person you worked with.</td><td>Only own shift (and no-shift) people; one pop-up with every due part, one signature for all.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">N-02</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">In the pop-up fill only the rating of one row (no comment) and save.</td><td>Whole save refused ("row incomplete"); blank rows are fine and stay for later.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">N-03</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Write the supervisor part for a person who worked in your area; try one who did not.</td><td>First saved; second refused (not linked to you).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">N-04</td><td class="role"><span class="r TRAINING">TRAINING</span> / <span class="r HR">HR</span></td><td class="steps">New-hire training sessions: new session, add 3 people, attach a PDF attendance list; try a non-PDF.</td><td>Saved; the non-PDF refused; the PDF opens in the browser.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">N-05</td><td class="role"><span class="r HR">HR</span></td><td class="steps">"Generate report" and print to PDF.</td><td>Graphs on page 1, then the table; same filters as the list.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">N-06</td><td class="role"><span class="r QUALITY">QUALITY</span> 9004</td><td class="steps">Look for New hires in the menu / type <code>/newhires</code>.</td><td>Not shown; refused.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2>10. Warnings</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">W-01</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Issue warning (disciplinary) to a day operator: reason, date, plan.</td><td>Level worked out by itself (first one = Verbal); status "To serve".</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-02</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Try to issue a second warning to the same person before serving the first.</td><td>Refused, with a link to the one waiting.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-03</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Serve it: worker agrees and signs, SV signs. Serve another with "refuses to sign" + reason.</td><td>Served; print shows both signatures / the refusal reason.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-04</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Edit, then delete, a warning still To serve.</td><td>Both allowed while unserved; a served one cannot be changed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-05</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Try to issue a warning to a night-shift operator, or to yourself.</td><td>Refused.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-06</td><td class="role"><span class="r HR">HR</span></td><td class="steps">HR attendance file: download the sample, upload it, upload it again.</td><td>Warnings created (attendance ladder); second upload creates nothing.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-07</td><td class="role"><span class="r HR">HR</span></td><td class="steps">Cancel a warning with a note.</td><td>Kept as cancelled; no longer counts for the next level.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">W-08</td><td class="role"><span class="r TL">TL</span> / <span class="r QUALITY">QUALITY</span> / <span class="r TRAINING">TRAINING</span></td><td class="steps">Look for Warnings in the menu / type <code>/warnings</code>.</td><td>Never shown; refused.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2 class="newpage">11. Planned absences, weekend plan and plant calendar</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">K-01</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Planned absences: "Arrive late" tomorrow at 10:30 AM, reason Doctor’s appointment. Then "Out and back" overlapping it.</td><td>First saved; overlap refused. Only 4-hour slots offered.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">K-02</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Reason "Other" with no text.</td><td>Refused until a note is typed.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">K-03</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Next day (test time), open the person's roster.</td><td>Yellow "Arrives 10:30 AM" under the name; the section counts as empty until then.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">K-04</td><td class="role"><span class="r TL">TL</span> 9003</td><td class="steps">Try to record an absence.</td><td>Not allowed (TLs only see).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">K-05</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Weekend plan: next Saturday day shift, tick 2 lines, save. Move the test time to that shift start.</td><td>Those 2 rosters start; every other line is "won’t start now" (no alarms).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">K-06</td><td class="role"><span class="r ADMIN">ADMIN</span></td><td class="steps">Day view of a weekday: "Cancel production" (reason Weather), then "Back to normal production".</td><td>Orange tag on the calendar; rosters already made paused unless someone is present; restoring brings the day back.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">K-07</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Try to change a past day on the weekend plan.</td><td>Read only (grey).</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2>12. Coverage and reports</h2>
+<table>
+  <thead><tr><th>#</th><th>Role</th><th>What to do</th><th>Should happen</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td class="id">G-01</td><td class="role"><span class="r SV">SV</span> 9002</td><td class="steps">Coverage finder: pick a line; open a critical section short of people; tick "Currently present".</td><td>U/O people first, then "with supervision"; at work and on no roster listed first.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">G-02</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Single points of failure: filters (area, shift, search), sort by "Short by".</td><td>Worst gap first; sections needing a training shown with the cap.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">G-03</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Training matrix for DASH No. 1, day shift; print.</td><td>Levels per cell, critical columns cream, footer counts vs minimum, ratio bar; one landscape page.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">G-04</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">ILUO analysis: area + shift; open a TL section; print.</td><td>Certified vs not certified; ratio per TL chart; each section on a new printed page.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">G-05</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Versatility ranking: sort by score, then by O; search a name.</td><td>Ranks stay those of the ranking; search only narrows the list.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">G-06</td><td class="role"><span class="r TL">TL</span> 9003 / <span class="r SV">SV</span> 9002 / <span class="r ADMIN">ADMIN</span></td><td class="steps">Due diligence, last 30 days, as each of the three.</td><td>TL sees only self; SV self + own TLs; ADMIN everyone. Names open the details.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+    <tr><td class="id">G-07</td><td class="role"><span class="r ANY">ANY</span></td><td class="steps">Expiring certifications by line.</td><td>Soonest first; "Renewal waiting" when a new assessment is pending.</td><td class="res"><span class="sq"></span>Pass <span class="sq"></span>Fail</td></tr>
+  </tbody>
+</table>
+
+<h2>13. Notes</h2>
+<table>
+  <thead><tr><th>#</th><th>Screen / case</th><th>What happened</th><th>Severity (must fix / later)</th></tr></thead>
+  <tbody>
+    <tr><td class="id">&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td></td><td></td></tr>
+    <tr><td class="id">&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td></td><td></td></tr>
+    <tr><td class="id">&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td></td><td></td></tr>
+    <tr><td class="id">&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td></td><td></td></tr>
+    <tr><td class="id">&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td></td><td></td></tr>
+    <tr><td class="id">&nbsp;</td><td>&nbsp;<br>&nbsp;</td><td></td><td></td></tr>
+  </tbody>
+</table>
+</body>
+</html>

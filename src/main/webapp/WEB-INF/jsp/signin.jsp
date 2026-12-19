@@ -17,7 +17,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><c:out value="${t['signin.pageTitle']}"/> - <c:out value="${t['app.name']}"/></title>
-    <link rel="stylesheet" href="<c:url value='/css/app.css'/>">
+    <link rel="stylesheet" href="<c:url value='/css/app.css'><c:param name='v' value='${cssVersion}'/></c:url>">
     <script src="<c:url value='/js/password-toggle.js'/>" defer></script>
     <script src="<c:url value='/js/caps-lock.js'/>" defer></script>
     <script src="<c:url value='/js/signin-align.js'/>" defer></script>

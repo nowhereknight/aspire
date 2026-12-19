@@ -133,6 +133,48 @@ public class EmployeeDao {
         }
     }
 
+    /** The home page background a person picked last ("0" plain, "1"-"3" picture styles), or null. */
+    public String homeBackground(Connection conn, long employeeId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT home_background FROM employee WHERE employee_id = ?")) {
+            ps.setLong(1, employeeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    /** Remembers the home page background a person picked. A preference: not audited. */
+    public void setHomeBackground(Connection conn, long employeeId, String background) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE employee SET home_background = ? WHERE employee_id = ?")) {
+            ps.setString(1, background);
+            ps.setLong(2, employeeId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** The Plain look's page colour a person picked (owner, 2026-12-11), or null (= white). */
+    public String plainTint(Connection conn, long employeeId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT plain_tint FROM employee WHERE employee_id = ?")) {
+            ps.setLong(1, employeeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    /** Remembers the Plain look's page colour. A preference: not audited. */
+    public void setPlainTint(Connection conn, long employeeId, String tint) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE employee SET plain_tint = ? WHERE employee_id = ?")) {
+            ps.setString(1, tint);
+            ps.setLong(2, employeeId);
+            ps.executeUpdate();
+        }
+    }
+
     // ------------------------------------------------------------ ADP import
 
     /** What the ADP import compares and updates (role and password are never touched by it). */

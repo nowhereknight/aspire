@@ -52,6 +52,7 @@ public class CertRecordServlet extends BaseServlet {
             }
             req.setAttribute("worker", service.worker(workerId));
             req.setAttribute("certs", certs);
+            req.setAttribute("places", places(certs, certId != null));
             LocalDateTime now = LocalDateTime.now(AppClock.INSTANCE);
             req.setAttribute("printedAt", now.toLocalDate() + " " + String.format("%02d:%02d", now.getHour(), now.getMinute()));
         } catch (UserException e) {
@@ -61,5 +62,51 @@ public class CertRecordServlet extends BaseServlet {
             throw new ServletException(e);
         }
         render(req, resp, "certs/record.jsp");
+    }
+
+    /** One section's line picture on the printed record. */
+    public static final class Place {
+        private final CertRow cert;
+        private final com.ajinusa.aspire.service.LayoutService.Layout layout;
+
+        Place(CertRow cert, com.ajinusa.aspire.service.LayoutService.Layout layout) {
+            this.cert = cert;
+            this.layout = layout;
+        }
+
+        /** The certification the picture is for (line, section, stations). */
+        public CertRow getCert() { return cert; }
+        public com.ajinusa.aspire.service.LayoutService.Layout getLayout() { return layout; }
+    }
+
+    /**
+     * "Where on the line" on the printed record (owner, 2026-12-11): the line picture with the section's
+     * stations marked, as on the certification page. One certification: its section. The whole record: each
+     * section with a current (active or pending) certification, once. Only lines with a picture on which
+     * that section's stations are marked (CertServlet.marked); the picture is the live one.
+     */
+    private List<Place> places(List<CertRow> certs, boolean single) throws SQLException {
+        com.ajinusa.aspire.service.LayoutService layouts = new com.ajinusa.aspire.service.LayoutService(dataSource());
+        java.util.Map<Long, com.ajinusa.aspire.service.LayoutService.Layout> byLine =
+                new java.util.HashMap<Long, com.ajinusa.aspire.service.LayoutService.Layout>();
+        java.util.Set<Long> sections = new java.util.HashSet<Long>();
+        List<Place> out = new ArrayList<Place>();
+        for (CertRow c : certs) {
+            if (!single && !(c.isActive() || c.isPending())) {
+                continue;
+            }
+            if (!sections.add(c.getSectionId())) {
+                continue;
+            }
+            com.ajinusa.aspire.service.LayoutService.Layout lay = byLine.get(c.getLineId());
+            if (lay == null) {
+                lay = layouts.lineLayout(c.getLineId());
+                byLine.put(c.getLineId(), lay);
+            }
+            if (lay.getImage() != null && CertServlet.marked(lay, c.getSectionId())) {
+                out.add(new Place(c, lay));
+            }
+        }
+        return out;
     }
 }

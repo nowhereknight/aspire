@@ -2010,10 +2010,6 @@ th.level-col { text-align: center; vertical-align: bottom; }
 .home-item-text strong { font-size: 20px; font-weight: 800; line-height: 1.2; }
 .home-item-text span { color: #3e4c59; font-size: 16px; }
 .home-item > .icon { flex: none; width: 24px; height: 24px; margin: 0; stroke-width: 2.5; }
-.home-style-switch { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 8px 0 4px;
-    color: #7b8794; font-size: 13px; }
-.home-style-switch a { color: #7b8794; }
-.home-style-switch .current { color: #3e4c59; font-weight: 700; }
 @media (max-width: 520px) {
     .home-groups { grid-template-columns: minmax(0, 1fr); }
 }
@@ -2068,11 +2064,6 @@ th.level-col { text-align: center; vertical-align: bottom; }
 .attention-sum .staffing { color: #c27400; }
 .attention-sum > span + span::before { content: "\00b7"; margin-right: 16px; color: #7b8794; }
 .attention[open] .attention-sum { display: none; }
-/* Home page style links stuck to the bottom of the screen, small and quiet. */
-.home-style-switch { position: fixed; left: 50%; bottom: 0; z-index: 20; transform: translateX(-50%); margin: 0;
-    padding: 4px 14px; background: rgba(255, 255, 255, 0.92); border: 1px solid #e4e9f0; border-bottom: 0;
-    border-radius: 8px 8px 0 0; white-space: nowrap; }
-body:has(.home-style-switch) main.page { padding-bottom: 44px; }
 /* Roster list counts: smaller, each "Empty spots: n" / "Absent: n" a yellow chip of its own shade.
    Both chips always on ONE line (owner, 2026-12-04): no wrapping, no separator. */
 .rs-counts { flex-wrap: nowrap; gap: 6px; font-size: 13px; }
@@ -2671,10 +2662,78 @@ body:not(.sidebar-open) .brand-mark { width: 22px; }
 body:not(.sidebar-open) .sidebar .timebar { padding: 8px 0; }
 body:not(.sidebar-open) .sidebar .timebar-now { flex-direction: column; gap: 3px; }
 body:not(.sidebar-open) .sidebar .timebar-now strong { font-size: 11px; font-weight: 800; white-space: nowrap; }
+/* Owner's picture (2026-12-10): side bar time card open = "Day shift" big on top, the 3D sun / moon beside
+   the date and the big time, start | track | end, then a white outlined "Test time". Closed = only the time
+   (no picture, no clock). */
+.sidebar .timebar { gap: 10px; padding: 14px 14px 12px; border-radius: 16px; }
+.sidebar .timebar-shift strong { color: #0d1f45; font-size: 26px; font-weight: 800; line-height: 1.1; }
+.sidebar .timebar-now { display: flex; align-items: center; gap: 14px; }
+.timebar-shift-pic { flex: none; display: block; width: 64px; height: 64px; object-fit: contain; mix-blend-mode: multiply; }
+.timebar-when { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.timebar-date { color: #0d1f45; font-size: 15px; white-space: nowrap; }
+.sidebar .timebar-now .timebar-when strong { font-size: 32px; font-weight: 800; line-height: 1.05; white-space: nowrap; }
+.sidebar .timebar-now .icon { width: 40px; height: 40px; }
+.sidebar .timebar-track { gap: 10px; font-size: 14px; color: #0d1f45; }
+.sidebar .timebar-track .timebar-progress { height: 14px; }
+.sidebar .timebar-test > summary { min-height: 40px; background: #ffffff; border: 1.5px solid #1d2f9b; border-radius: 12px;
+    color: #1d3fa8; font-size: 17px; font-weight: 800; }
+/* Owner, 2026-12-10: day shift = light yellow, night shift = blue, both with a shadow, in any case (the
+   moved test time no longer changes the card; its "Test time" button still turns orange). */
+.sidebar .timebar.day, .sidebar .timebar.day.moved { background: #fff4c7; border: 1px solid #f3dc87;
+    box-shadow: 0 1px 2px rgba(120, 85, 0, 0.10), 0 4px 12px rgba(120, 85, 0, 0.16); }
+.sidebar .timebar.night, .sidebar .timebar.night.moved { background: #dbe8fb; border: 1px solid #b7cdef;
+    box-shadow: 0 1px 2px rgba(21, 70, 168, 0.10), 0 4px 12px rgba(21, 70, 168, 0.18); }
+body:not(.sidebar-open) .sidebar .timebar { padding: 8px 0; border-radius: 12px; }
+body:not(.sidebar-open) .sidebar .timebar-shift-pic,
+body:not(.sidebar-open) .sidebar .timebar-now .icon,
+body:not(.sidebar-open) .sidebar .timebar-date { display: none; }
+body:not(.sidebar-open) .sidebar .timebar-now { justify-content: center; }
+body:not(.sidebar-open) .sidebar .timebar-now .timebar-when { align-items: center; }
+body:not(.sidebar-open) .sidebar .timebar-now .timebar-when strong { font-size: 12px; }
 .sidebar .timebar-test { margin: 0; }
 .sidebar .timebar-test > summary { display: flex; justify-content: center; width: 100%; box-sizing: border-box; }
 .sidebar .timebar-test .timebar-dev { min-width: 0; }
 .sidebar .timebar-dev input[type="range"] { width: 100%; max-width: none; }
+/* Weather card (owner's picture, 2026-12-10; WeatherService): the owner's sky picture for the weather now
+   (img/weather, day or night) under a light navy wash so the white text reads on any of them; shift name
+   with the temperature in a pill on the right; the 3D weather icon (transparent PNG, no blending) beside
+   the date and the big time. Night pictures exist for thunderstorms and winter weather; any other night =
+   the starry sky. Without weather the yellow / blue cards above stay. */
+.sidebar .timebar.wx { --wx-pic: url("../img/weather/Starry_Night_Background.jpg");
+    /* No wash over the pictures (owner, 2026-12-10: "no wash at all"); the text shadow gives the contrast. */
+    --wx-wash: linear-gradient(transparent, transparent); }
+.sidebar .timebar.wx, .sidebar .timebar.wx.moved {
+    background: var(--wx-wash), var(--wx-pic) center / cover #0b1f42;
+    border: 1px solid rgba(120, 170, 255, 0.35); color: #ffffff;
+    box-shadow: 0 1px 2px rgba(6, 16, 46, 0.25), 0 6px 16px rgba(6, 16, 46, 0.35); }
+.sidebar .timebar.wx-day-clear { --wx-pic: url("../img/weather/Day_Clear_Background.jpg"); }
+.sidebar .timebar.wx-day-partly-cloudy { --wx-pic: url("../img/weather/Day_Partly_Cloudy_Background.jpg"); }
+.sidebar .timebar.wx-day-cloudy { --wx-pic: url("../img/weather/Day_Cloudy_Background.jpg"); }
+.sidebar .timebar.wx-day-fog { --wx-pic: url("../img/weather/Day_Fog_Background.jpg"); }
+.sidebar .timebar.wx-day-rain { --wx-pic: url("../img/weather/Day_Rain_Background.jpg"); }
+.sidebar .timebar.wx-day-thunderstorms { --wx-pic: url("../img/weather/Day_Thunderstorms_Background.jpg"); }
+.sidebar .timebar.wx-day-winter-weather { --wx-pic: url("../img/weather/Day_Winter_Weather_Background.jpg"); }
+.sidebar .timebar.wx-night-thunderstorms { --wx-pic: url("../img/weather/Night_Thunderstorms_Background.jpg"); }
+.sidebar .timebar.wx-night-winter-weather { --wx-pic: url("../img/weather/Night_Winter_Weather_Background.jpg"); }
+.sidebar .timebar.wx .timebar-shift { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.sidebar .timebar.wx .timebar-shift strong, .sidebar .timebar.wx .timebar-date,
+.sidebar .timebar.wx .timebar-now .timebar-when strong, .sidebar .timebar.wx .timebar-track { color: #ffffff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.30); }
+.sidebar .timebar .timebar-shift .timebar-temp { flex: none; padding: 3px 12px; border: 1.5px solid rgba(140, 190, 255, 0.85); border-radius: 999px;
+    background: rgba(8, 24, 64, 0.45); color: #ffffff; font-size: 17px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 0 10px rgba(90, 150, 255, 0.35); }
+.timebar-shift-pic.wx-icon { width: 84px; height: 84px; margin: -6px -4px -6px -6px; mix-blend-mode: normal;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35)); }
+.sidebar .timebar.wx .timebar-track .timebar-progress { accent-color: #2f6bff; }
+body:not(.sidebar-open) .sidebar .timebar-temp { display: none; }
+/* Side bar folded (owner, 2026-12-10): just the time, no card behind it (no weather picture, no yellow /
+   blue), dark text without shadow. */
+body:not(.sidebar-open) .sidebar .timebar, body:not(.sidebar-open) .sidebar .timebar.moved,
+body:not(.sidebar-open) .sidebar .timebar.day, body:not(.sidebar-open) .sidebar .timebar.day.moved,
+body:not(.sidebar-open) .sidebar .timebar.night, body:not(.sidebar-open) .sidebar .timebar.night.moved,
+body:not(.sidebar-open) .sidebar .timebar.wx, body:not(.sidebar-open) .sidebar .timebar.wx.moved {
+    background: none; border-color: transparent; box-shadow: none; }
+body:not(.sidebar-open) .sidebar .timebar.wx .timebar-now .timebar-when strong { color: #0d1f45; text-shadow: none; }
 /* Language and "me" at the bottom, looking like the menu entries; their lists open in place. */
 .sidebar .who.side-foot { order: 0; display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap;
     gap: 2px; margin: auto 0 0; padding-top: 8px; border-top: 1px solid #e4e9f0; }
@@ -2717,7 +2776,6 @@ body:not(.sidebar-open) .sidebar .timebar-now strong { font-size: 11px; font-wei
 .att-fold-space { display: inline-block; width: 40px; }
 .att-pill.none { background: #e9edf3; color: #243b53; }.att-people .att-tap { flex-wrap: nowrap; }
 .att-people .att-btn { min-width: 124px; }
-.att-people td:nth-child(4) { white-space: nowrap; }
 /* Tick several people (owner, 2026-12-10; js/att-bulk.js) and a wider Employee column. */
 .att-table th.att-pick, .att-table td.att-pick { width: 44px; padding-right: 0; }
 .att-pick input[type="checkbox"] { width: 22px; height: 22px; margin: 0; cursor: pointer; }
@@ -3591,10 +3649,477 @@ td.right { text-align: right; }
    header + a table grouped under an ORANGE "Overdue" band and a light amber "Due" band (no red). */
 .hire-due { margin: 0 0 20px; padding: 20px 24px 16px; background: #ffffff; border: 1px solid #d5dce6;
     border-radius: 14px; box-shadow: 0 1px 3px rgba(16, 42, 67, .05); }
-.hire-due-head { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+.hire-due-head { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; cursor: pointer; list-style: none; }
+.hire-due-head::-webkit-details-marker { display: none; }
+.hire-due:not([open]) { padding-bottom: 20px; }
+.hire-due:not([open]) .hire-due-head { margin-bottom: 0; }
+.hire-due-chevron { display: flex; flex: none; color: #52606d; }
+.hire-due-chevron .icon { width: 24px; height: 24px; margin: 0; transition: transform 0.15s; }
+.hire-due:not([open]) .hire-due-chevron .icon { transform: rotate(-90deg); }
 .hire-due-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 64px; height: 64px;
     border-radius: 14px; background: #e3eefb; color: #102a43; }
 .hire-due-icon .icon { width: 36px; height: 36px; margin: 0; }
+.hire-due-icon.pic { width: 80px; height: 80px; background: none; }
+.hire-due-icon.pic img { width: 80px; height: 80px; object-fit: contain; }
+/* The owner's new 3D icons (home style 4, 2026-12-10) are on a WHITE background: blend it into the card
+   (white x card colour = card colour), so no white square shows on the light blue Daily roster card. */
+.hero-pic img, .home-item-mark img, .att-home-icon.pic img, .hire-due-icon.pic img { mix-blend-mode: multiply; }
+/* Folding home cards (owner, 2026-12-10; js/home-fold.js): chevron at the top right, a tap on the title too. */
+.fold-card { position: relative; }
+.hero-tile.fold-card, .att-home.fold-card { padding-right: 68px; }
+.fold-toggle { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent;
+    color: #52606d; cursor: pointer; }
+.fold-toggle:hover, .fold-toggle:focus-visible { background: rgba(255, 255, 255, 0.7); border-color: #c9d8ee; color: #102a43; }
+.fold-toggle .icon { width: 24px; height: 24px; margin: 0; transition: transform 0.15s; }
+.fold-card.folded .fold-toggle .icon { transform: rotate(-90deg); }
+[data-fold-title] { cursor: pointer; }
+/* Folded Daily roster: title + Open roster + Needs attention strip. */
+.hero-tile.folded { grid-template-columns: minmax(0, 1fr) auto; padding-top: 14px; padding-bottom: 14px; }
+.hero-tile.folded .hero-pic, .hero-tile.folded .hero-line, .hero-tile.folded .line-chips { display: none; }
+.hero-tile.folded .hero-body h2 { margin: 0; font-size: 28px; }
+.hero-tile.folded .hero-cta { grid-column: auto; }
+/* Folded Shift attendance: title + pill + button. */
+.att-home.folded { grid-template-columns: minmax(0, 1fr) auto; padding-top: 14px; padding-bottom: 14px; }
+.att-home.folded .att-home-icon, .att-home.folded .att-home-progress-line, .att-home.folded .att-home-bar,
+.att-home.folded .att-home-empty, .att-home.folded .att-home-lists { display: none; }
+.att-home.folded .att-home-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.att-home.folded .att-home-big, .att-home.folded .att-home-text { margin: 0; }
+.att-home.folded .button.att-home-cta { grid-column: auto; }
+
+/* Home call-to-action buttons pop (owner, 2026-12-10): Shift attendance and New-hire follow-ups as big as
+   "Open roster", solid, with an icon and a soft shadow that lifts on hover. Attendance: blue while people
+   are pending, green once everyone is marked (was a white outline). */
+.button.att-home-cta, .button.hire-due-cta { display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+    min-width: 260px; min-height: 56px; padding: 12px 32px; border-radius: 10px; font-size: 20px; font-weight: 800;
+    color: #ffffff; box-shadow: 0 4px 12px rgba(21, 89, 230, 0.32); transition: transform 0.12s, box-shadow 0.12s; }
+.button.att-home-cta .icon, .button.hire-due-cta .icon { width: 24px; height: 24px; margin: 0; stroke-width: 2.2; }
+.button.att-home-cta.todo, .button.hire-due-cta { background: #1559e6; border: 2px solid #1559e6; }
+.button.att-home-cta.done { background: #1e8e3e; border: 2px solid #1e8e3e; box-shadow: 0 4px 12px rgba(30, 142, 62, 0.30); }
+.button.att-home-cta:hover, .button.att-home-cta:focus, .button.hire-due-cta:hover, .button.hire-due-cta:focus {
+    transform: translateY(-2px); color: #ffffff; box-shadow: 0 8px 18px rgba(21, 89, 230, 0.38); }
+.button.att-home-cta.todo:hover, .button.att-home-cta.todo:focus, .button.hire-due-cta:hover, .button.hire-due-cta:focus {
+    background: #0f47c2; border-color: #0f47c2; }
+.button.att-home-cta.done:hover, .button.att-home-cta.done:focus { background: #176f31; border-color: #176f31;
+    box-shadow: 0 8px 18px rgba(30, 142, 62, 0.36); }
+@media (max-width: 1100px) { .button.att-home-cta, .button.hire-due-cta { min-width: 0; font-size: 18px; padding: 10px 22px; } }
+
+/* Part produced video over the roster's layout picture (owner, 2026-12-10; "not too invasive"):
+   a small card in the panel's top right corner, under the zoom bar; shrinks to a chip. */
+.map-panel { position: relative; }
+.part-video { position: absolute; z-index: 6; top: 64px; right: 14px; display: flex; justify-content: flex-end; }
+.part-video-card { width: 300px; margin: 0; overflow: hidden; background: #ffffff; border: 1px solid #d5dce6;
+    border-radius: 12px; box-shadow: 0 6px 18px rgba(13, 31, 69, 0.16); }
+.part-video-card video { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #ffffff; cursor: pointer; }
+.part-video-card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #ffffff; }
+.part-video-card figcaption { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px;
+    border-top: 1px solid #e4e9f0; color: #243b53; font-size: 13px; font-weight: 700; }
+.part-video-card figcaption > .icon { width: 16px; height: 16px; margin: 0; color: #1546a8; }
+.part-video-card figcaption span { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.part-video-min { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+    border: 0; border-radius: 6px; background: transparent; color: #52606d; cursor: pointer; }
+.part-video-min:hover, .part-video-min:focus-visible { background: #eef2f7; color: #102a43; }
+.part-video-min .icon { width: 16px; height: 16px; margin: 0; }
+.part-video-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #c9d8ee;
+    border-radius: 999px; background: #ffffff; color: #1546a8; font-size: 13px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(13, 31, 69, 0.12); }
+.part-video-chip .icon { width: 16px; height: 16px; margin: 0; }
+@media (max-width: 1100px) { .part-video-card { width: 225px; } }
+/* Line page card (ADMIN). */
+.part-video-admin-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 28px; }
+.part-video-preview { flex: none; width: 360px; max-width: 100%; margin: 0; }
+.part-video-empty small { padding: 0 16px; text-align: center; font-size: 13px; }
+.part-video-preview video, .part-video-preview img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #ffffff;
+    border: 1px solid #d5dce6; border-radius: 12px; }
+.part-video-preview figcaption { margin-top: 6px; color: #52606d; font-size: 14px; }
+.part-video-empty { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    width: 360px; max-width: 100%; aspect-ratio: 16 / 10; border: 2px dashed #c9d3df; border-radius: 12px; color: #7b8794; }
+.part-video-empty .icon { width: 40px; height: 40px; margin: 0; }
+.part-video-admin-forms { flex: 1 1 320px; min-width: 0; }
+.part-video-admin-forms .hint { margin-top: 0; }
+
+/* "Shift overview" (owner's picture, 2026-12-10; home style 4, jspf/home-overview.jspf). */
+.ov { margin: 0 0 22px; }
+.ov-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.ov-head h2 { margin: 0; color: #0d1f45; font-size: 36px; font-weight: 800; line-height: 1.15; }
+.ov-shift { margin: 4px 0 0; color: #3e4c59; font-size: 20px; }
+.ov .fold-toggle { position: static; flex: none; }
+.ov.folded .ov-row { display: none; }
+.ov-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 20px; }
+.ov-card { display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; background: #ffffff;
+    border: 1px solid #d5dce6; border-radius: 16px; box-shadow: 0 2px 8px rgba(13, 31, 69, 0.06); min-width: 0; }
+.ov-top { display: flex; align-items: center; gap: 24px; }
+.ov-pic { flex: none; display: flex; align-items: center; padding-right: 24px; border-right: 1px solid #d9e2ec; }
+.ov-pic img { display: block; width: auto; height: 140px; mix-blend-mode: multiply; }
+.ov-titles { min-width: 0; }
+.ov-titles h3 { margin: 0 0 6px; color: #0d1f45; font-size: 30px; font-weight: 800; line-height: 1.15; }
+.ov-sub { margin: 4px 0 0; color: #3e4c59; font-size: 19px; }
+.ov-pill { display: inline-block; margin: 0; padding: 3px 16px; border-radius: 10px; font-size: 22px; font-weight: 800; }
+.ov-att.todo .ov-pill { background: #fdeccb; color: #a86400; }
+.ov-att.done .ov-pill { background: #dcf3e3; color: #1e6b36; }
+.ov-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Owner's picture (2026-12-10): a tinted tile per kind (overdue peach + orange icon, unfilled lavender +
+   purple icon, absent light blue + blue icon); icon on the left, the number and under it the label. */
+.ov-stat { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: center;
+    gap: 2px 8px; padding: 12px 10px; border-radius: 12px; color: #0d1f45; text-decoration: none;
+    transition: filter 0.12s; }
+.ov-stat:hover, .ov-stat:focus { filter: brightness(0.97); text-decoration: none; }
+.ov-stat .icon { grid-row: 1 / span 2; align-self: start; width: 26px; height: 26px; margin: 3px 0 0; }
+.ov-stat strong { color: #0d1f45; font-size: 30px; font-weight: 800; line-height: 1.1; }
+.ov-stat span { grid-column: 2; min-width: 0; color: #1b2533; font-size: 14.5px; line-height: 1.3; }
+/* Both cards: the roster card a little wider, so the three labels fit on one line. */
+@media (min-width: 1101px) { .ov-row.two { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); } }
+.ov-stat.overdue { background: #fdf0dc; }
+.ov-stat.overdue .icon { color: #e07a10; }
+.ov-stat.unfilled { background: #f0ecfb; }
+.ov-stat.unfilled .icon { color: #6d4bd1; }
+.ov-stat.absent { background: #e4effc; }
+.ov-stat.absent .icon { color: #1559e6; }
+.ov-stat.zero strong { color: #7b8794; }
+.ov-stat.zero .icon { opacity: 0.55; }
+.ov-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; flex-wrap: wrap; }
+.ov-note { display: inline-flex; align-items: center; gap: 8px; color: #3e4c59; font-size: 16px; }
+.ov-note .icon { width: 20px; height: 20px; margin: 0; color: #1e8e3e; }
+.button.ov-cta { min-width: 210px; min-height: 52px; justify-content: center; border-radius: 10px; background: #1559e6;
+    border-color: #1559e6; color: #ffffff; font-size: 20px; font-weight: 700; }
+.button.ov-cta:hover, .button.ov-cta:focus { background: #0f47c2; border-color: #0f47c2; color: #ffffff; }
+.ov-bar { height: 14px; border-radius: 999px; background: #dfe5ee; overflow: hidden; }
+.ov-bar > span { display: block; width: 0; height: 100%; border-radius: 999px; background: #1559e6; }
+.ov-att.done .ov-bar > span { background: #1e8e3e; }
+.ov-lists-line { display: flex; align-items: center; gap: 12px; margin: 0; color: #0d1f45; font-size: 18px; font-weight: 700; }
+.ov-tick { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%;
+    background: #dcf3e3; color: #1e8e3e; }
+.ov-tick .icon { width: 20px; height: 20px; margin: 0; stroke-width: 2.6; }
+.ov-lists { position: relative; }
+.ov-list-pending { margin-left: auto; padding-left: 12px; color: #a86400; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.ov-lists > summary { display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; height: 52px; padding: 0 22px; border-radius: 10px;
+    list-style: none; cursor: pointer; font-size: 18px; font-weight: 700; color: #0d1f45; background: #ffffff; border: 1px solid #b8c4d3; }
+.ov-lists > summary::-webkit-details-marker { display: none; }
+.ov-lists > summary .icon { width: 20px; height: 20px; margin: 0; transition: transform 0.15s; }
+.ov-lists[open] > summary .icon { transform: rotate(180deg); }
+.ov-lists-menu { position: absolute; z-index: 20; left: 0; bottom: calc(100% + 6px); min-width: 280px; max-height: 320px; overflow: auto;
+    padding: 8px; background: #ffffff; border: 1px solid #d5dce6; border-radius: 12px; box-shadow: 0 10px 28px rgba(13, 31, 69, 0.18); }
+.ov-list-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: #0d1f45; text-decoration: none; }
+.ov-list-item:hover, .ov-list-item:focus { background: #eef4fc; text-decoration: none; }
+.ov-list-item .icon { width: 18px; height: 18px; margin: 0; color: #d18b0a; }
+.ov-list-item.done .icon { color: #1e8e3e; }
+.ov-list-all { display: block; margin-top: 4px; padding: 8px 10px; border-top: 1px solid #e4e9f0; font-weight: 700; }
+@media (max-width: 1100px) {
+    .ov-row { grid-template-columns: minmax(0, 1fr); }
+    .ov-pic img { height: 100px; }
+    .ov-stats { grid-template-columns: minmax(0, 1fr); }
+}
+/* Follow-ups as one flat table (style 4). */
+.hire-due-table.flat tbody::before { display: none; }
+.hire-due-table.flat td, .hire-due-table.flat td:first-child, .hire-due-table.flat td:last-child { padding: 12px 14px;
+    border-left: 0; border-right: 0; border-radius: 0; border-bottom: 1px solid #e6ebf1; font-size: 18px; }
+.hire-due-table.flat tbody tr:last-child td { border-bottom: 0; }
+.hire-due-table.flat td:first-child { padding-left: 14px; }
+.hire-due-status { display: inline-flex; align-items: center; gap: 8px; padding: 3px 14px; border-radius: 999px; font-weight: 600; }
+.hire-due-status .icon { width: 18px; height: 18px; margin: 0; }
+.hire-due-status.overdue { background: #fdeccb; color: #a35200; }
+.hire-due-status.due { background: #dcf3e3; color: #1e6b36; }
+
+/* Style 4: bluer page so the white tiles pop, with a soft blue shadow (owner, 2026-12-10). Only the
+   home page in style 4 (body:has), every other page keeps its grey-white background. */
+body:has(.home-grid.icons4) { background: #dce7f6; }
+.home-grid.icons4 .ov-card, .home-grid.icons4 .home-group-card, .home-grid.icons4 .hire-due {
+    border-color: #c3d4ec;
+    box-shadow: 0 1px 2px rgba(21, 70, 168, 0.08), 0 6px 18px rgba(21, 70, 168, 0.14); }
+.home-grid.icons4 .ov-stat { box-shadow: 0 1px 2px rgba(13, 31, 69, 0.08), 0 3px 8px rgba(13, 31, 69, 0.08); }
+.home-grid.icons4 .ov-stat.overdue { background: #fde9cc; }
+.home-grid.icons4 .ov-stat.unfilled { background: #e9e3fa; }
+.home-grid.icons4 .ov-stat.absent { background: #d9e8fb; }
+.home-grid.icons4 .home-item { border-radius: 10px; transition: background 0.15s; }
+.home-grid.icons4 .home-item:hover, .home-grid.icons4 .home-item:focus { background: #eaf1fc; }
+/* Home background pictures (owner, 2026-12-10; design/background): fixed behind the page, cover the
+   window, under a light wash so headings and cards stay easy to read; one shown at a time, the next
+   fades in (js/home-background.js). The page content sits above it. */
+.home-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.home-bg-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+    transition: opacity 2s ease-in-out; }
+.home-bg-pic.on { opacity: 1; }
+.home-bg::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(236, 242, 250, 0.62) 0%, rgba(236, 242, 250, 0.45) 45%, rgba(236, 242, 250, 0.55) 100%); }
+body:has(.home-bg) main.page { position: relative; z-index: 1; }
+body:has(.home-bg) .ov-head h2, body:has(.home-bg) .home-group > h2 { text-shadow: 0 0 12px rgba(255, 255, 255, 0.9), 0 0 3px rgba(255, 255, 255, 0.9); }
+/* Factory photos (owner, 2026-12-10: the white cards melted into the light photos): a deeper navy shadow
+   and a faint outline so the cards lift off the picture (the yellow top line was tried and removed);
+   the roster and attendance cards get a clearer white-to-blue gradient, the new-hire follow-ups card a
+   lighter one. Photo backgrounds only (.home-bg-pic). */
+body:has(.home-bg-pic) .home-grid.icons4 .ov-card,
+body:has(.home-bg-pic) .home-grid.icons4 .home-group-card,
+body:has(.home-bg-pic) .home-grid.icons4 .hire-due {
+    border-color: rgba(13, 31, 69, 0.12);
+    box-shadow: 0 2px 4px rgba(13, 31, 69, 0.14), 0 12px 28px rgba(13, 31, 69, 0.28); }
+/* Sky too (owner, 2026-12-10: "apply the same for Sky and Navy"); Navy keeps its own darker shadow. */
+body:has(.home-bg.grad-4) .home-grid.icons4 .ov-card,
+body:has(.home-bg.grad-4) .home-grid.icons4 .home-group-card,
+body:has(.home-bg.grad-4) .home-grid.icons4 .hire-due {
+    border-color: rgba(13, 31, 69, 0.12);
+    box-shadow: 0 2px 4px rgba(13, 31, 69, 0.14), 0 12px 28px rgba(13, 31, 69, 0.28); }
+body:has(.home-bg-pic) .home-grid.icons4 .ov-card,
+body:has(.home-bg.grad-4) .home-grid.icons4 .ov-card,
+body:has(.home-bg.grad-6) .home-grid.icons4 .ov-card {
+    background: linear-gradient(160deg, #ffffff 0%, #e6effc 50%, #cddff6 100%); }
+body:has(.home-bg-pic) .home-grid.icons4 .hire-due,
+body:has(.home-bg.grad-4) .home-grid.icons4 .hire-due,
+body:has(.home-bg.grad-6) .home-grid.icons4 .hire-due,
+body:has(.home-bg-pic) .home-grid.icons4 .home-group-card,
+body:has(.home-bg.grad-4) .home-grid.icons4 .home-group-card,
+body:has(.home-bg.grad-6) .home-grid.icons4 .home-group-card {
+    background: linear-gradient(160deg, #ffffff 0%, #f3f7fd 55%, #e4edf9 100%); }
+/* Gradient backgrounds (owner, 2026-12-10): colours only, no pictures, no wash. Fixed, so the gradient
+   does not scroll with the page. 4 Sky = light blues; 5 Sunrise = a warm orange / golden light at the top
+   (owner, 2026-12-10), through cream, to light blue; 6 Navy = the AJIN navy; 7 Magic hour orange = warm
+   peach to amber to coral; 8 Magic hour purple = violet to plum to a pink glow. On the darker ones (6, 8)
+   the headings outside the cards are white; the cards stay white. The look menu swatches reuse them. */
+.home-bg.grad::after { display: none; }
+.home-bg.grad-4 { background:
+    radial-gradient(1100px 700px at 85% -10%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(160deg, #e8f1fd 0%, #cadcf5 50%, #a8c3ea 100%); }
+.home-bg.grad-5 { background:
+    radial-gradient(1000px 700px at 0% 0%, rgba(255, 160, 50, 0.55) 0%, rgba(255, 160, 50, 0.20) 45%, rgba(255, 160, 50, 0) 75%),
+    radial-gradient(900px 600px at 100% 0%, rgba(251, 199, 7, 0.55) 0%, rgba(251, 199, 7, 0) 65%),
+    radial-gradient(700px 500px at 0% 100%, rgba(168, 195, 234, 0.55) 0%, rgba(168, 195, 234, 0) 70%),
+    linear-gradient(160deg, #ffd27a 0%, #ffe3a0 30%, #fff0cf 60%, #e3e9f3 85%, #d4e2f5 100%); }
+.home-bg.grad-6 { background:
+    radial-gradient(1000px 700px at 90% 0%, rgba(70, 120, 210, 0.55) 0%, rgba(70, 120, 210, 0) 65%),
+    linear-gradient(160deg, #1d4e89 0%, #12305f 55%, #0b1f42 100%); }
+.home-bg.grad-7 { background:
+    radial-gradient(1000px 650px at 90% 0%, rgba(255, 236, 160, 0.85) 0%, rgba(255, 236, 160, 0) 60%),
+    linear-gradient(165deg, #ffe2b8 0%, #ffbf7a 35%, #f9965a 68%, #e0675e 100%); }
+.home-bg.grad-8 { background:
+    radial-gradient(1000px 650px at 95% 100%, rgba(255, 150, 140, 0.7) 0%, rgba(255, 150, 140, 0) 60%),
+    linear-gradient(160deg, #3b2a7d 0%, #5b3a9e 38%, #8a4fae 70%, #c46aa8 100%); }
+.look-swatch.sw-1 { background: #c9d2dd url("../img/bg/style1/factory-2.jpg") center / cover; }
+/* Swatches: each gradient squeezed into a small circle (the page versions are sized for a whole screen). */
+.look-swatch.sw-4 { background: linear-gradient(135deg, #f4f8fe 0%, #cadcf5 50%, #8fb1e3 100%); }
+.look-swatch.sw-5 { background: linear-gradient(135deg, #ffb347 0%, #ffd27a 45%, #fff0cf 100%); }
+.look-swatch.sw-6 { background: linear-gradient(135deg, #3a6fb8 0%, #1d4e89 45%, #0b1f42 100%); }
+.look-swatch.sw-7 { background: linear-gradient(135deg, #ffe2b8 0%, #ffbf7a 35%, #f9965a 68%, #e0675e 100%); }
+.look-swatch.sw-8 { background: linear-gradient(135deg, #3b2a7d 0%, #5b3a9e 38%, #8a4fae 70%, #e08aa6 100%); }
+
+/* 9 Sky glass (owner, 2026-12-10: "the Sky variant, liquid glass UI"). The backdrop = Sky's light blues
+   with soft pools of coloured light (cyan, white and sky blue only; no purple, no golden, owner) that drift very
+   slowly (::before, 60 s, off with "reduce motion"), so there is something for the glass to bend. The cards
+   = frosted glass: see-through white, blurred and colour-boosted behind (backdrop-filter), a bright 1 px
+   rim, a light top edge and a diagonal sheen, a soft blue shadow. Text stays dark navy for reading. */
+.home-bg.grad-9 { background: linear-gradient(160deg, #6fb4f0 0%, #3f8ee3 45%, #2466c4 100%); }
+/* Sharp backdrop (owner, 2026-12-10: "background sharper, tiles blurrier"): glass only reads as glass when
+   something crisp sits behind it. So the backdrop = glossy sky-blue and cyan spheres with HARD edges (a
+   radial gradient that stops at 99 % -> 100 %), lit from the top left; the cards blur them into soft colour.
+   Softer blue, no purple, no golden (owner). */
+.home-bg.grad-9::before { content: ""; position: absolute; inset: -6%;
+    background:
+        radial-gradient(circle 210px at 14% 20%, #c9ecff 0%, #5fc4f5 38%, #1f8fe0 82%, #1478cf 99%, rgba(20, 120, 207, 0) 100%),
+        radial-gradient(circle 150px at 88% 14%, #ffffff 0%, #a8e6fb 45%, #39b8ea 99%, rgba(57, 184, 234, 0) 100%),
+        radial-gradient(circle 260px at 78% 78%, #b8e0ff 0%, #4fa6f0 40%, #1d63c9 85%, #15509f 99%, rgba(21, 80, 159, 0) 100%),
+        radial-gradient(circle 120px at 46% 52%, #e2f8ff 0%, #6fd6f2 50%, #12a8dc 99%, rgba(18, 168, 220, 0) 100%),
+        radial-gradient(circle 170px at 30% 92%, #cdeeff 0%, #62bdf4 45%, #1e7fd8 99%, rgba(30, 127, 216, 0) 100%),
+        radial-gradient(circle 80px at 62% 12%, #ffffff 0%, #9fdcfb 55%, #3aa3ea 99%, rgba(58, 163, 234, 0) 100%),
+        radial-gradient(circle 95px at 96% 52%, #d8f4ff 0%, #5ccbf0 50%, #0f9ad6 99%, rgba(15, 154, 214, 0) 100%);
+    animation: sky-glass-drift 60s ease-in-out infinite alternate; }
+@keyframes sky-glass-drift {
+    0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+    50% { transform: translate(3%, -2%) rotate(4deg) scale(1.05); }
+    100% { transform: translate(-3%, 2%) rotate(-3deg) scale(1.02); }
+}
+.look-swatch.sw-9 { background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 45%),
+    linear-gradient(135deg, #a9dcfb 0%, #cfe0f5 55%, #9fc3ee 100%); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-head h2, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-group > h2 { color: #0d1f45; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-group-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due {
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0.14) 42%, rgba(255, 255, 255, 0.06) 58%, rgba(255, 255, 255, 0.26) 100%),
+        rgba(255, 255, 255, 0.30);
+    -webkit-backdrop-filter: blur(20px) saturate(160%) brightness(1.02); backdrop-filter: blur(20px) saturate(160%) brightness(1.02);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 30px rgba(31, 74, 160, 0.18), 0 2px 6px rgba(31, 74, 160, 0.10); }
+/* Inside the glass: the stat tiles become tinted glass too, rows a faint white, dividers white. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat {
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 12px rgba(31, 74, 160, 0.10); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue { background: rgba(253, 225, 185, 0.62); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(228, 218, 252, 0.62); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.absent { background: rgba(210, 228, 252, 0.62); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:hover,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:focus { background: rgba(255, 255, 255, 0.45); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-table td { background: rgba(255, 255, 255, 0.40); }
+/* Picture list on Sky glass: the pictures come from /img/home/glass/ (white background cut away, owner
+   2026-12-10: "keep the background removed"), so no blending; a soft shadow makes them float on the glass. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item-mark img, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-pic img,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-icon.pic img {
+    mix-blend-mode: normal; filter: drop-shadow(0 6px 10px rgba(31, 74, 160, 0.22)); }
+/* Simple icons on Sky glass = iOS-style app icons (owner, 2026-12-10): each line icon sits on a rounded
+   square tile with a colour gradient, the symbol in white, a glossy top half and a bright white rim. The
+   tile is the icon itself (background + padding on the svg), coloured by data-icon (icon.tag). No purple. */
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .home-item-mark .icon,
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon,
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .hire-due-icon.line .icon {
+    --tile: linear-gradient(180deg, #4aa3ff 0%, #0a6cf0 100%);
+    box-sizing: border-box; width: 64px; height: 64px; padding: 14px; border-radius: 22.5%;
+    color: #ffffff; stroke-width: 2;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.10) 48%, rgba(255, 255, 255, 0) 52%), var(--tile);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+        0 1px 2px rgba(13, 31, 69, 0.18), 0 6px 14px rgba(13, 31, 69, 0.20); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon { width: 120px; height: 120px; padding: 26px; stroke-width: 1.8; }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .hire-due-icon.line .icon { width: 110px; height: 110px; padding: 24px; stroke-width: 1.8; }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="award"] { --tile: linear-gradient(180deg, #ffb340 0%, #ff8000 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="clipboard-check"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="user-check"] { --tile: linear-gradient(180deg, #5fe07a 0%, #1fa547 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="layout-grid"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="team-clock"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="upload"] { --tile: linear-gradient(180deg, #4aa3ff 0%, #0a6cf0 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="shield-check"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="user-plus"] { --tile: linear-gradient(180deg, #4fd8e0 0%, #0fa0b4 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="graduation-cap"] { --tile: linear-gradient(180deg, #ffd84a 0%, #f2b200 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="users"] { --tile: linear-gradient(180deg, #7fd4ff 0%, #1c96e0 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="chart-column"] { --tile: linear-gradient(180deg, #ff8a7a 0%, #ec3a2c 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="map-pin"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="calendar-clock"] { --tile: linear-gradient(180deg, #ff6a5e 0%, #d92a20 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="calendar-check"] { --tile: linear-gradient(180deg, #4ee39a 0%, #12a66a 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="factory"] { --tile: linear-gradient(180deg, #a5aab3 0%, #5f646d 100%); }
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="file-warning"] { --tile: linear-gradient(180deg, #ffc24a 0%, #ff8a00 100%); }
+/* Glossy edges (owner, 2026-12-10): the rim is a GRADIENT ring (::after, masked to a 1.5 px border):
+   bright white at the top-left corner where the light comes from, fading to almost nothing along the
+   sides, catching light again at the bottom-right, like the edge of a glass pane. Plus an inner top
+   highlight and a soft glow in the lit corner. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-group-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due {
+    position: relative; border: 1.5px solid rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 22px 22px 44px -30px rgba(255, 255, 255, 0.9),
+        inset -1px -1px 0 rgba(255, 255, 255, 0.25),
+        0 14px 36px rgba(31, 74, 160, 0.20), 0 2px 6px rgba(31, 74, 160, 0.10); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-card::after,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-group-card::after,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due::after {
+    content: ""; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: linear-gradient(135deg, #ffffff 0%, rgba(255, 255, 255, 0.85) 12%, rgba(255, 255, 255, 0.15) 35%,
+        rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0.55) 88%, #ffffff 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-look-btn, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-look-panel {
+    background: rgba(255, 255, 255, 0.55); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
+    border-color: rgba(255, 255, 255, 0.8); }
+body:has(.home-bg.grad) .ov-head h2, body:has(.home-bg.grad) .home-group > h2 { text-shadow: none; }
+body:has(.home-bg.grad-6) .ov-head h2, body:has(.home-bg.grad-6) .home-group > h2, body:has(.home-bg.grad-6) .ov-head .fold-toggle,
+body:has(.home-bg.grad-8) .ov-head h2, body:has(.home-bg.grad-8) .home-group > h2, body:has(.home-bg.grad-8) .ov-head .fold-toggle { color: #ffffff; }
+body:has(.home-bg.grad-7) .ov-head h2, body:has(.home-bg.grad-7) .home-group > h2 { color: #3a1a0c; }
+body:has(.home-bg.grad-8) .home-grid.icons4 .ov-card, body:has(.home-bg.grad-8) .home-grid.icons4 .home-group-card,
+body:has(.home-bg.grad-8) .home-grid.icons4 .hire-due { border-color: rgba(255, 255, 255, 0.35); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+body:has(.home-bg.grad-7) .home-grid.icons4 .ov-card, body:has(.home-bg.grad-7) .home-grid.icons4 .home-group-card,
+body:has(.home-bg.grad-7) .home-grid.icons4 .hire-due { border-color: #ffd7b0; box-shadow: 0 8px 22px rgba(150, 60, 20, 0.22); }
+
+/* Look menu (owner, 2026-12-10: "a hovering menu in the lower right"): round palette button floating in
+   the lower right of the home page; the panel opens above it on hover (mouse) or tap (.open, tablets). */
+.home-look { position: fixed; right: 22px; bottom: 22px; z-index: 30; }
+.home-look-btn { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0;
+    border: 1px solid #c3d4ec; border-radius: 50%; background: #ffffff; color: #1546a8; cursor: pointer;
+    box-shadow: 0 2px 4px rgba(13, 31, 69, 0.12), 0 8px 22px rgba(13, 31, 69, 0.22); transition: transform 0.15s; }
+.home-look-btn .icon { width: 26px; height: 26px; margin: 0; }
+.home-look-btn:hover, .home-look.open .home-look-btn { transform: scale(1.06); }
+.home-look-panel { display: none; position: absolute; right: 0; bottom: 100%; width: 280px; margin-bottom: 12px;
+    padding: 14px 16px 16px; background: #ffffff; border: 1px solid #d9e2ec; border-radius: 16px;
+    box-shadow: 0 4px 10px rgba(13, 31, 69, 0.12), 0 16px 40px rgba(13, 31, 69, 0.22); }
+/* Invisible bridge so the mouse can travel from the button up to the panel without closing it. */
+.home-look-panel::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; }
+.home-look.open .home-look-panel { display: block; }
+@media (hover: hover) { .home-look:hover .home-look-panel { display: block; } }
+.home-look-head { margin: 0 0 8px; color: #52606d; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.home-look-head + div { margin-bottom: 14px; }
+.home-look-bgs { margin-bottom: 0 !important; }
+.home-look-styles { display: flex; gap: 6px; padding: 3px; background: #eef3fa; border-radius: 999px; }
+.home-look-opt { flex: 1; padding: 7px 10px; border-radius: 999px; color: #3e4c59; font-size: 14px; text-align: center; text-decoration: none; }
+.home-look-opt:hover { background: #dce7f6; }
+.home-look-opt.current { background: #1546a8; color: #ffffff; font-weight: 700; }
+.home-look-bgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.home-look-bg { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #e4e9f0; border-radius: 10px;
+    color: #3e4c59; font-size: 13px; line-height: 1.2; text-decoration: none; }
+.home-look-bg:hover { background: #f3f7fc; border-color: #c3d4ec; }
+.home-look-bg.current { border: 2px solid #1546a8; padding: 5px 7px; color: #0d1f45; font-weight: 700; }
+.look-swatch { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(13, 31, 69, 0.15);
+}
+@media print { .home-look { display: none; } }
+/* The look menu is on every page (owner, 2026-12-11): js/home-look.js lifts it above a bar along the
+   bottom of the window (roster "Add all" / "Confirm roster", the layout drawing bar). */
+@media (prefers-reduced-motion: reduce) { .home-bg-pic { transition: none; } .home-bg.grad-9::before { animation: none; } }
+
+/* Shift overview cards, redrawn from the owner's second pictures (2026-12-10): white-to-light-blue card
+   with a soft blue shadow, no divider after the picture, a big blue double chevron at the top right (the
+   link), no buttons at the bottom; the stat tiles keep their colours and get a shadow, icon + number on
+   one row and the label under them. */
+.home-grid.icons4 .ov-card { position: relative; gap: 18px; padding: 22px 24px 24px; border: 1px solid #ffffff;
+    border-radius: 22px; background: linear-gradient(160deg, #ffffff 0%, #f5f9fe 55%, #ebf2fc 100%);
+    box-shadow: 0 2px 4px rgba(21, 70, 168, 0.06), 0 12px 28px rgba(21, 70, 168, 0.15); }
+.home-grid.icons4 .ov-pic { padding-right: 0; border-right: 0; }
+.home-grid.icons4 .ov-top { align-items: center; gap: 22px; }
+.ov-titles { flex: 1 1 auto; }
+.ov-titles h3 a { color: inherit; text-decoration: none; }
+.ov-titles h3 a:hover, .ov-titles h3 a:focus { text-decoration: underline; }
+.ov-go { align-self: flex-start; flex: none; display: flex; color: #1559e6; border-radius: 12px; }
+.ov-go:hover, .ov-go:focus { color: #0f47c2; background: rgba(21, 89, 230, 0.08); }
+.ov-go .icon { width: 58px; height: 58px; margin: 0; stroke-width: 3; }
+.ov-marked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.ov-marked .ov-pill { font-size: 20px; padding: 4px 18px; border-radius: 12px; }
+.home-grid.icons4 .ov-stats { gap: 14px; }
+.home-grid.icons4 .ov-stat { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 12px;
+    padding: 14px 16px; border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(13, 31, 69, 0.08), 0 5px 14px rgba(13, 31, 69, 0.11); }
+.home-grid.icons4 .ov-stat .icon { grid-row: 1; align-self: center; width: 28px; height: 28px; margin: 0; }
+.home-grid.icons4 .ov-stat strong { grid-row: 1; grid-column: 2; font-size: 30px; }
+.home-grid.icons4 .ov-stat span { grid-row: 2; grid-column: 1 / -1; font-size: 17px; }
+.home-grid.icons4 .ov-stat:hover, .home-grid.icons4 .ov-stat:focus { filter: none; transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(13, 31, 69, 0.10), 0 8px 18px rgba(13, 31, 69, 0.14); }
+.home-grid.icons4 .ov-bar { height: 16px; background: #dfe6ef; }
+.ov-lists > summary.ov-lists-line { display: inline-flex; height: auto; padding: 0; border: 0; background: none;
+    font-size: 19px; border-radius: 0; }
+.ov-lists > summary.ov-lists-line:hover { text-decoration: underline; }
+.ov-lists[open] > summary.ov-lists-line .icon { transform: none; }
+.ov-lists > summary.ov-lists-line .ov-tick { width: 40px; height: 40px; }
+@media (max-width: 1100px) {
+    .ov-go .icon { width: 44px; height: 44px; }
+}
+
+/* Style 4: bigger icons (owner, 2026-12-10, after trimming their white padding). */
+.home-grid.icons4 .home-item { min-height: 96px; padding: 10px 4px; gap: 20px; }
+.home-grid.icons4 .home-item-mark { width: 104px; padding-right: 20px; }
+.home-grid.icons4 .home-item-mark img { width: 104px; height: 84px; }
+.home-grid.icons4 .hero-pic img { height: 200px; }
+/* Shift attendance and New-hire follow-ups pictures pop (owner, 2026-12-10): bigger, on a light blue
+   rounded tile like the Daily roster card. The pictures have an OPAQUE white background, so no shadow
+   (it would outline the rectangle); multiply (above) turns their white into the tile's blue. */
+/* Replaced the same day by the "Shift overview" picture: plain picture + a divider line, no tile. */
+.home-grid.icons4 .hire-due-icon.pic { width: auto; height: auto; padding-right: 24px; border-right: 1px solid #d9e2ec;
+    border-radius: 0; background: none; }
+.home-grid.icons4 .hire-due-icon.pic img { width: auto; height: 140px; }  /* same height as the Daily roster picture (owner, 2026-12-10) */
+@media (max-width: 1100px) {
+    .home-grid.icons4 .home-item-mark, .home-grid.icons4 .home-item-mark img { width: 80px; }
+    .home-grid.icons4 .home-item-mark img { height: 66px; }
+    .home-grid.icons4 .hero-pic img { height: 140px; }
+    .home-grid.icons4 .att-home-icon.pic img { height: 110px; }
+    .home-grid.icons4 .hire-due-icon.pic { width: auto; height: auto; }
+    .home-grid.icons4 .hire-due-icon.pic img { width: auto; height: 100px; }
+}
+/* Simple icons style (owner, 2026-12-10): the Picture list layout, with line icons in the pictures'
+   places, sized to fill the same room (thin navy lines). */
+.home-grid.simple .home-item-mark .icon { width: 52px; height: 52px; stroke-width: 1.5; color: #1d3f75; }
+.ov-pic.ov-icon { width: auto; height: 140px; justify-content: center; color: #1d3f75; }
+.ov-pic.ov-icon .icon { width: 120px; height: 120px; margin: 0; stroke-width: 1.2; }
+.home-grid.simple .hire-due-icon.line { width: 150px; height: 140px; padding-right: 24px; border-right: 1px solid #d9e2ec;
+    border-radius: 0; background: none; color: #1d3f75; }
+.home-grid.simple .hire-due-icon.line .icon { width: 110px; height: 110px; stroke-width: 1.2; }
+@media (max-width: 1100px) {
+    .home-grid.simple .home-item-mark .icon { width: 42px; height: 42px; }
+    .ov-pic.ov-icon { width: auto; height: 100px; }
+    .ov-pic.ov-icon .icon { width: 86px; height: 86px; }
+    .home-grid.simple .hire-due-icon.line { width: 110px; height: 100px; }
+    .home-grid.simple .hire-due-icon.line .icon { width: 80px; height: 80px; }
+}
 .hire-due-titles { flex: 1 1 auto; min-width: 0; }
 .hire-due-titles h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; color: #0d1f45; font-size: 26px; font-weight: 800; }
 .hire-due-pill { display: inline-block; padding: 3px 14px; border-radius: 999px; background: #e4e9f0; color: #102a43; font-size: 16px; font-weight: 700; }
@@ -3661,3 +4186,553 @@ td.right { text-align: right; }
 /* Bulk "Starting now" preview on the roster list. */
 .bulk-preview h3 { margin: 12px 0 4px; font-size: 1rem; }
 .bulk-preview ul { margin: 0 0 6px; padding-left: 20px; }
+/* Sky glass, WHITE TEXT (owner, 2026-12-10: "something bold: white text", the font of iOS). The font is
+   Apple's San Francisco through the system-font names (-apple-system): iPads and Macs show real SF Pro;
+   Apple's licence does not allow serving the font file, so Windows PCs show Segoe UI Variable / Segoe UI.
+   For white text to read, the sky behind is a deeper blue and the glass is tinted, not milky; titles are
+   iOS bold (700), secondary text white at 80 %, a faint shadow under the text. Pills, bars and tiles take
+   iOS system colours (green #34c759, orange #ff9f0a). Drop-down menus stay white with navy text. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) main.page {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue",
+        "Segoe UI Variable Display", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-group-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due {
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 40%, rgba(255, 255, 255, 0.02) 60%, rgba(255, 255, 255, 0.14) 100%),
+        rgba(18, 62, 140, 0.16);
+    color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-head h2, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-group > h2,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-titles h3, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-titles h3,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item-text strong,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-lists-line, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-lists > summary.ov-lists-line,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat strong, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat span,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-name a, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-table td,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-table thead th, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-what {
+    color: #ffffff; text-shadow: 0 1px 2px rgba(6, 30, 80, 0.30); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-head h2 { font-weight: 700; letter-spacing: -0.02em; text-shadow: 0 1px 3px rgba(6, 30, 80, 0.35); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-group > h2 { font-weight: 700; letter-spacing: -0.01em; text-shadow: 0 1px 3px rgba(6, 30, 80, 0.35); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-titles h3, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-titles h3 { font-weight: 700; letter-spacing: -0.015em; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item-text strong { font-weight: 600; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-sub, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-note, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item-text span,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-text { color: rgba(255, 255, 255, 0.82); text-shadow: 0 1px 2px rgba(6, 30, 80, 0.25); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-go, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-head .fold-toggle,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-chevron, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item > .icon { color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-go:hover, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-go:focus { color: #ffffff; background: rgba(255, 255, 255, 0.16); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-go .icon { filter: drop-shadow(0 2px 4px rgba(6, 30, 80, 0.30)); }
+/* Dividers and hover in white. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item { border-bottom-color: rgba(255, 255, 255, 0.22); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-item-mark, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due-icon.pic,
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .hire-due-icon.line { border-right-color: rgba(255, 255, 255, 0.28); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:hover,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:focus { background: rgba(255, 255, 255, 0.12); }
+/* Stat tiles: clear glass with a hint of their colour; icons in light iOS tints. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat { border-color: rgba(255, 255, 255, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 12px rgba(6, 30, 80, 0.14); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue { background: rgba(255, 159, 10, 0.22); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(175, 150, 255, 0.22); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.absent { background: rgba(255, 255, 255, 0.16); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.overdue .icon { color: #ffd08a; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.unfilled .icon { color: #ddd2ff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.absent .icon { color: #cfe6ff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.zero strong { color: rgba(255, 255, 255, 0.62); }
+/* Pills, bar, tick: iOS system colours with white text. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-att.done .ov-pill, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-status.due { background: #34c759; color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-att.todo .ov-pill, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-status.overdue { background: #ff9f0a; color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-pill { background: rgba(255, 255, 255, 0.24); color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-bar { background: rgba(255, 255, 255, 0.28); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-bar > span { background: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-att.done .ov-bar > span { background: #34c759; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-tick { background: #34c759; color: #ffffff; }
+/* New-hire table: glass rows, white lines; the Write button = a white glass pill. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-table thead th { border-bottom-color: rgba(255, 255, 255, 0.35); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-table td { background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.22); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-act .button { background: rgba(255, 255, 255, 0.20); color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.65); border-radius: 999px; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-act .button:hover, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .hire-due-act .button:focus {
+    background: rgba(255, 255, 255, 0.32); color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-lists-menu, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-list-item { text-shadow: none; }/* On the deep blue sky the blue app tiles vanished: those become WHITE tiles with a blue symbol (like the
+   iOS Files / Weather icons); the stat tiles are all clear glass, their icon tint tells them apart. */
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="team-clock"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="user-check"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="layout-grid"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="upload"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="users"] {
+    --tile: linear-gradient(180deg, #ffffff 0%, #e3eefb 100%); color: #0a6cf0; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue,
+body:has(.home-bg.grad-9) .home-grid.icons4 .ov-stat.unfilled { background: rgba(255, 255, 255, 0.16); }body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon[data-icon="team-clock"],
+body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon[data-icon="user-check"] {
+    --tile: linear-gradient(180deg, #ffffff 0%, #e3eefb 100%); color: #0a6cf0; }/* Static picture behind Sky glass (owner, 2026-12-10: the moving bubbles may make people dizzy on the floor;
+   trying the owner's "Liquid blue" picture, design/background/). No animation. */
+.home-bg.grad-9 { background: linear-gradient(160deg, #6fb4f0 0%, #3f8ee3 45%, #2466c4 100%); }
+.home-bg.grad-9::before { content: none; animation: none; }/* On the lighter picture: a little more blue in the glass and a stronger shadow under headings outside the
+   cards, so the white text keeps its contrast. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-group-card,
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due {
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.08) 100%),
+        rgba(20, 70, 160, 0.10); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-head h2, body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-group > h2 {
+    text-shadow: 0 1px 2px rgba(6, 30, 80, 0.45), 0 2px 12px rgba(6, 30, 80, 0.35); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-head .fold-toggle { filter: drop-shadow(0 1px 2px rgba(6, 30, 80, 0.5)); }
+/* Navy glass (owner, 2026-12-10): Navy takes Sky glass's glass cards, white text and iOS font (the shared
+   rules above name both, :is(.grad-6, .grad-9)) but keeps its own line icons, drawn WHITE (no app tiles). */
+body:has(.home-bg.grad-6) .home-grid.simple .home-item-mark,
+body:has(.home-bg.grad-6) .home-grid.simple .ov-pic.ov-icon,
+body:has(.home-bg.grad-6) .home-grid.simple .hire-due-icon.line { color: #ffffff; }
+body:has(.home-bg.grad-6) .home-grid.simple .home-item-mark .icon,
+body:has(.home-bg.grad-6) .home-grid.simple .ov-pic.ov-icon .icon,
+body:has(.home-bg.grad-6) .home-grid.simple .hire-due-icon.line .icon { color: #ffffff; filter: drop-shadow(0 1px 2px rgba(0, 10, 40, 0.45)); }/* Factory photos in liquid glass (owner, 2026-12-10: "curious"): the photo background takes the Sky glass
+   cards, white text, iOS font and app tiles (the shared rules name .photos); its light wash becomes a faint
+   dark navy one so the white text reads. */
+.home-bg.photos::after { background: linear-gradient(180deg, rgba(8, 28, 70, 0.30) 0%, rgba(8, 28, 70, 0.18) 45%, rgba(8, 28, 70, 0.30) 100%); }
+/* Sky glass LAVA LAMP (owner, 2026-12-10: "go back to the bouncing balls, slower and more like a lava lamp";
+   replaces the Liquid Blue picture). Seven glossy sky-blue / cyan spheres (spans in home.jsp), each on its
+   own slow path (45-80 s, there and back), rising and sinking and gently squashing like warm wax. Moved with
+   transform only (smooth on tablets); stopped with "reduce motion". */
+.home-bg.grad-9 .lava { position: absolute; border-radius: 50%; will-change: transform;
+    animation: lava-a 60s ease-in-out infinite alternate; }
+.home-bg.grad-9 .l1 { width: 420px; height: 420px; left: 2%; top: 4%;
+    background: radial-gradient(circle at 34% 30%, #c9ecff 0%, #5fc4f5 38%, #1f8fe0 82%, #1478cf 100%); animation-name: lava-a; animation-duration: 64s; }
+.home-bg.grad-9 .l2 { width: 300px; height: 300px; left: 80%; top: -4%;
+    background: radial-gradient(circle at 34% 30%, #ffffff 0%, #a8e6fb 45%, #39b8ea 100%); animation-name: lava-b; animation-duration: 52s; }
+.home-bg.grad-9 .l3 { width: 520px; height: 520px; left: 62%; top: 58%;
+    background: radial-gradient(circle at 34% 30%, #b8e0ff 0%, #4fa6f0 40%, #1d63c9 85%, #15509f 100%); animation-name: lava-c; animation-duration: 80s; }
+.home-bg.grad-9 .l4 { width: 240px; height: 240px; left: 40%; top: 42%;
+    background: radial-gradient(circle at 34% 30%, #e2f8ff 0%, #6fd6f2 50%, #12a8dc 100%); animation-name: lava-d; animation-duration: 46s; }
+.home-bg.grad-9 .l5 { width: 340px; height: 340px; left: 18%; top: 78%;
+    background: radial-gradient(circle at 34% 30%, #cdeeff 0%, #62bdf4 45%, #1e7fd8 100%); animation-name: lava-b; animation-duration: 70s; animation-delay: -20s; }
+.home-bg.grad-9 .l6 { width: 160px; height: 160px; left: 56%; top: 2%;
+    background: radial-gradient(circle at 34% 30%, #ffffff 0%, #9fdcfb 55%, #3aa3ea 100%); animation-name: lava-c; animation-duration: 58s; animation-delay: -30s; }
+.home-bg.grad-9 .l7 { width: 190px; height: 190px; left: 92%; top: 44%;
+    background: radial-gradient(circle at 34% 30%, #d8f4ff 0%, #5ccbf0 50%, #0f9ad6 100%); animation-name: lava-d; animation-duration: 66s; animation-delay: -12s; }
+@keyframes lava-a {
+    0%   { transform: translate(0, 0) scale(1, 1); }
+    25%  { transform: translate(40px, 120px) scale(0.94, 1.07); }
+    50%  { transform: translate(-20px, 260px) scale(1.06, 0.95); }
+    75%  { transform: translate(30px, 160px) scale(0.97, 1.04); }
+    100% { transform: translate(10px, 40px) scale(1.03, 0.98); }
+}
+@keyframes lava-b {
+    0%   { transform: translate(0, 0) scale(1, 1); }
+    30%  { transform: translate(-60px, 180px) scale(1.07, 0.94); }
+    60%  { transform: translate(-20px, 340px) scale(0.95, 1.06); }
+    100% { transform: translate(-80px, 120px) scale(1.02, 0.98); }
+}
+@keyframes lava-c {
+    0%   { transform: translate(0, 0) scale(1, 1); }
+    35%  { transform: translate(-80px, -180px) scale(0.95, 1.06); }
+    70%  { transform: translate(-30px, -320px) scale(1.05, 0.96); }
+    100% { transform: translate(-100px, -140px) scale(0.98, 1.03); }
+}
+@keyframes lava-d {
+    0%   { transform: translate(0, 0) scale(1, 1); }
+    40%  { transform: translate(90px, -200px) scale(1.08, 0.93); }
+    70%  { transform: translate(40px, -100px) scale(0.94, 1.07); }
+    100% { transform: translate(-60px, -260px) scale(1.02, 0.99); }
+}
+@media (prefers-reduced-motion: reduce) { .home-bg.grad-9 .lava { animation: none; } }
+/* Magic hour pictures (owner, 2026-12-10, trial): orange = the owner's "sunrise" picture (warm glass ribbons on
+   blue; only 625 px, soft when stretched), purple = the owner's "pink" picture (pastel pink / lilac). The
+   gradients above stay as the colour under the picture. Pink is light, so its headings turn dark plum. */
+.home-bg.grad-7 { background: #8fb6d6 url("../img/bg/magic/golden-hour.jpg") center / cover no-repeat; }
+.home-bg.grad-8 { background: #ead8f0 url("../img/bg/magic/pink.jpg") center / cover no-repeat; }
+body:has(.home-bg.grad-7) .ov-head h2, body:has(.home-bg.grad-7) .home-group > h2 {
+    color: #ffffff; text-shadow: 0 1px 2px rgba(60, 25, 5, 0.45), 0 2px 12px rgba(60, 25, 5, 0.35); }
+body:has(.home-bg.grad-7) .ov-head .fold-toggle { color: #ffffff; }
+body:has(.home-bg.grad-8) .ov-head h2, body:has(.home-bg.grad-8) .home-group > h2,
+body:has(.home-bg.grad-8) .ov-head .fold-toggle { color: #3d1f52; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+body:has(.home-bg.grad-8) .home-grid.icons4 .ov-card, body:has(.home-bg.grad-8) .home-grid.icons4 .home-group-card,
+body:has(.home-bg.grad-8) .home-grid.icons4 .hire-due { border-color: rgba(255, 255, 255, 0.9); box-shadow: 0 10px 28px rgba(110, 50, 130, 0.20); }
+.look-swatch.sw-7 { background: #8fb6d6 url("../img/bg/magic/golden-hour.jpg") center / cover; }
+.look-swatch.sw-8 { background: #ead8f0 url("../img/bg/magic/pink.jpg") 70% center / cover; }
+/* Magic hour glass (owner, 2026-12-10: "a little see through and a little glossy"): the white cards become
+   frosted white glass (about 70 % white, blurred behind) with the gradient glossy rim and a soft top highlight;
+   dark text stays. The 3D pictures use the cut-out copies (img/home/glass/, homePicDir). */
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-card,
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .home-group-card,
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .hire-due {
+    position: relative;
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.66) 45%, rgba(255, 255, 255, 0.60) 60%, rgba(255, 255, 255, 0.74) 100%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 18px 18px 36px -26px rgba(255, 255, 255, 0.95),
+        0 12px 30px rgba(80, 40, 60, 0.18), 0 2px 6px rgba(80, 40, 60, 0.08); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-card::after,
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .home-group-card::after,
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .hire-due::after {
+    content: ""; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: linear-gradient(135deg, #ffffff 0%, rgba(255, 255, 255, 0.85) 12%, rgba(255, 255, 255, 0.2) 35%,
+        rgba(255, 255, 255, 0.08) 60%, rgba(255, 255, 255, 0.6) 88%, #ffffff 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat { border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px rgba(80, 40, 60, 0.10); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.overdue { background: rgba(253, 225, 185, 0.75); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(228, 218, 252, 0.75); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.absent { background: rgba(210, 228, 252, 0.75); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .hire-due-table td { background: rgba(255, 255, 255, 0.55); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-item-mark img, body:has(.home-bg:is(.grad-7, .grad-8)) .ov-pic img, body:has(.home-bg:is(.grad-7, .grad-8)) .hire-due-icon.pic img {
+    mix-blend-mode: normal; filter: drop-shadow(0 6px 10px rgba(80, 40, 60, 0.20)); }
+/* Navy picture (owner, 2026-12-10, trial): the owner's "Midnight navy glass waves" (design/background/,
+   1672x941) -> img/bg/navy/sparks.jpg; the Navy gradient stays as the colour under it. */
+.home-bg.grad-6 { background: #0b1f52 url("../img/bg/navy/sparks.jpg") center / cover no-repeat; }
+.look-swatch.sw-6 { background: #0b1f52 url("../img/bg/navy/sparks.jpg") 75% center / cover; }
+/* Page motif (owner, 2026-12-10: after choosing a home background, "a little motif at the top and/or the
+   sides of the other pages, not too much"). A band 170 px high across the top of the document (behind the
+   page, scrolls away with it), strongest in the top-right corner: it fades downwards and towards the left,
+   where page titles sit, so text stays readable. One class per background (.m-N = employee.home_background).
+   Not on the home page, not printed. */
+.page-motif { position: absolute; top: 0; left: 0; right: 0; height: 170px; z-index: -1; pointer-events: none;
+    opacity: 0.6; background-size: cover; background-position: right top; background-repeat: no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%),
+        linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0.15) 100%);
+    -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.55) 45%, transparent 100%),
+        linear-gradient(to left, #000 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0.15) 100%);
+    mask-composite: intersect; }
+.page-motif.m-1 { background-image: url("../img/bg/style1/factory-2.jpg"); background-position: center 40%; opacity: 0.5; }
+.page-motif.m-4 { background:
+    radial-gradient(900px 300px at 85% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(160deg, #e8f1fd 0%, #cadcf5 50%, #a8c3ea 100%); opacity: 0.9; }
+.page-motif.m-5 { background:
+    radial-gradient(700px 260px at 100% 0%, rgba(251, 199, 7, 0.6) 0%, rgba(251, 199, 7, 0) 65%),
+    radial-gradient(800px 300px at 60% 0%, rgba(255, 160, 50, 0.45) 0%, rgba(255, 160, 50, 0) 70%),
+    linear-gradient(160deg, #ffd27a 0%, #ffe3a0 40%, #fff0cf 100%); opacity: 0.8; }
+.page-motif.m-6 { background-color: #0b1f52; background-image: url("../img/bg/navy/sparks.jpg"); opacity: 0.55; }
+.page-motif.m-7 { background-color: #8fb6d6; background-image: url("../img/bg/magic/golden-hour.jpg"); background-position: right 30%; opacity: 0.55; }
+.page-motif.m-8 { background-color: #ead8f0; background-image: url("../img/bg/magic/pink.jpg"); background-position: right 60%; opacity: 1; }
+.page-motif.m-9 { background:
+    radial-gradient(circle 70px at 88% 30%, #e2f8ff 0%, #6fd6f2 50%, #12a8dc 99%, rgba(18, 168, 220, 0) 100%),
+    radial-gradient(circle 110px at 97% 70%, #c9ecff 0%, #5fc4f5 40%, #1f8fe0 99%, rgba(31, 143, 224, 0) 100%),
+    radial-gradient(circle 40px at 78% 18%, #ffffff 0%, #9fdcfb 55%, #3aa3ea 99%, rgba(58, 163, 234, 0) 100%),
+    linear-gradient(160deg, #6fb4f0 0%, #3f8ee3 45%, #2466c4 100%); opacity: 0.55; }
+@media print { .page-motif { display: none; } }
+/* Quality defects (owner, 2026-12-11): list, defect page, tablet sign-off. */
+.badge.recur { display: inline-flex; align-items: center; gap: 4px; background: #fdecdc; color: #8a3b00; }
+.badge.recur .icon { width: 14px; height: 14px; margin: 0; }
+.strong-warn { color: #8a5a00; font-weight: 700; }
+.quality-line-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.quality-occ .line-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.quality-occ .line-card-head h2 { display: flex; align-items: center; gap: 10px; }
+.quality-occ h3 { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
+/* Pictures made bigger (owner, 2026-12-11): a grid of large tiles, tap = full size. */
+.quality-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin: 14px 0; }
+.quality-pics figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.quality-pics img { display: block; width: 100%; height: 300px; object-fit: contain; border-radius: 12px; border: 1px solid #d9e2ec; background: #f5f7fa; }
+.quality-pics.big img { height: 380px; }
+.quality-pics .text-button { display: inline-flex; align-items: center; gap: 4px; color: #b42318; }
+.quality-pics .text-button .icon { width: 16px; height: 16px; margin: 0; }
+@media (max-width: 700px) { .quality-pics { grid-template-columns: 1fr; } .quality-pics img { height: 240px; } }
+.quality-addpics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 4px; }
+.quality-addpics label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.quality-slots td { vertical-align: top; }
+.quality-slot .signature-img.small, .quality-people .signature-img.small { max-width: 150px; max-height: 50px; }
+.slot-who { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-weight: 600; color: #102a43; }
+.slot-who .icon { width: 16px; height: 16px; margin: 0; color: #1e7b34; }
+.quality-sign { margin-top: 12px; padding: 14px 16px; border: 1px solid #f0d36b; border-radius: 12px; background: #fffbea; }
+.quality-workers-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.quality-worker-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .quality-worker-cols { grid-template-columns: 1fr; } }
+.quality-worker-cols h4 { margin: 6px 0 8px; color: #334e68; }
+.quality-people { list-style: none; margin: 0; padding: 0; }
+.quality-people li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid #e4e9f0; }
+.quality-people li:last-child { border-bottom: 0; }
+.quality-lines { margin: 14px 0; padding: 12px 14px; border: 1px solid #d9e2ec; border-radius: 12px; }
+.quality-lines legend { padding: 0 6px; font-weight: 700; }
+.quality-lines-search { width: 100%; max-width: 360px; margin-bottom: 8px; }
+.quality-lines-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 14px;
+    max-height: 300px; overflow-y: auto; padding: 4px; }
+.quality-lines-list .check { margin: 0; padding: 6px 4px; }
+.quality-lines-list .check.sub { padding-left: 18px; }
+.quality-lines-list .check[hidden] { display: none; }
+.quality-signoff-list { list-style: none; margin: 0; padding: 0; }
+.quality-signoff-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 6px;
+    border-bottom: 1px solid #e4e9f0; }
+.quality-signoff-list li .who { display: flex; flex-direction: column; gap: 2px; font-size: 1.1em; }
+.quality-signoff-list li.done { opacity: 0.75; }
+.quality-signoff-list .button.big { min-height: 56px; min-width: 150px; font-size: 1.1em; }
+.quality-statement { padding: 12px 14px; border-radius: 10px; background: #eef4fb; color: #102a43; font-weight: 600; }
+#worker-sign { width: min(680px, 94vw); }/* Quality defects, second round (owner, 2026-12-11): category / type, where found, root cause, section /
+   station, discard, printable record. */
+.quality-kind { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+@media (max-width: 700px) { .quality-kind { grid-template-columns: 1fr; } }
+.quality-kind select:disabled { opacity: 0.55; }
+.badge.quality-cat { background: #e4ecf7; color: #1d4e89; }
+.badge.found { display: inline-flex; align-items: center; gap: 4px; background: #eef2f7; color: #334e68; font-weight: 600; }
+.badge.found .icon { width: 14px; height: 14px; margin: 0; }
+.quality-place { margin: 4px 0; color: #102a43; }
+.quality-occ-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quality-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0; padding: 12px 14px;
+    border-radius: 10px; background: #f5f8fc; }
+.quality-facts dt { font-weight: 700; color: #334e68; }
+.quality-facts dd { margin: 0; white-space: pre-line; color: #102a43; }
+@media (max-width: 700px) { .quality-facts { grid-template-columns: 1fr; } }
+.quality-occ.discarded { opacity: 0.7; border-style: dashed; }
+.quality-record h2 { margin: 14px 0 6px; }
+.quality-record h3 { margin: 16px 0 4px; padding-top: 8px; border-top: 2px solid #d9e2ec; }
+.quality-record h4 { margin: 12px 0 6px; }
+.quality-record .facts dd { white-space: pre-line; }
+.quality-record-pics { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.quality-record-pics img { width: 240px; height: 180px; object-fit: contain; border: 1px solid #d9e2ec; border-radius: 6px; background: #fff; }
+.quality-record-missing { margin: 6px 0; font-size: 0.92em; }
+@media print { .quality-record-occ { break-inside: auto; } .quality-record-pics img { width: 200px; height: 150px; }
+    .quality-record-pics { break-inside: avoid; } }
+/* ===== Plain look (owner, 2026-12-11; background code "0", body.look-plain on every page, top.jspf) =====
+   "Modern minimalistic": plain white page, grey round tiles, black text, and the status colours from the
+   owner's palette. Palette (owner's picture): red #ef4651, orange #fe5e21, yellow #fbbd30,
+   green #3fb53b, blue #3a96db, grey #6b7786. Declared last and with !important on the tile surfaces,
+   because the home page's other looks style the same cards with many specific rules. */
+body.look-plain {
+    --hip-red: #ef4651; --hip-orange: #fe5e21; --hip-yellow: #fbbd30;
+    --hip-green: #3fb53b; --hip-blue: #3a96db; --hip-gray: #6b7786;
+    --plain-tile: #f1f2f4; --plain-line: #e3e5e9; --plain-ink: #111111; --plain-soft: #5b6270;
+    background: #ffffff !important; color: var(--plain-ink);
+    /* San Francisco (owner, 2026-12-11): Apple's system font by name; iPads and Macs show SF Pro, Windows PCs
+       Segoe UI Variable / Segoe UI (the SF font file may not be served). */
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue",
+        "Segoe UI Variable Display", "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+body.look-plain :is(button, input, select, textarea, .button) { font-family: inherit; }
+body.look-plain .page-motif, body.look-plain .home-bg { display: none; }
+body.look-plain h1, body.look-plain h2, body.look-plain h3, body.look-plain h4,
+body.look-plain .ov-head h2, body.look-plain .home-group > h2 { color: var(--plain-ink) !important; text-shadow: none !important; }
+body.look-plain h1 > svg.icon:first-child { color: var(--plain-ink); }
+body.look-plain a { color: var(--plain-ink); }
+body.look-plain .hint, body.look-plain .lead, body.look-plain .cell-sub { color: var(--plain-soft); }
+
+/* Tiles: grey, round, flat (no border, no shadow). */
+body.look-plain :is(.line-card, .att-card, .att-home, .att-people, .cert-card, .cov-panel, .cov-card, .home-group-card,
+    .ov-card, .hire-due, .hire-tile, .hire-chart, .iluo-card, .iluo-how, .issues-panel, .layout-card, .map-panel,
+    .paused-card, .roster-section, .row-tile, .settings-card, .settings-nav, .shift-card, .area-card, .tile,
+    .attention-card, .action-box, .cal-legend, .cert-form-page, .pw-card, .mx-health, .board-list, .cal-grid,
+    .part-video-card, .roster-head, .info-box, .notice, .quality-facts, .plan-days .plan-day) {
+    background: var(--plain-tile) !important; border: 0 !important; border-radius: 20px !important;
+    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.look-plain :is(.ov-card, .home-group-card, .hire-due, .line-card)::after,
+body.look-plain :is(.ov-card, .home-group-card, .hire-due, .line-card)::before { display: none !important; }
+/* Inside a grey tile, the things you read or type on stay white. */
+body.look-plain :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    background: #ffffff; border: 1px solid var(--plain-line); border-radius: 12px; color: var(--plain-ink); }
+body.look-plain table.data, body.look-plain table.matrix { background: #ffffff; border-radius: 14px; overflow: hidden;
+    border-collapse: separate; border-spacing: 0; }
+body.look-plain table.data thead th, body.look-plain table.data th, body.look-plain .att-people thead th {
+    background: #e6e8eb !important; color: var(--plain-ink) !important; }
+body.look-plain .ov-stat { background: #ffffff !important; border-radius: 16px; box-shadow: none !important; }
+body.look-plain .home-grid .home-item:hover, body.look-plain .home-grid .home-item:focus { background: #e6e8eb; }
+body.look-plain .home-grid .ov-pic img, body.look-plain .home-item img, body.look-plain .hire-due img { filter: none; }
+
+/* Side bar: white, a thin grey line, the current page a grey pill with black text. */
+body.look-plain .sidebar { background: #ffffff !important; border-right: 1px solid var(--plain-line); box-shadow: none; }
+body.look-plain .side-link, body.look-plain .side-menu a, body.look-plain .side-group.current > summary.side-link { color: var(--plain-ink); }
+body.look-plain .side-link:hover, body.look-plain .side-link:focus-visible { background: var(--plain-tile); }
+body.look-plain a.side-link.current, body.look-plain .side-menu a.current {
+    background: #e6e8eb; color: var(--plain-ink); box-shadow: none; border-radius: 12px; }
+body.look-plain .sidebar .timebar.day, body.look-plain .sidebar .timebar.night,
+body.look-plain .sidebar .timebar.day.moved, body.look-plain .sidebar .timebar.night.moved {
+    background: var(--plain-tile); border: 0; box-shadow: none; border-radius: 18px; }
+
+/* Buttons: black main action, white outline, status ones in the palette. */
+body.look-plain .button { background: var(--plain-ink); color: #ffffff; border-radius: 999px; box-shadow: none; }
+body.look-plain .button:hover, body.look-plain .button:focus { background: #333333; }
+body.look-plain .button.secondary, body.look-plain .button.slate { background: var(--hip-gray); color: #ffffff; }
+body.look-plain .button.outline, body.look-plain .button.cert-print, body.look-plain .button.hero-cta,
+body.look-plain .button.att-home-cta.secondary, body.look-plain .line-card-head .button {
+    background: #ffffff; color: var(--plain-ink); border: 1px solid #cfd3da; }
+body.look-plain .button.outline:hover, body.look-plain .button.outline:focus { background: var(--plain-tile); }
+body.look-plain .button.outline.danger-text { color: var(--hip-red); border-color: var(--hip-red); }
+body.look-plain .button.danger { background: var(--hip-red); color: #ffffff; }
+body.look-plain .button.confirm, body.look-plain .button.att-home-cta.done { background: var(--hip-green); color: #ffffff; }
+body.look-plain .att-btn { border-radius: 999px; }
+body.look-plain .att-btn.present.on { background: var(--hip-green); border-color: var(--hip-green); color: #ffffff; }
+body.look-plain .att-btn.absent.on { background: var(--hip-red); border-color: var(--hip-red); color: #ffffff; }
+
+/* Status tags in the palette: solid colour, white text (yellow keeps black text). */
+body.look-plain .badge { border-radius: 999px; border: 0; font-weight: 600; }
+body.look-plain :is(.badge.green, .badge.confirmed, .badge.rating.on_track, .att-pill.present) {
+    background: var(--hip-green) !important; color: #ffffff !important; }
+body.look-plain :is(.badge.red, .badge.critical.short, .badge.rating.concern, .badge.followup-overdue, .att-pill.absent) {
+    background: var(--hip-red) !important; color: #ffffff !important; }
+body.look-plain :is(.badge.overdue, .badge.critical, .badge.recur) {
+    background: var(--hip-orange) !important; color: #ffffff !important; }
+body.look-plain :is(.badge.yellow, .badge.pending-approval, .badge.followup-due, .badge.eval-open,
+    .badge.planned-away, .badge.rating.needs_support, .att-pill.pending) {
+    background: var(--hip-yellow) !important; color: var(--plain-ink) !important; }
+body.look-plain :is(.badge.blue, .badge.quality-cat, .badge.paused) {
+    background: var(--hip-blue) !important; color: #ffffff !important; }
+body.look-plain :is(.badge.grey, .badge.draft, .badge.not-running, .badge.found) {
+    background: var(--hip-gray) !important; color: #ffffff !important; }
+body.look-plain .badge .icon, body.look-plain .badge svg { color: inherit; fill: none; stroke: currentColor; }
+body.look-plain .badge.critical::before { filter: brightness(0) invert(1); }
+body.look-plain .notice.warn { background: #fff4d9 !important; }
+body.look-plain .look-swatch.sw-0 { background: #ffffff; box-shadow: inset 0 0 0 1px #cfd3da; }
+/* The swatch of Plain, wherever the menu shows it: white with a grey round tile and a palette strip. */
+.look-swatch.sw-0 { background:
+    linear-gradient(90deg, #ef4651 0 16.6%, #fe5e21 0 33.3%, #fbbd30 0 50%, #3fb53b 0 66.6%, #3a96db 0 83.3%, #6b7786 0) bottom / 100% 22% no-repeat,
+    radial-gradient(circle at 50% 42%, #e6e8eb 0 34%, transparent 35%), #ffffff;
+    box-shadow: inset 0 0 0 1px #cfd3da; }/* Plain look, finishing touches: line icons, labels, back links and neutral tags in black and grey. */
+body.look-plain svg.icon { color: #1f2329; }
+body.look-plain :is(.badge, .button, .att-btn, .side-link, .side-menu a) svg.icon { color: inherit; }
+body.look-plain dt, body.look-plain label, body.look-plain .quality-facts dt { color: var(--plain-ink); }
+body.look-plain .back-link { background: var(--plain-tile); border-color: transparent; color: var(--plain-ink); }
+body.look-plain .back-link:hover, body.look-plain .back-link:focus { background: #e6e8eb; border-color: transparent; }
+body.look-plain .chip, body.look-plain .badge:not([class*=" "]) {
+    background: #ffffff; border: 1px solid #d5d8de; color: var(--plain-ink); }
+body.look-plain .button.outline.danger-text svg.icon, body.look-plain .text-button.danger svg.icon { color: var(--hip-red); }body.look-plain :is(table.data a:not(.button), summary, .sort-link, th a) { color: var(--plain-ink); }
+
+/* Plain home page (owner's picture, 2026-12-11; shadow made stronger the same day, owner): each group is ONE white card with its heading inside, a
+   faint edge and a soft wide shadow; each screen = an icon on a light grey rounded tile | bold title over a
+   grey line | grey chevron; the dividers start after the tile. The other home cards get the same white card. */
+body.look-plain .home-grid .home-group { background: #ffffff; border: 1px solid #ececef; border-radius: 28px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.11), 0 3px 8px rgba(0, 0, 0, 0.06); padding: 26px 26px 12px; }
+body.look-plain .home-grid .home-group > h2 { margin: 0 0 14px; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: #000 !important; }
+body.look-plain .home-grid .home-group-card { background: transparent !important; border-radius: 0 !important; padding: 0 !important; }
+body.look-plain .home-grid :is(.ov-card, .hire-due) { background: #ffffff !important; border: 1px solid #ececef !important;
+    border-radius: 28px !important; box-shadow: 0 18px 44px rgba(0, 0, 0, 0.11), 0 3px 8px rgba(0, 0, 0, 0.06) !important; }
+body.look-plain .home-grid .ov-stat { background: #f4f4f6 !important; }
+body.look-plain .home-grid .ov-head h2 { font-weight: 700; letter-spacing: -0.02em; }
+body.look-plain .home-grid .home-item { position: relative; gap: 24px; min-height: 0; padding: 14px 6px; border-bottom: 0;
+    border-radius: 18px; color: #000; }
+body.look-plain .home-grid .home-item + .home-item::before { content: ""; position: absolute; top: 0; left: 102px; right: 6px;
+    border-top: 1px solid #e5e5ea; }
+body.look-plain .home-grid .home-item:hover, body.look-plain .home-grid .home-item:focus { background: #f7f7f8; }
+body.look-plain .home-grid .home-item-mark { width: 72px; height: 72px; padding: 0; border: 0; border-radius: 18px;
+    background: #f2f2f4; color: #3a3a3c; }
+body.look-plain .home-grid.simple .home-item-mark .icon { width: 36px; height: 36px; stroke-width: 1.5; color: #3a3a3c; }
+body.look-plain .home-grid .home-item-mark img { width: 60px; height: 60px; object-fit: contain; mix-blend-mode: normal; }
+body.look-plain .home-grid .home-item-text { gap: 4px; }
+body.look-plain .home-grid .home-item-text strong { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; color: #000; }
+body.look-plain .home-grid .home-item-text span { font-size: 17px; color: #3c3c43; }
+body.look-plain .home-grid .home-item > .icon { width: 26px; height: 26px; stroke-width: 1.8; color: #8e8e93; }
+@media (max-width: 1100px) {
+    body.look-plain .home-grid .home-item-mark { width: 60px; height: 60px; border-radius: 15px; }
+    body.look-plain .home-grid .home-item + .home-item::before { left: 90px; }
+    body.look-plain .home-grid .home-item-text strong { font-size: 19px; }
+    body.look-plain .home-grid .home-item-text span { font-size: 15px; }
+}
+/* Certifications list (owner, 2026-12-11): status centred, the tag a bit smaller and on one line so
+   "Pending approval" fits; the Expires column is gone. */
+table.cert-list th.cell-status, table.cert-list td.cell-status { text-align: center; white-space: nowrap; }
+table.cert-list td.cell-status .badge { font-size: 0.8em; padding: 2px 10px; white-space: nowrap; }
+/* Critical quality defect (owner, 2026-12-11): the tick box with its explanation under the title. */
+label.check.quality-critical { align-items: flex-start; margin-top: 14px; }
+label.check.quality-critical > span { display: flex; flex-direction: column; gap: 2px; }
+label.check.quality-critical .hint { font-weight: 400; }
+.roster-quality-asks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0 !important; padding: 8px 14px !important; }
+.roster-quality-asks > strong { display: inline-flex; align-items: center; gap: 6px; }
+.roster-quality-asks ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+.roster-quality-asks li { margin: 0; }
+/* Printed certification record, "Where on the line" (owner, 2026-12-11): the line picture with the
+   section's stations marked, one per page, colours kept, no hover card / legend. */
+.record-layout .layout-map { margin-top: 8px; }
+@media print {
+    .record-layout { break-before: page; page-break-before: always; break-inside: avoid; page-break-inside: avoid; }
+    .record-layout .layout-map.line .layout-img { max-height: 140mm; max-width: 100%; }
+    .record-layout .layout-legend, .record-layout .layout-card { display: none; }
+    .record-layout .layout-spot, .record-layout .spot-shape polygon, .record-layout .badge,
+    .record-layout .critical-mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+/* ILUO analysis (owner's picture, 2026-12-11): the levels in four greens, light to dark (I, L, U, O);
+   letter tiles in the heading, a count pill of the same green when above zero, grey zeros, a faint
+   mint row tint. The I tile and pill keep dark green text (white on that light green would not read). */
+.iluo-table th.lv { background: #e9eaec; }
+.iluo-table .lv-badge { width: 40px; height: 34px; border-radius: 10px; font-size: 1.05rem; font-weight: 800; }
+.iluo-table .lv-I .lv-badge { background: #c2efd5; color: #075e2f; }
+.iluo-table .lv-L .lv-badge { background: #7bcf9b; color: #075e2f; }
+.iluo-table .lv-U .lv-badge { background: #22a065; color: #ffffff; }
+.iluo-table .lv-O .lv-badge { background: #076c3b; color: #ffffff; }
+.iluo-table td.lv-I, .iluo-table td.lv-L, .iluo-table td.lv-U, .iluo-table td.lv-O { background: #f1f8f3; }
+.iluo-table .lv-pill { min-width: 46px; padding: 3px 12px; border-radius: 10px; font-weight: 800; color: #ffffff; }
+.iluo-table .lv-I .lv-pill { background: #b2eac0; color: #075e2f; }
+.iluo-table .lv-L .lv-pill { background: #68c87e; }
+.iluo-table .lv-U .lv-pill { background: #21a064; }
+.iluo-table .lv-O .lv-pill { background: #076c3b; }
+.iluo-table .lv-zero { color: #6b7280; font-weight: 700; }
+
+/* Certified vs not certified pie (owner, 2026-12-11), in the first card. */
+.iluo-pie-row { display: flex; align-items: center; gap: 28px; margin-top: 14px; }
+.iluo-pie { flex: none; width: 150px; height: 150px; }
+.iluo-pie .pie-no { fill: none; stroke: #c9d0d9; }
+.iluo-pie .pie-yes { fill: none; stroke: #21a064; }
+.iluo-pie-row .iluo-ops-nums { flex: 1 1 auto; margin-top: 0; }
+.iluo-key { display: flex; align-items: center; gap: 8px; font-weight: 700; color: #102a43; margin-bottom: 2px; }
+.iluo-key .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.iluo-ops .swatch.cert-yes { background: #21a064; }
+.iluo-ops .swatch.cert-no { background: #c9d0d9; }
+.iluo-ops .iluo-pct.yes { background: #d9f2e2; color: #076c3b; }
+@media (max-width: 700px) { .iluo-pie-row { flex-direction: column; align-items: flex-start; } }
+@media print { .iluo-pie, .iluo-key .swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+/* Plain look, page colours (owner's list, 2026-12-11; HomeServlet.TINTS, body class tint-CODE from
+   top.jspf): white (default), Cloud gray, Sky blue, Lavender mist, Sage mist, Warm sand. On a coloured
+   page the grey tiles turn white so they still stand out. */
+body.look-plain.tint-CLOUD { background: #e5e9ef !important; }
+body.look-plain.tint-SKY { background: #cddff4 !important; }
+body.look-plain.tint-LAVENDER { background: #ddd0f0 !important; }
+body.look-plain.tint-SAGE { background: #d5e5d9 !important; }
+body.look-plain.tint-SAND { background: #ede0ca !important; }
+body.look-plain:not(.tint-WHITE) { --plain-tile: #ffffff; }
+body.look-plain:not(.tint-WHITE) :is(.side-link:hover, .side-link:focus-visible) { background: #f1f2f4; }
+body.look-plain:not(.tint-WHITE) .ov-stat, body.look-plain:not(.tint-WHITE) .home-item-mark { background: #f2f2f4 !important; }
+/* The colour choices in the look menu. */
+.home-look-tints { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.home-look-tint { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid #e4e9f0; border-radius: 10px;
+    color: #102a43; text-decoration: none; font-size: 0.92rem; }
+.home-look-tint:hover { background: #f3f7fc; border-color: #c3d4ec; text-decoration: none; }
+.home-look-tint.current { border: 2px solid #1546a8; padding: 4px 7px; font-weight: 700; }
+.tint-dot { flex: none; width: 18px; height: 18px; border-radius: 6px; border: 1px solid #c9ced6; }
+.tint-dot.tint-WHITE { background: #ffffff; }
+.tint-dot.tint-CLOUD { background: #e5e9ef; }
+.tint-dot.tint-SKY { background: #cddff4; }
+.tint-dot.tint-LAVENDER { background: #ddd0f0; }
+.tint-dot.tint-SAGE { background: #d5e5d9; }
+.tint-dot.tint-SAND { background: #ede0ca; }
+/* Audit log (owner, 2026-12-11): long details wrap, codes stay small. */
+.audit-table td.audit-details { min-width: 320px; overflow-wrap: anywhere; }
+.audit-table code { font-size: .85em; }
+
+/* Quality / floor training form (owner, 2026-12-11): on an iPad the section list (long names with their
+   stations) pushed past the screen; grid cells may shrink and the lists keep to their cell. */
+.quality-kind > div { min-width: 0; }
+.quality-kind select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+.quality-lines-all { margin: 0 0 6px; padding: 6px 4px; border-bottom: 1px solid #e4e9f0; }
+
+/* Factory photos + Picture list (owner, 2026-12-11): each 3D picture sits on a frosted white rounded tile so
+   it reads on the photo, and the row text is bigger. */
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark img,
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .ov-pic img,
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .hire-due-icon.pic img {
+    box-sizing: border-box; object-fit: contain; padding: 8px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(233, 241, 252, 0.84) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 8px 20px rgba(6, 30, 80, 0.28), inset 0 1px 0 #ffffff;
+    filter: none; }
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark img { width: 96px; height: 96px; }
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark { width: 96px; }
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-text strong { font-size: 24px; }
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-text span { font-size: 18px; }
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .ov-titles h3,
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .hire-due-titles h3 { font-size: 26px; }
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .ov-sub,
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .ov-note,
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .hire-due-text { font-size: 17px; }
+body:has(.home-bg.photos) .home-group > h2 { font-size: 28px; }
+@media (max-width: 1100px) {
+    body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark,
+    body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark img { width: 78px; height: 78px; }
+    body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-text strong { font-size: 21px; }
+    body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-text span { font-size: 16px; }
+}
+/* Factory photos + Picture list: a row with no 3D picture (line icon) gets the same light tile (owner, 2026-12-11). */
+body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark:not(:has(img)) > svg {
+  box-sizing: border-box; width: 96px; height: 96px; padding: 25px; flex: none;
+  border-radius: 22px; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(233,241,252,.84));
+  border: 1px solid rgba(255,255,255,.95); box-shadow: 0 8px 20px rgba(6,30,80,.28), inset 0 1px 0 #fff;
+  color: #1546a8; stroke: #1546a8;
+}
+@media (max-width: 1099px) {
+  body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark:not(:has(img)) > svg { width: 78px; height: 78px; padding: 20px; }
+}

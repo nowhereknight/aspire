@@ -121,6 +121,20 @@
     <%@ include file="/WEB-INF/jspf/roster-strip.jspf" %>
 </c:if>
 </div>
+<%-- Quality defects (owner, 2026-12-11): people on this roster who still have to sign one (critical
+     defects: also people added later). The TL / SV who signed has them sign on the tablet. --%>
+<c:if test="${not empty qualityAsks}">
+    <div class="notice warn compact roster-quality-asks" role="status">
+        <strong><ic:icon name="clipboard-x"/><c:out value="${t['quality.rosterAsksTitle']}"/></strong>
+        <ul>
+            <c:forEach items="${qualityAsks}" var="qa">
+                <li><c:if test="${qa.critical}"><span class="badge critical"><c:out value="${t['quality.criticalBadge']}"/></span> </c:if>
+                    <a href="<c:url value='/quality/defect'><c:param name='id' value='${qa.defectId}'/></c:url>"><c:out value="${ui:fmt3(t, 'quality.rosterAsk', qa.general ? qa.title : t['quality.type.'.concat(qa.typeCode)], qa.defectId, qa.namesText)}"/></a>
+                    <c:if test="${qa.canAsk}"> &middot; <a href="<c:url value='/quality/signoff'><c:param name='occurrence' value='${qa.occurrenceId}'/></c:url>"><c:out value="${t['quality.rosterHaveSign']}"/></a></c:if></li>
+            </c:forEach>
+        </ul>
+    </div>
+</c:if>
 
 <%-- "See another day" (owner, 2026-12-04): date (today or before: no future days) and shift. --%>
 <dialog class="popup" id="roster-other-day" aria-labelledby="roster-other-day-title">
@@ -892,6 +906,36 @@
                                 <button type="button" class="map-zoom-button" data-zoom="in" aria-label="<c:out value="${t['map.zoomIn']}"/>"><ic:icon name="zoom-in"/></button>
                             </div>
                         </div>
+                        <%-- Part produced (owner, 2026-12-10: "on top of the layout, not too invasive", 1.5x): a
+                             card in the panel's top right corner with the part of the line whose picture is on
+                             screen (RosterServlet partMedia: line id -> its own video / picture, else its main
+                             line's). One figure per picture page (data-part-for); js/part-video.js shows the one
+                             for the page shown. A video is still until pointed at (mouse) or tapped (iPad), then
+                             loops, muted, no controls ("#t=0.1" shows the first frame on iPads); a picture just
+                             shows. The minus button shrinks it to a chip, remembered in the browser tab. --%>
+                        <c:if test="${not empty partMedia}">
+                            <div class="part-video" data-part-video>
+                                <button type="button" class="part-video-chip" data-part-open hidden>
+                                    <ic:icon name="box"/><c:out value="${t['roster.partProduced']}"/></button>
+                                <c:forEach items="${partMedia}" var="pm">
+                                    <c:url var="pmUrl" value="/parts/video"><c:param name="line" value="${pm.value.lineId}"/><c:param name="v" value="${pm.value.version}"/></c:url>
+                                    <figure class="part-video-card" data-part-card data-part-for="${pm.key}" hidden>
+                                        <c:choose>
+                                            <c:when test="${pm.value.video}">
+                                                <video src="${pmUrl}#t=0.1" muted loop playsinline preload="metadata"
+                                                       aria-label="<c:out value="${t['roster.partProduced']}"/>"></video>
+                                            </c:when>
+                                            <c:otherwise><img src="${pmUrl}" alt="<c:out value="${t['roster.partProduced']}"/>"></c:otherwise>
+                                        </c:choose>
+                                        <figcaption><ic:icon name="box"/><span><c:out value="${t['roster.partProduced']}"/></span>
+                                            <button type="button" class="part-video-min" data-part-close
+                                                    aria-label="<c:out value="${t['roster.partHide']}"/>" title="<c:out value="${t['roster.partHide']}"/>"><ic:icon name="minus"/></button>
+                                        </figcaption>
+                                    </figure>
+                                </c:forEach>
+                            </div>
+                            <script src="<c:url value='/js/part-video.js'/>" defer></script>
+                        </c:if>
                         <c:set var="prevLine" value="${-1}"/>
                         <c:forEach items="${v.sections}" var="b">
                             <c:if test="${(not v.shared or b.unitLineId == v.tabLineId) and b.section.lineId != prevLine}">

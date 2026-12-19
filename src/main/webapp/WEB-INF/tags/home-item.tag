@@ -3,20 +3,23 @@
 <%@ attribute name="title" required="true" %>
 <%@ attribute name="sub" required="true" %>
 <%@ attribute name="icon" required="true" %>
-<%@ attribute name="pic" required="true" %>
+<%@ attribute name="pic" required="false" %>
 <%@ attribute name="pictures" required="true" type="java.lang.Boolean" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="ic" tagdir="/WEB-INF/tags" %>
 <%--
   One row of a home page group card (owner's designs, 2026-12-04):
       icon or 3D picture | title + one-line description | chevron
-  pictures = false: a simple line icon (style 1); true: the small 3D picture from /img/home (style 2).
+  pictures = false: a simple line icon (style 1); true: the small 3D picture from /img/home (style 2);
+  no pic (no 3D picture drawn yet, e.g. quality defects 2026-12-11): the line icon in both styles.
   href is already a full address (c:url); title and sub are already translated.
 --%>
 <a class="home-item" href="${href}">
     <span class="home-item-mark">
         <c:choose>
-            <c:when test="${pictures}"><img src="<c:url value='/img/home/${pic}'/>" alt=""></c:when>
+            <%-- homePicDir (home.jsp): /img/home/glass/ on Sky glass = the same pictures with the white
+                 background cut away; else /img/home/. --%>
+            <c:when test="${pictures and not empty pic}"><img src="<c:url value='${empty homePicDir ? "/img/home/" : homePicDir}${pic}'/>" alt=""></c:when>
             <c:otherwise><ic:icon name="${icon}"/></c:otherwise>
         </c:choose>
     </span>

@@ -12,44 +12,48 @@
          one line under it, blue "Write follow-ups" on the right), then a table Team member | Milestone |
          Due date | "Write", grouped under an ORANGE "Overdue · n" band and a light amber "Due · n" band
          (no red). A row's "Write" opens the same pop-up at that person. --%>
-    <section class="hire-due">
-        <div class="hire-due-head">
-            <span class="hire-due-icon"><ic:icon name="user-plus"/></span>
+    <%-- Folds (owner, 2026-12-10): tap the head (or the chevron) to hide the table; open at first, a fold
+         by hand is remembered in the browser tab (js/details-remember.js). The Write button in the head
+         opens the pop-up without folding (a button inside <summary> does not toggle it). --%>
+    <details class="hire-due" open data-remember="home-hire-due">
+        <summary class="hire-due-head">
+            <%-- Picture list: the 3D picture; Simple icons: the line icon (same layout). --%>
+            <span class="hire-due-icon${homeStyle == '2' ? ' pic' : ' line'}"><c:choose>
+                <c:when test="${homeStyle == '2'}"><img src="<c:url value='${homePicDir}New_Hire_Follow_Ups.png'/>" alt="" width="80" height="80"></c:when>
+                <c:otherwise><ic:icon name="user-plus"/></c:otherwise></c:choose></span>
             <div class="hire-due-titles">
                 <h3><c:out value="${t['hire.homeTitle']}"/>
                     <span class="hire-due-pill"><c:out value="${ui:fmt1(t, 'hire.homeToWrite', fn:length(hireDue))}"/></span></h3>
                 <p class="hire-due-text"><c:out value="${user.sv ? t['hire.homeTextSv'] : t['hire.homeTextTl']}"/></p>
             </div>
-            <button type="button" class="button hire-due-cta" data-open-dialog="hire-due-dialog"><ic:icon name="pencil"/><c:out value="${t['hire.homeWrite']}"/></button>
-        </div>
-        <table class="hire-due-table">
+            <%-- No head button (owner's picture, 2026-12-10): each row's Write opens the pop-up. --%>
+
+            <span class="hire-due-chevron"><ic:icon name="chevron-down"/></span>
+        </summary>
+        <%-- Owner's picture (2026-12-10; both home styles since the same day): one flat table, overdue first
+             (dueList order), a Status column (amber "Overdue" with a warning triangle, green "Due soon"), short
+             milestone "30-day". --%>
+        <table class="hire-due-table flat">
             <thead><tr>
                 <th scope="col"><c:out value="${t['eval.col.member']}"/></th>
                 <th scope="col"><c:out value="${t['hire.col.milestone']}"/></th>
                 <th scope="col"><c:out value="${t['hire.col.dueDate']}"/></th>
+                <th scope="col"><c:out value="${t['common.status']}"/></th>
                 <th scope="col"><span class="visually-hidden"><c:out value="${t['hire.homeWriteOne']}"/></span></th>
             </tr></thead>
-            <c:forEach items="${['OVERDUE', 'DUE']}" var="grp">
-                <c:set var="grpCount" value="${grp == 'OVERDUE' ? hdOverdue : fn:length(hireDue) - hdOverdue}"/>
-                <c:if test="${grpCount > 0}">
-                    <tbody class="hire-due-group ${fn:toLowerCase(grp)}">
-                        <tr class="hire-due-band"><th colspan="4" scope="rowgroup">
-                            <ic:icon name="${grp == 'OVERDUE' ? 'alarm-clock' : 'calendar-clock'}"/><c:out value="${t['hire.state.'.concat(grp)]}"/> &middot; <c:out value="${grpCount}"/></th></tr>
-                        <c:forEach items="${hireDue}" var="d">
-                            <c:if test="${d.overdue == (grp == 'OVERDUE')}">
-                                <tr>
-                                    <td class="hire-due-name"><a href="<c:url value='/newhires/hire'><c:param name='id' value='${d.employeeId}'/></c:url>#followup-${d.milestone}"><c:out value="${d.hire.name}"/></a></td>
-                                    <td><c:out value="${t['hire.followup.'.concat(d.milestone)]}"/></td>
-                                    <td><c:out value="${ui:datePattern(t, d.followup.dueDateText, 'plan.cal.shortYear')}"/></td>
-                                    <td class="hire-due-act"><button type="button" class="button secondary small" data-open-dialog="hire-due-dialog" data-hire-row-target="hd-row-${d.key}"><ic:icon name="pencil"/><c:out value="${t['hire.homeWriteOne']}"/></button></td>
-                                </tr>
-                            </c:if>
-                        </c:forEach>
-                    </tbody>
-                </c:if>
-            </c:forEach>
+            <tbody>
+                <c:forEach items="${hireDue}" var="d">
+                    <tr>
+                        <td class="hire-due-name"><a href="<c:url value='/newhires/hire'><c:param name='id' value='${d.employeeId}'/></c:url>#followup-${d.milestone}"><c:out value="${d.hire.name}"/></a></td>
+                        <td><c:out value="${t['hire.followup.short.'.concat(d.milestone)]}"/></td>
+                        <td><c:out value="${ui:datePattern(t, d.followup.dueDateText, 'plan.cal.shortYear')}"/></td>
+                        <td><span class="hire-due-status ${d.overdue ? 'overdue' : 'due'}"><ic:icon name="${d.overdue ? 'triangle-alert' : 'circle-check'}"/><c:out value="${d.overdue ? t['hire.state.OVERDUE'] : t['hire.homeDueSoon']}"/></span></td>
+                        <td class="hire-due-act"><button type="button" class="button secondary small" data-open-dialog="hire-due-dialog" data-hire-row-target="hd-row-${d.key}"><ic:icon name="pencil"/><c:out value="${t['hire.homeWriteOne']}"/></button></td>
+                    </tr>
+                </c:forEach>
+            </tbody>
         </table>
-    </section>
+    </details>
 
     <dialog class="popup hire-due-popup cert-form" id="hire-due-dialog" aria-labelledby="hire-due-title">
         <h2 id="hire-due-title" class="cf-title"><span class="cf-title-icon"><ic:icon name="user-plus"/></span><c:out value="${t['hire.bulkTitle']}"/></h2>
@@ -85,4 +89,5 @@
     <script src="<c:url value='/js/open-dialog.js'/>" defer></script>
     <script src="<c:url value='/js/signature-pad.js'/>" defer></script>
     <script src="<c:url value='/js/hire-due.js'/>" defer></script>
+    <script src="<c:url value='/js/details-remember.js'/>" defer></script>
 </c:if>

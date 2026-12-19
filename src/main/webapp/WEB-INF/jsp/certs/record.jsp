@@ -115,6 +115,18 @@
             </tbody>
         </table>
     </c:if>
+    <%-- Where on the line (owner, 2026-12-11): each section's line picture with its stations marked
+         (CertRecordServlet.places), a picture per printed page. --%>
+    <c:forEach items="${places}" var="pl">
+        <section class="record-cert record-layout print-new-page">
+            <h2><c:out value="${t['certs.whereOnLine']}"/>: <c:out value="${pl.cert.lineName}"/> &middot; <c:out value="${pl.cert.sectionName}"/><c:if test="${not empty pl.cert.sectionStations}"> (<c:out value="${pl.cert.sectionStations}"/>)</c:if></h2>
+            <p class="cert-layout-note"><c:out value="${ui:fmt1(t, 'certs.whereOnLineHint', pl.cert.sectionName)}"/></p>
+            <c:set var="lay" value="${pl.layout}"/><c:set var="layEdit" value="${false}"/><c:set var="layMark" value="${pl.cert.sectionId}"/>
+            <%@ include file="/WEB-INF/jspf/layout-map.jspf" %>
+        </section>
+    </c:forEach>
+    <c:remove var="layMark"/>
+    <c:if test="${not empty places}"><script src="<c:url value='/js/layout-map.js'/>" defer></script></c:if>
     <%-- The whole record (not a single certification) ends with days worked per section. --%>
     <c:if test="${not single}">
         <section class="record-cert">

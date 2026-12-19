@@ -27,8 +27,13 @@
 
   -ResetDatabase deletes ASPIRE's local database and rebuilds it from the scripts.
   It unregisters ASPIRE from Tomcat first (the uniform app is not affected).
+
+  Live weather on the side bar time card (owner, 2026-12-10): the plant's location is set below
+  (aspire/weatherPoint), so the local server asks the National Weather Service (api.weather.gov, free)
+  every 15 minutes. -WeatherContact "someone@example.com" adds who to contact to those calls (the
+  service asks apps to say); kept out of this file on purpose.
 #>
-param([switch]$ResetDatabase, [string]$StructureCsv)
+param([switch]$ResetDatabase, [string]$StructureCsv, [string]$WeatherContact)
 
 $ErrorActionPreference = 'Stop'
 
@@ -126,6 +131,12 @@ Write-Host "2. Shared Tomcat OK (H2 $h2Version, HTTPS 8443)."
 $adpInbox = Join-Path $dbDir 'adp-inbox'
 New-Item -ItemType Directory -Force $adpInbox | Out-Null
 
+$weatherContactXml = ''
+if ($WeatherContact) {
+    $safeContact = [Security.SecurityElement]::Escape($WeatherContact)
+    $weatherContactXml = "`n    <Environment name=`"aspire/weatherContact`" type=`"java.lang.String`" value=`"$safeContact`" override=`"false`" />"
+}
+
 $contextXml = @"
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- LOCAL DEVELOPMENT ONLY. Written by ASPIRE's dev/setup-local.ps1.
@@ -139,6 +150,8 @@ $contextXml = @"
     <Environment name="aspire/adpImportDir" type="java.lang.String" value="$adpInbox" override="false" />
     <!-- Development only: testers may move the time with the slider in the time bar. -->
     <Environment name="aspire/devClock" type="java.lang.String" value="true" override="false" />
+    <!-- Live weather for the time card: the plant (National Weather Service, free). -->
+    <Environment name="aspire/weatherPoint" type="java.lang.String" value="32.7426,-85.2875" override="false" />$weatherContactXml
 </Context>
 "@
 Write-Utf8 $contextFile $contextXml

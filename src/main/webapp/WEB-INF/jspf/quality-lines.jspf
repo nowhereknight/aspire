@@ -1,0 +1,23 @@
+<%-- The lines a quality defect concerns (owner, 2026-12-11): tick boxes, main lines with their sublines
+     under them, a search box that hides the others (js/quality-lines.js; hidden ticks are still sent).
+     Needs: lines (LineRow list, depth 0 / 1), picked (Set of line ids ticked). Set qlPrefix for ids. --%>
+<fieldset class="quality-lines" data-quality-lines>
+    <legend><c:out value="${t['quality.lines']}"/></legend>
+    <p class="hint"><c:out value="${t['quality.linesHint']}"/></p>
+    <input type="search" class="quality-lines-search" data-ql-search
+           placeholder="<c:out value="${t['quality.linesSearch']}"/>" aria-label="<c:out value="${t['quality.linesSearch']}"/>">
+    <%-- "Select all lines" (owner, 2026-12-11): ticks / unticks every line shown (js/quality-lines.js). --%>
+    <label class="check quality-lines-all"><input type="checkbox" data-ql-all>
+        <strong><c:out value="${t['quality.allLinesTick']}"/></strong></label>
+    <div class="quality-lines-list">
+        <c:forEach items="${lines}" var="l">
+            <label class="check ${l.depth > 0 ? 'sub' : ''}" data-ql-row data-ql-name="<c:out value='${fn:toLowerCase(l.name)}'/>">
+                <input type="checkbox" name="line" value="${l.lineId}" ${picked.contains(l.lineId) ? 'checked' : ''}>
+                <c:if test="${l.depth > 0}"><span class="hint inline">└</span></c:if>
+                <c:out value="${l.name}"/>
+            </label>
+        </c:forEach>
+    </div>
+    <p class="hint quality-lines-count" data-ql-count data-text="<c:out value="${t['quality.linesPicked']}"/>"></p>
+</fieldset>
+<script src="<c:url value='/js/quality-lines.js'/>" defer></script>

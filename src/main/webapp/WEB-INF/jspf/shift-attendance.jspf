@@ -4,19 +4,21 @@
      (data-progress, js/progress-bar.js), then the attendance lists already complete (everyone marked),
      "2 of 9 lists complete" with a green chip per line (8 shown, "+ n more") | blue "Mark attendance"
      (white "Open attendance list" when all are marked) -> /roster/attendance.
-     Home styles 2 and 3 show the owner's 3D picture instead of the line icon. --%>
+     Shown in the Simple icons style only (the Picture list style has the Shift overview cards instead). --%>
 <c:if test="${not empty attHome}">
-    <c:set var="attPics" value="${not empty homeStyle and homeStyle != '1'}"/>
     <%-- Owner, 2026-12-07: an empty or cleared roster still needs one person per section, so each
          of its sections counts as one ABSENT person here, never as done: it stays pending until
          someone is placed (homeTotal / homeMarked / homeAbsent). --%>
     <c:set var="attPending" value="${attHome.homeTotal - attHome.homeMarked}"/>
-    <section class="att-home ${attPending > 0 ? 'todo' : 'done'}">
-        <span class="att-home-icon${attPics ? ' pic' : ''}"><c:choose>
-            <c:when test="${attPics}"><img src="<c:url value='/img/home/attendance-list.png'/>" alt="" width="256" height="260"></c:when>
-            <c:otherwise><ic:icon name="user-check"/></c:otherwise></c:choose></span>
+    <%-- Folds (owner, 2026-12-10; js/home-fold.js, included by home.jsp): folded = title, the pending /
+         all marked pill and the button only. --%>
+    <section class="att-home fold-card ${attPending > 0 ? 'todo' : 'done'}" data-fold-card="home-attendance">
+        <button type="button" class="fold-toggle" data-fold-toggle aria-expanded="true"
+                aria-label="<c:out value="${t['home.foldToggle']}"/>" title="<c:out value="${t['home.foldToggle']}"/>"><ic:icon name="chevron-down"/></button>
+        <span class="att-home-icon"><ic:icon name="user-check"/></span>
+
         <div class="att-home-body">
-            <h3><c:out value="${t['attendance.homeTitle']}"/></h3>
+            <h3 data-fold-title><c:out value="${t['attendance.homeTitle']}"/></h3>
             <c:choose>
                 <c:when test="${attHome.homeTotal == 0}"><p class="att-home-text"><c:out value="${t['attendance.homeNobody']}"/></p></c:when>
                 <c:otherwise>
@@ -42,7 +44,7 @@
                 </c:otherwise>
             </c:choose>
         </div>
-        <a class="button att-home-cta ${attPending > 0 ? '' : 'secondary'}" href="<c:url value='/roster/attendance'/>"><c:out value="${attPending > 0 ? t['attendance.homeMark'] : t['attendance.homeOpen']}"/></a>
+        <a class="button att-home-cta ${attPending > 0 ? 'todo' : 'done'}" href="<c:url value='/roster/attendance'/>"><ic:icon name="${attPending > 0 ? 'user-check' : 'circle-check'}"/><c:out value="${attPending > 0 ? t['attendance.homeMark'] : t['attendance.homeOpen']}"/></a>
     </section>
     <script src="<c:url value='/js/progress-bar.js'/>" defer></script>
 </c:if>

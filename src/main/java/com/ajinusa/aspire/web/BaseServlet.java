@@ -66,10 +66,72 @@ public abstract class BaseServlet extends HttpServlet {
                     throw new ServletException(e);
                 }
             }
-            req.setAttribute("devClock", com.ajinusa.aspire.util.AppClock.isDevAllowed());
+            req.setAttribute("devClock", devTools(req));
             req.setAttribute("clockMoved", com.ajinusa.aspire.util.AppClock.isMoved());
+            req.setAttribute("weather", weather(req));
+            // The look menu on every page (owner, 2026-12-11; jspf/look-menu.jspf): the background
+            // choices, and this page's address so a choice comes back here.
+            req.setAttribute("lookChoices", HomeServlet.BACKGROUND_CHOICES);
+            req.setAttribute("lookTints", HomeServlet.TINTS);
+            // The person's saved look, read once per sign-in even when the first page is not home
+            // (the motif at the top of the page and the menu's current choice need it).
+            javax.servlet.http.HttpSession session = req.getSession();
+            if (!(session.getAttribute("homeBg") instanceof String)) {
+                try (java.sql.Connection conn = dataSource().getConnection()) {
+                    com.ajinusa.aspire.dao.EmployeeDao emp = new com.ajinusa.aspire.dao.EmployeeDao();
+                    String bg = emp.homeBackground(conn, user(req).getEmployeeId());
+                    session.setAttribute("homeBg", HomeServlet.isBackground(bg) ? bg : HomeServlet.DEFAULT_BACKGROUND);
+                    String tint = emp.plainTint(conn, user(req).getEmployeeId());
+                    session.setAttribute("plainTint", HomeServlet.isTint(tint) ? tint : HomeServlet.DEFAULT_TINT);
+                    if (!(session.getAttribute("homeStyle") instanceof String)) {
+                        String st = HomeServlet.retired(emp.homeStyle(conn, user(req).getEmployeeId()));
+                        session.setAttribute("homeStyle", HomeServlet.isStyle(st) ? st : "1");
+                    }
+                } catch (java.sql.SQLException e) {
+                    throw new ServletException(e);
+                }
+            }
+            if ("GET".equals(req.getMethod())) {
+                String path = req.getServletPath() + (req.getPathInfo() == null ? "" : req.getPathInfo());
+                String q = req.getQueryString();
+                req.setAttribute("lookBack", q == null ? path : path + "?" + q);
+            } else {
+                req.setAttribute("lookBack", req.getServletPath());
+            }
         }
         req.getRequestDispatcher("/WEB-INF/jsp/" + jsp).forward(req, resp);
+    }
+
+    /**
+     * The testing tools ("Test time" and the weather preview): development servers only
+     * (aspire/devClock), for anyone signed in (owner, 2026-12-10: kept for every tester, not ADMIN only).
+     */
+    protected boolean devTools(HttpServletRequest req) {
+        return com.ajinusa.aspire.util.AppClock.isDevAllowed() && user(req) != null;
+    }
+
+    /**
+     * The weather for the side bar time card (owner, 2026-12-10), or null. Dev servers only
+     * (devTools): ?wx=night-rain previews a kind for the tester's session (?wx=off = back to
+     * the real weather), so every picture can be checked without the weather service.
+     */
+    private com.ajinusa.aspire.model.Weather weather(HttpServletRequest req) {
+        java.time.Instant now = java.time.Instant.now();
+        if (devTools(req)) {
+            String asked = req.getParameter("wx");
+            if (asked != null) {
+                if (com.ajinusa.aspire.service.WeatherService.sample(asked, now) != null) {
+                    req.getSession().setAttribute("devWeather", asked);
+                } else {
+                    req.getSession().removeAttribute("devWeather");
+                }
+            }
+            Object kept = req.getSession().getAttribute("devWeather");
+            if (kept instanceof String) {
+                return com.ajinusa.aspire.service.WeatherService.sample((String) kept, now);
+            }
+        }
+        return com.ajinusa.aspire.service.WeatherService.current(now);
     }
 
     /**

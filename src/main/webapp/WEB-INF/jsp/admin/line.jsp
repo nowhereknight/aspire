@@ -141,6 +141,52 @@
 </c:choose>
 </section>
 
+<%-- Part produced (owner, 2026-12-10): the spinning 3D video (MP4) or a still picture (PNG / JPEG) of
+     the part this line makes, shown small over the layout picture on the roster page (PartVideoServlet).
+     Any line; a subline without its own shows its main line's (said here). --%>
+<section class="line-card part-video-admin" id="part-video">
+    <div class="line-card-head"><h2><ic:icon name="box"/><c:out value="${t['partVideo.title']}"/></h2></div>
+            <div class="part-video-admin-body">
+                <c:choose>
+                    <c:when test="${not empty partMediaOwn}">
+                        <c:url var="pmUrl" value="/parts/video"><c:param name="line" value="${line.lineId}"/><c:param name="v" value="${partMediaOwn.version}"/></c:url>
+                        <figure class="part-video-preview">
+                            <c:choose>
+                                <c:when test="${partMediaOwn.video}"><video src="${pmUrl}#t=0.1" muted loop playsinline controls preload="metadata"></video></c:when>
+                                <c:otherwise><img src="${pmUrl}" alt="<c:out value="${t['partVideo.title']}"/>"></c:otherwise>
+                            </c:choose>
+                            <figcaption><c:out value="${ui:fmt1(t, 'partVideo.uploadedOn', partMediaDate.concat(' ').concat(ui:ampm(t, partMediaTime)))}"/></figcaption>
+                        </figure>
+                    </c:when>
+                    <c:otherwise>
+                        <div class="part-video-empty"><ic:icon name="box"/><span><c:out value="${t['partVideo.none']}"/></span>
+                            <c:if test="${not empty line.parentLineId}"><small><c:out value="${partMediaInherited ? ui:fmt1(t, 'partVideo.subline', line.parentName) : ui:fmt1(t, 'partVideo.sublineNone', line.parentName)}"/></small></c:if>
+                        </div>
+                    </c:otherwise>
+                </c:choose>
+                <div class="part-video-admin-forms">
+                    <p class="hint"><c:out value="${t['partVideo.help']}"/></p>
+                    <form method="post" action="<c:url value='/admin/part-video'/>" enctype="multipart/form-data" class="form layout-upload">
+                        <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                        <input type="hidden" name="action" value="upload">
+                        <input type="hidden" name="line" value="<c:out value='${line.lineId}'/>">
+                        <label for="part-video-file"><c:out value="${empty partMediaOwn ? t['partVideo.upload'] : t['partVideo.replace']}"/></label>
+                        <input id="part-video-file" name="file" type="file" accept="video/mp4,image/png,image/jpeg" required>
+                        <button type="submit" class="button small"><ic:icon name="upload"/><c:out value="${empty partMediaOwn ? t['partVideo.upload'] : t['partVideo.replace']}"/></button>
+                    </form>
+                    <c:if test="${not empty partMediaOwn}">
+                        <form method="post" action="<c:url value='/admin/part-video'/>" class="inline">
+                            <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                            <input type="hidden" name="action" value="remove">
+                            <input type="hidden" name="line" value="<c:out value='${line.lineId}'/>">
+                            <button type="submit" class="text-button" data-confirm="<c:out value="${t['partVideo.removeConfirm']}"/>"><c:out value="${t['partVideo.remove']}"/></button>
+                        </form>
+                        <script src="<c:url value='/js/confirm-submit.js'/>" defer></script>
+                    </c:if>
+                </div>
+            </div>
+</section>
+
 <%-- Layout picture: where each station is (owner, 2026-12-01). --%>
 <c:set var="lay" value="${layout}"/>
 <%@ include file="/WEB-INF/jspf/layout-editor.jspf" %>
