@@ -100,7 +100,7 @@ class CertificationServiceTest {
 
     private long person(String associateId, String role, String shift) throws Exception {
         long id = TestData.employee(ds, associateId, role, "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         return id;
     }
 
@@ -179,7 +179,7 @@ class CertificationServiceTest {
 
     @Test
     void terminatedWorkersInactiveSectionsAndYourselfAreRefused() throws Exception {
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", nightWorker);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", nightWorker);
         assertEquals("cert.employeeInactive", keyOf(() -> certs.assess(user(tlNight), nightWorker, s2, "I", RATED, null)));
         TestData.exec(ds, "UPDATE section SET active_yn = 'N' WHERE section_id = ?", s2);
         assertEquals("cert.sectionInactive", keyOf(() -> certs.assess(user(tlDay), dayWorker, s2, "I", RATED, null)));

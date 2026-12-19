@@ -70,7 +70,7 @@ class ReportServiceTest {
 
     private long person(String associateId, String shift, String status) throws Exception {
         long id = TestData.employee(ds, associateId, "OPERATOR", status, null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         return id;
     }
 

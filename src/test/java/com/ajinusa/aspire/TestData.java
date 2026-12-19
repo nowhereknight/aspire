@@ -13,25 +13,34 @@ public final class TestData {
     private TestData() {
     }
 
-    /** Inserts an employee and returns their employee_id. passwordHash may be null. */
+    /**
+     * Inserts an employee and returns their employee_id. passwordHash may be null.
+     * Since 2026-12-19 a person is three rows: the shared hr_common.employee (shared with
+     * AJIN Connect), ASPIRE's own aspire_employee and the ASPIRE role in hr_common.employee_role
+     * ("employee" is a view and cannot be written to).
+     */
     public static long employee(DataSource ds, String associateId, String role, String status, String passwordHash)
             throws SQLException {
+        long id;
         try (Connection c = ds.getConnection();
              PreparedStatement ps = c.prepareStatement(
-                     "INSERT INTO employee (associate_id, last_name, first_name, role_code, status, password_hash) "
-                     + "VALUES (?, ?, ?, ?, ?, ?)", new String[] {"EMPLOYEE_ID"})) {
+                     "INSERT INTO hr_common.employee (associate_id, last_name, first_name, status, password_hash) "
+                     + "VALUES (?, ?, ?, ?, ?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, associateId);
             ps.setString(2, "Test" + associateId);
             ps.setString(3, "Person");
-            ps.setString(4, role);
-            ps.setString(5, status);
-            ps.setString(6, passwordHash);
+            ps.setString(4, status);
+            ps.setString(5, passwordHash);
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 rs.next();
-                return rs.getLong(1);
+                id = rs.getLong(1);
             }
         }
+        exec(ds, "INSERT INTO aspire_employee (employee_id) VALUES (?)", id);
+        exec(ds, "INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) VALUES (?, 'ASPIRE', ?)",
+                id, role);
+        return id;
     }
 
     /**
@@ -40,7 +49,7 @@ public final class TestData {
      * put on that shift too (an area's SV only counts while they work its shift).
      */
     public static void area(DataSource ds, String name, String shift, long svId, long... lineIds) throws SQLException {
-        exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, svId);
+        exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, svId);
         if (one(ds, "SELECT area_id FROM area WHERE name = ?", name) == null) {
             exec(ds, "INSERT INTO area (name) VALUES (?)", name);
         }

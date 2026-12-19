@@ -54,7 +54,7 @@ class AreaServiceTest {
 
     private long person(String associateId, String role, String shift) throws Exception {
         long id = TestData.employee(ds, associateId, role, "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         return id;
     }
 
@@ -139,7 +139,7 @@ class AreaServiceTest {
         assertEquals("areas.badSupervisor", keyOf(() -> saveArea(dash, "Dash", true, tl, null)));      // not an SV
         saveArea(dash, "Dash", true, svDay, null);
         // A supervisor who leaves stays until someone else is picked (saving other things still works).
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", svDay);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", svDay);
         assertEquals(0, saveArea(dash, "Dash", true, svDay, null));
         assertEquals(2, areas.view().getMissingSupervisors()); // DAY (left) + NIGHT (nobody)
         saveArea(dash, "Dash", true, null, null);

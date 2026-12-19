@@ -101,7 +101,7 @@ class DiligenceServiceTest {
 
     private long person(String associateId, String role, String shift) throws Exception {
         long id = TestData.employee(ds, associateId, role, "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         return id;
     }
 

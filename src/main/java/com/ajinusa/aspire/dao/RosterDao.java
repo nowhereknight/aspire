@@ -341,7 +341,7 @@ public class RosterDao {
     /** Locks the employee row (two people placing the same person at once wait for each other). */
     public void lockEmployee(Connection conn, long employeeId) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT employee_id FROM employee WHERE employee_id = ? FOR UPDATE")) {
+                "SELECT employee_id FROM aspire_employee WHERE employee_id = ? FOR UPDATE")) {
             ps.setLong(1, employeeId);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();

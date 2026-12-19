@@ -91,8 +91,9 @@ class HireServiceTest {
 
     private long person(String associateId, String role, String shift, LocalDate hired) throws Exception {
         long id = TestData.employee(ds, associateId, role, "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ?, hire_date = ? WHERE employee_id = ?",
-                shift, hired == null ? null : java.sql.Date.valueOf(hired), id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE hr_common.employee SET hire_date = ? WHERE employee_id = ?",
+                hired == null ? null : java.sql.Date.valueOf(hired), id);
         return id;
     }
 

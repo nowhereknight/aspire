@@ -63,6 +63,44 @@ class AdpEmployeeImportServiceTest {
     }
 
     @Test
+    void aPersonAjinConnectAlreadyHasIsJoinedNotAddedTwice() throws Exception {
+        // AJIN Connect's import added 1001 to the shared table first, with its own role and password.
+        TestData.exec(ds, "INSERT INTO hr_common.employee (associate_id, last_name, first_name, status, "
+                + "department, password_hash) VALUES ('1001', 'Old', 'Name', 'ACTIVE', 'Office', 'bcrypt-from-ajin')");
+        String shared = TestData.one(ds, "SELECT employee_id FROM hr_common.employee WHERE associate_id = '1001'");
+        TestData.exec(ds, "INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) "
+                + "VALUES (?, 'HRGA', 'HR_ADMIN')", Long.parseLong(shared));
+
+        EmployeeImportResult r = run(HEADER + "1001,\"Test, Alpha\",Active,03/11/2019,,AM Assembly,,\n");
+        assertEquals("OK", r.getStatus(), String.valueOf(r.getProblems()));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM hr_common.employee WHERE associate_id = '1001'"));
+        assertEquals(shared, TestData.one(ds, "SELECT employee_id FROM employee WHERE associate_id = '1001'"));
+        // Shared details follow the file; the one password stays; ASPIRE gives its own role only.
+        assertEquals("Alpha", TestData.one(ds, "SELECT first_name FROM employee WHERE associate_id = '1001'"));
+        assertEquals("AM Assembly", TestData.one(ds, "SELECT department FROM employee WHERE associate_id = '1001'"));
+        assertEquals("bcrypt-from-ajin", TestData.one(ds, "SELECT password_hash FROM employee WHERE associate_id = '1001'"));
+        assertEquals("OPERATOR", TestData.one(ds, "SELECT role_code FROM employee WHERE associate_id = '1001'"));
+        assertEquals("HR_ADMIN", TestData.one(ds, "SELECT role_code FROM hr_common.employee_role "
+                + "WHERE employee_id = ? AND app_code = 'HRGA'", Long.parseLong(shared)));
+    }
+
+    @Test
+    void anAspireRoleChangeLeavesAjinConnectRolesAlone() throws Exception {
+        long id = TestData.employee(ds, "1001", "OPERATOR", "ACTIVE", null);
+        TestData.exec(ds, "INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) "
+                + "VALUES (?, 'HRGA', 'MANAGER')", id);
+        try (Connection c = ds.getConnection()) {
+            new com.ajinusa.aspire.dao.EmployeeDao().updateProfile(c, id, "QUALITY", "DAY", null);
+        }
+        assertEquals("QUALITY", TestData.one(ds, "SELECT role_code FROM employee WHERE employee_id = ?", id));
+        assertEquals("DAY", TestData.one(ds, "SELECT shift_code FROM employee WHERE employee_id = ?", id));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM hr_common.employee_role "
+                + "WHERE employee_id = ? AND app_code = 'ASPIRE'", id));
+        assertEquals("MANAGER", TestData.one(ds, "SELECT role_code FROM hr_common.employee_role "
+                + "WHERE employee_id = ? AND app_code = 'HRGA'", id));
+    }
+
+    @Test
     void koreanNamesGetAnEnglishSpellingAndATypedOneIsKept() throws Exception {
         run(HEADER + "1001,\"박, 민수\",Active,03/11/2019,,AM Assembly,,\n"
                 + "1002,\"Smith, John\",Active,03/11/2019,,AM Assembly,,\n");
@@ -204,7 +242,7 @@ class AdpEmployeeImportServiceTest {
         // ADMIN gives Quality a shift; Quality keeps it. ADMIN's change for AM Assembly is overruled.
         long charlie = Long.parseLong(TestData.one(ds, "SELECT employee_id FROM employee WHERE associate_id = '1003'"));
         long alpha = Long.parseLong(TestData.one(ds, "SELECT employee_id FROM employee WHERE associate_id = '1001'"));
-        TestData.exec(ds, "UPDATE employee SET shift_code = 'NIGHT' WHERE employee_id IN (?, ?)", charlie, alpha);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = 'NIGHT' WHERE employee_id IN (?, ?)", charlie, alpha);
         r = run(HEADER + "1001,\"Test, Alpha\",Active,,,AM Assembly,,\n"
                 + "1003,\"Test, Charlie\",Active,,,Quality,,\n"
                 + "1002,\"Test, Bravo\",Active,,,AM Assembly,,\n");   // moved to days in ADP

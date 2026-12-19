@@ -61,7 +61,14 @@ database access is needed to build.
    CREATE DATABASE aspire CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
    CREATE USER 'aspire_app'@'TOMCAT-HOST' IDENTIFIED BY '********';
    GRANT SELECT, INSERT, UPDATE, DELETE ON aspire.* TO 'aspire_app'@'TOMCAT-HOST';
+   -- People shared with AJIN Connect (HR & GA portal, /hrga): one database on the same server
+   -- for both apps. Create it once (whichever app is installed first); DELETE is needed for roles.
+   CREATE DATABASE IF NOT EXISTS hr_common CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON hr_common.* TO 'aspire_app'@'TOMCAT-HOST';
    ```
+
+   `hr_common` holds only the people (names, status, department, hire date, the one password used by both
+   apps) and their roles per app. Audit log, settings and import logs stay in each app's own database.
 
    Server settings: `max_allowed_packet` at least `64M` (part videos up to 20 MB are kept in the database),
    `innodb_redo_log_capacity` at least `512M` (MySQL refuses one file larger than 10% of the redo log; older
@@ -69,8 +76,9 @@ database access is needed to build.
    `lower_case_table_names` left at the default. Text comparisons follow MySQL's default collation (not case-
    or accent-sensitive), as the app expects.
 2. Run the scripts in `db/` in file-name order with a UTF-8 client, for example
-   `mysql --default-character-set=utf8mb4 aspire < db\01_schema_and_seed.sql`. Today there is one script:
-   `01_schema_and_seed.sql`.
+   `mysql --default-character-set=utf8mb4 aspire < db\00_shared_people.sql`, then `01_schema_and_seed.sql`.
+   `00_shared_people.sql` is the same file in AJIN Connect; it only creates what is missing, so it is safe to
+   run again.
 3. The script creates tables and reference data only (settings, shifts, lunch windows,
    ILUO levels, void reasons). Plant structure and employees are loaded through the
    app's imports.
@@ -86,7 +94,8 @@ database access is needed to build.
 | `line`, `line_model`, `section`, `station` | Plant structure: lines and sublines (with models and part type), sections, stations (critical, buffing, welding/inspecting, taping/inspection/grinding, descriptor; each tags its section). `section.max_people`: people at a time on a roster (1, or 2 where a second person is allowed). `line.crew_with_line_id`: main lines that share one crew have one roster |
 | `area`, `area_supervisor` | Areas (groups of lines by location; `line.area_id`) and each area's supervisor per shift: a supervisor manages the lines in their areas |
 | `layout_image`, `layout_spot` | Layout pictures (PNG/JPEG, at most 5 MB each, stored in the database as BLOBs): one per line showing its stations, and one per area showing its building (`area.layout_from_area_id` lets two areas in one building share a picture, `line.layout_from_line_id` two lines on one floor space); `layout_marker` = autoloader symbols (where pallets go in and out, for information only) on line pictures; and the boxes ADMIN drew on them (over a station, or over a line on an area picture) |
-| `employee`, `leader_line` | Employees from ADP (name in English letters; a name ADP gives in Korean letters is also kept, for Korean screens), their roles, the SV each TL reports to, and which TL manages each line per shift (management matrix) |
+| `hr_common.employee`, `hr_common.employee_role` | People shared with AJIN Connect: employees from ADP (name in English letters; a name ADP gives in Korean letters is also kept, for Korean screens), status, the one password, and each person's role per app |
+| `aspire_employee` (and view `employee`), `leader_line` | ASPIRE's own details of each person (shift, the SV each TL reports to, home page look), and which TL manages each line per shift (management matrix). `employee` is a read-only view joining them with the shared tables |
 | `skill_level`, `void_reason` | Reference lists (ILUO levels, reasons for voiding a certification) |
 | `certification` | Every assessment and certification (per section, rated on quality, safety, cycle time and standard work), never deleted |
 | `signature` | Signatures drawn on screen (PNG, at most 300 KB each): the team leader signs each assessment and the supervisor each approval; one signature can cover a group of certifications |

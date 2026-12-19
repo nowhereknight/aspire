@@ -43,7 +43,7 @@ class UserServiceTest {
 
     @Test
     void englishSpellingOfAKoreanNameShowsOnEnglishScreensAndKoreanOnKoreanScreens() throws Exception {
-        TestData.exec(ds, "UPDATE employee SET last_name = 'Park', first_name = 'Minsu', last_name_ko = '박', "
+        TestData.exec(ds, "UPDATE hr_common.employee SET last_name = 'Park', first_name = 'Minsu', last_name_ko = '박', "
                 + "first_name_ko = '민수' WHERE employee_id = " + personId);
 
         users.setEnglishName(adminId, personId, " Pak ", "Min-Soo");
@@ -85,8 +85,8 @@ class UserServiceTest {
     @Test
     void usersListFiltersByDepartmentAndRole() throws Exception {
         long tl = TestData.employee(ds, "2002", "TL", "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET department = 'AM Assembly' WHERE employee_id IN (?, ?)", personId, tl);
-        TestData.exec(ds, "UPDATE employee SET department = 'Quality' WHERE employee_id = ?", adminId);
+        TestData.exec(ds, "UPDATE hr_common.employee SET department = 'AM Assembly' WHERE employee_id IN (?, ?)", personId, tl);
+        TestData.exec(ds, "UPDATE hr_common.employee SET department = 'Quality' WHERE employee_id = ?", adminId);
 
         assertEquals(Arrays.asList("AM Assembly", "Quality"), users.departments());
         assertEquals(2, users.search(null, null, false, "AM Assembly", null, page()).getTotal());
@@ -156,7 +156,7 @@ class UserServiceTest {
         assertEquals("user.lineTaken",
                 keyOf(() -> users.updateProfile(adminId, personId, "TL", "DAY", Collections.singletonList(1L), null)));
         // Once the first TL has left, the line can be given to someone else.
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", other);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", other);
         users.updateProfile(adminId, personId, "TL", "DAY", Collections.singletonList(1L), null);
     }
 
@@ -171,7 +171,7 @@ class UserServiceTest {
         // A supervisor who leaves later stays on the TL until ADMIN picks another.
         long sv = TestData.employee(ds, "3004", "SV", "ACTIVE", null);
         users.updateProfile(adminId, personId, "TL", "DAY", NONE, sv);
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", sv);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", sv);
         users.updateProfile(adminId, personId, "TL", "NIGHT", NONE, sv);
         assertTrue(!users.user(personId).getSupervisor().isValid());
     }

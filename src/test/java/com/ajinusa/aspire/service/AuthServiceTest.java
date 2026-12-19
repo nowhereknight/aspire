@@ -154,13 +154,13 @@ class AuthServiceTest {
 
         TestData.exec(ds, "INSERT INTO line (line_id, line_code, name) VALUES (7, 'L7', 'Line 7')");
         TestData.exec(ds, "INSERT INTO leader_line (employee_id, line_id) VALUES (?, 7)", tlId);
-        TestData.exec(ds, "UPDATE employee SET shift_code = 'DAY' WHERE employee_id = ?", tlId);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = 'DAY' WHERE employee_id = ?", tlId);
         CurrentUser tl = auth.loadUser(tlId);
         assertTrue(tl.isTl());
         assertTrue(tl.getLineIds().contains(7L));
 
         // Terminated after signing in: the next request finds nobody.
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", tlId);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", tlId);
         assertNull(auth.loadUser(tlId));
     }
 
@@ -179,15 +179,15 @@ class AuthServiceTest {
         // tlId: line 7 day shift; nightTl: lines 7 and 8 night shift; otherTl: line 8 day shift.
         // Area North (line 7, and sub 9 through it): svId day, nightSv night.
         // Area South (line 8): otherSv day, nightSv night.
-        TestData.exec(ds, "UPDATE employee SET shift_code = 'DAY' WHERE employee_id = ?", tlId);
-        TestData.exec(ds, "UPDATE employee SET shift_code = 'NIGHT' WHERE employee_id = ?", nightTl);
-        TestData.exec(ds, "UPDATE employee SET shift_code = 'DAY' WHERE employee_id = ?", otherTl);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = 'DAY' WHERE employee_id = ?", tlId);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = 'NIGHT' WHERE employee_id = ?", nightTl);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = 'DAY' WHERE employee_id = ?", otherTl);
         TestData.area(ds, "North", "DAY", svId, 7);
         TestData.area(ds, "North", "NIGHT", nightSv);
         TestData.area(ds, "South", "DAY", otherSv, 8);
         TestData.area(ds, "South", "NIGHT", nightSv);
         // "Reports to" is the org chart only: it gives no lines.
-        TestData.exec(ds, "UPDATE employee SET supervisor_id = ? WHERE employee_id = ?", otherSv, tlId);
+        TestData.exec(ds, "UPDATE aspire_employee SET supervisor_id = ? WHERE employee_id = ?", otherSv, tlId);
         TestData.exec(ds, "INSERT INTO leader_line (employee_id, line_id) VALUES (?, 7)", tlId);
         TestData.exec(ds, "INSERT INTO leader_line (employee_id, line_id) VALUES (?, 7)", nightTl);
         TestData.exec(ds, "INSERT INTO leader_line (employee_id, line_id) VALUES (?, 8)", nightTl);
@@ -225,7 +225,7 @@ class AuthServiceTest {
 
         // A supervisor now on another shift (e.g. moved by the ADP import) no longer
         // manages their areas on the old shift until ADMIN picks them again.
-        TestData.exec(ds, "UPDATE employee SET shift_code = 'NIGHT' WHERE employee_id = ?", svId);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = 'NIGHT' WHERE employee_id = ?", svId);
         assertTrue(auth.loadUser(svId).getLineIds().isEmpty());
 
         // Other roles have no line scope.

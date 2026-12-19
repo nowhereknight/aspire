@@ -127,12 +127,28 @@ a separate MySQL database `hr_common` with
   `hire_date` (may be empty), `password_hash` (bcrypt, the one password), `created_at`, `updated_at`;
 - `hr_common.employee_role`: (`employee_id`, `app_code` HRGA / ASPIRE, `role_code`); a CHECK allows ASPIRE's
   OPERATOR, TL, SV, QUALITY, ADMIN, HR, TRAINING. ASPIRE reads only its `ASPIRE` rows.
-Everything else about a person (shift, supervisor, name typed in English, home style / background, `plain_tint`)
-belongs in an ASPIRE-own table. AJIN did it with its own table plus read-only views named like the old tables, so
-reads did not change, and every write goes to the real tables in one DAO. Still open: IT creating `hr_common`.
+`name_en_typed_yn` is shared too (the names are), so both apps follow ASPIRE's name rule (`KoreanNames`; AJIN
+Connect keeps a copy with `forAdp`: keep the two the same).
+
+**ASPIRE's side is built (2026-12-19).** `db/00_shared_people.sql` is the identical copy (run before 01). In 01:
+- `aspire_employee`: key `employee_id` = the shared number; `shift_code`, `supervisor_id`, `home_style`,
+  `home_background`, `plain_tint`, `created_at`, `updated_at`. A person is in ASPIRE when they have a row here.
+  **Every ASPIRE link to a person points at `aspire_employee (employee_id)`**; row locks (`FOR UPDATE`) too.
+- The role: one `hr_common.employee_role` row per person with `app_code` ASPIRE (`EmployeeDao.setRole` replaces it;
+  AJIN Connect's HRGA rows are never touched).
+- View `employee` with the old columns (`role_code` = the ASPIRE role, OPERATOR when there is none), so every
+  read stayed the same. **A view cannot be written to: every change of a person goes to the real tables, only in
+  `EmployeeDao`** (password and names to `hr_common.employee`, shift / supervisor / looks to `aspire_employee`).
+- The ADP import updates the shared row if AJIN Connect already added the person, else adds it; then adds
+  `aspire_employee` and the OPERATOR role.
+- Tests add people with `TestData.employee` (or write the real tables); never `INSERT INTO employee`.
+  `dev/dev-seed.sql` types people into a work table `seed_people` and copies them over. Local `aspirelocal` was
+  moved in place (9,940 people, numbers kept).
+Still open: IT creating `hr_common` and granting `aspire_app` on it (README).
 
 ## Project files
 
+- `db/00_shared_people.sql`: the people shared with AJIN Connect (identical in both projects; run first).
 - `db/01_schema_and_seed.sql`: all tables, reference data (ILUO levels, void reasons,
   shifts, settings), no plant or employee data. Plant structure and employees come in
   through imports, never typed into scripts.

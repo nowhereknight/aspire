@@ -100,7 +100,7 @@ class RosterServiceTest {
 
     private long person(String associateId, String role, String shift) throws Exception {
         long id = TestData.employee(ds, associateId, role, "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         return id;
     }
 
@@ -392,7 +392,7 @@ class RosterServiceTest {
         // A section of another line is refused; unknown or terminated people too.
         assertEquals("error.invalidInput", keyOf(() -> rosters.add(user(tlDay), r1, "3002", null, t1)));
         assertEquals("roster.noSuchEmployee", keyOf(() -> rosters.add(user(tlDay), r1, "9999", null, s2)));
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", w3);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", w3);
         assertEquals("roster.noSuchEmployee", keyOf(() -> rosters.add(user(tlDay), r1, "3003", null, s2)));
         assertEquals("roster.typeId", keyOf(() -> rosters.add(user(tlDay), r1, "  ", null, s2)));
     }
@@ -412,7 +412,7 @@ class RosterServiceTest {
         UserException several = expect(() -> rosters.add(user(tlDay), r, "Person", null, s2));
         assertEquals("roster.severalMatch", several.getMsg().getKey());
         assertEquals("roster.noSuchEmployee", keyOf(() -> rosters.add(user(tlDay), r, "Nobody", null, s2)));
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", sv);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", sv);
         assertEquals("roster.noSuchEmployee", keyOf(() -> rosters.add(user(tlDay), r, "x", sv, s2)));
     }
 
@@ -420,7 +420,7 @@ class RosterServiceTest {
     void typeAheadListsActiveMatchesByIdOrName() throws Exception {
         assertEquals(3, rosters.findPeople("300", null).size());       // 3001, 3002, 3003
         assertEquals(1, rosters.findPeople("TEST3002", null).size());  // name, any case
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", w3);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", w3);
         assertEquals(2, rosters.findPeople("300", null).size());
         assertTrue(rosters.findPeople("  ", null).isEmpty());
         assertTrue(rosters.findPeople("person", null).size() <= RosterService.PICK_LIMIT);
@@ -919,7 +919,7 @@ class RosterServiceTest {
 
         // w2 left the company. w1 worked (marked present), so B1 goes to w1, not to w3 (B1 takes
         // one person; w3 was last there until 10:00).
-        TestData.exec(ds, "UPDATE employee SET status = 'TERMINATED' WHERE employee_id = ?", w2);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", w2);
         TestData.present(ds, "employee_id = ?", w1);
         RosterService.StartResult next = rosters.start(user(tlDay), l1, DAY2, "DAY");
         assertEquals(2, next.getCopied()); // w4 on S1, w1 on B1: where they were last
@@ -1423,8 +1423,8 @@ class RosterServiceTest {
 
         // On no roster: only the day shift's assembly department is listed (owner, 2026-12-05).
         long w4 = person("3004", "OPERATOR", "DAY");
-        TestData.exec(ds, "UPDATE employee SET department = 'AM Assembly' WHERE employee_id = ?", w3);
-        TestData.exec(ds, "UPDATE employee SET department = 'Maintenance' WHERE employee_id = ?", w4);
+        TestData.exec(ds, "UPDATE hr_common.employee SET department = 'AM Assembly' WHERE employee_id = ?", w3);
+        TestData.exec(ds, "UPDATE hr_common.employee SET department = 'Maintenance' WHERE employee_id = ?", w4);
         AttendanceService.AttendanceList list = att.list(user(tlDay));
         AttendanceService.LineList line = null;
         for (AttendanceService.LineList l : list.getLines()) {

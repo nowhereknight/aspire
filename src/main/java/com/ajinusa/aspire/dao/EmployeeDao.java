@@ -101,9 +101,14 @@ public class EmployeeDao {
         return new LeaderDao().load(conn).scopeOf(employeeId, Role.SV.equals(role));
     }
 
+    /**
+     * Sets the person's password. Since 2026-12-19 it is ONE password shared with AJIN Connect
+     * (hr_common.employee), so it changes there too. Only people who are in ASPIRE.
+     */
     public void setPasswordHash(Connection conn, long employeeId, String hash) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE employee SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
+                "UPDATE hr_common.employee SET password_hash = ?, updated_at = CURRENT_TIMESTAMP "
+                + "WHERE employee_id = ? AND employee_id IN (SELECT employee_id FROM aspire_employee)")) {
             ps.setString(1, hash);
             ps.setLong(2, employeeId);
             ps.executeUpdate();
@@ -127,7 +132,7 @@ public class EmployeeDao {
     /** Remembers the home page style a person picked ("1", "2" or "3"). A preference: not audited. */
     public void setHomeStyle(Connection conn, long employeeId, String style) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE employee SET home_style = ? WHERE employee_id = ?")) {
+                "UPDATE aspire_employee SET home_style = ? WHERE employee_id = ?")) {
             ps.setString(1, style);
             ps.setLong(2, employeeId);
             ps.executeUpdate();
@@ -148,7 +153,7 @@ public class EmployeeDao {
     /** Remembers the home page background a person picked. A preference: not audited. */
     public void setHomeBackground(Connection conn, long employeeId, String background) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE employee SET home_background = ? WHERE employee_id = ?")) {
+                "UPDATE aspire_employee SET home_background = ? WHERE employee_id = ?")) {
             ps.setString(1, background);
             ps.setLong(2, employeeId);
             ps.executeUpdate();
@@ -169,7 +174,7 @@ public class EmployeeDao {
     /** Remembers the Plain look's page colour. A preference: not audited. */
     public void setPlainTint(Connection conn, long employeeId, String tint) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE employee SET plain_tint = ? WHERE employee_id = ?")) {
+                "UPDATE aspire_employee SET plain_tint = ? WHERE employee_id = ?")) {
             ps.setString(1, tint);
             ps.setLong(2, employeeId);
             ps.executeUpdate();
@@ -218,22 +223,46 @@ public class EmployeeDao {
         }
     }
 
-    /** Adds an employee from ADP as an OPERATOR (ADMIN gives other roles on screen). */
+    /**
+     * Adds an employee from ADP as an OPERATOR (ADMIN gives other roles on screen).
+     * The person may already be in the shared table (AJIN Connect's import added them):
+     * then their shared details are updated and only ASPIRE's own row and role are added.
+     */
     public long insertFromImport(Connection conn, String associateId, PersonName name,
                                  String department, java.time.LocalDate hireDate, String status, String shiftCode)
             throws SQLException {
-        String sql = "INSERT INTO employee (associate_id, last_name, first_name, last_name_ko, first_name_ko, "
-                + "name_en_typed_yn, department, hire_date, status, shift_code, role_code) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPERATOR')";
-        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, associateId);
-            int i = bindName(ps, 2, name);
-            ps.setString(i++, department);
-            ps.setDate(i++, hireDate == null ? null : java.sql.Date.valueOf(hireDate));
-            ps.setString(i++, status);
-            ps.setString(i, shiftCode);
+        Long id = sharedId(conn, associateId);
+        if (id == null) {
+            String sql = "INSERT INTO hr_common.employee (last_name, first_name, last_name_ko, first_name_ko, "
+                    + "name_en_typed_yn, department, hire_date, status, associate_id) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                bindShared(ps, name, department, hireDate, status);
+                ps.setString(9, associateId);
+                ps.executeUpdate();
+                id = Ids.generated(ps);
+            }
+        } else {
+            updateShared(conn, id, name, department, hireDate, status);
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO aspire_employee (employee_id, shift_code) VALUES (?, ?)")) {
+            ps.setLong(1, id);
+            ps.setString(2, shiftCode);
             ps.executeUpdate();
-            return Ids.generated(ps);
+        }
+        setRole(conn, id, Role.OPERATOR);
+        return id;
+    }
+
+    /** The shared number of a person by Associate ID, or null (not in either app yet). */
+    private static Long sharedId(Connection conn, String associateId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT employee_id FROM hr_common.employee WHERE associate_id = ?")) {
+            ps.setString(1, associateId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Long.valueOf(rs.getLong(1)) : null;
+            }
         }
     }
 
@@ -241,17 +270,50 @@ public class EmployeeDao {
     public void updateFromImport(Connection conn, long employeeId, PersonName name,
                                  String department, java.time.LocalDate hireDate, String status, String shiftCode)
             throws SQLException {
-        String sql = "UPDATE employee SET last_name = ?, first_name = ?, last_name_ko = ?, first_name_ko = ?, "
-                + "name_en_typed_yn = ?, department = ?, hire_date = ?, status = ?, "
-                + "shift_code = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            int i = bindName(ps, 1, name);
-            ps.setString(i++, department);
-            ps.setDate(i++, hireDate == null ? null : java.sql.Date.valueOf(hireDate));
-            ps.setString(i++, status);
-            ps.setString(i++, shiftCode);
-            ps.setLong(i, employeeId);
+        updateShared(conn, employeeId, name, department, hireDate, status);
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE aspire_employee SET shift_code = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
+            ps.setString(1, shiftCode);
+            ps.setLong(2, employeeId);
             ps.executeUpdate();
+        }
+    }
+
+    /** The shared details (also AJIN Connect's): names, department, hire date, status. */
+    private static void updateShared(Connection conn, long employeeId, PersonName name,
+                                     String department, java.time.LocalDate hireDate, String status)
+            throws SQLException {
+        String sql = "UPDATE hr_common.employee SET last_name = ?, first_name = ?, last_name_ko = ?, "
+                + "first_name_ko = ?, name_en_typed_yn = ?, department = ?, hire_date = ?, status = ?, "
+                + "updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            bindShared(ps, name, department, hireDate, status);
+            ps.setLong(9, employeeId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Binds name (1-5), department, hire date and status (6-8). */
+    private static void bindShared(PreparedStatement ps, PersonName name, String department,
+                                   java.time.LocalDate hireDate, String status) throws SQLException {
+        int i = bindName(ps, 1, name);
+        ps.setString(i++, department);
+        ps.setDate(i++, hireDate == null ? null : java.sql.Date.valueOf(hireDate));
+        ps.setString(i, status);
+    }
+
+    /** Gives the person this ASPIRE role (exactly one per person; AJIN Connect's roles stay). */
+    private static void setRole(Connection conn, long employeeId, String role) throws SQLException {
+        try (PreparedStatement del = conn.prepareStatement(
+                "DELETE FROM hr_common.employee_role WHERE employee_id = ? AND app_code = 'ASPIRE'")) {
+            del.setLong(1, employeeId);
+            del.executeUpdate();
+        }
+        try (PreparedStatement ins = conn.prepareStatement(
+                "INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) VALUES (?, 'ASPIRE', ?)")) {
+            ins.setLong(1, employeeId);
+            ins.setString(2, role);
+            ins.executeUpdate();
         }
     }
 
@@ -259,7 +321,7 @@ public class EmployeeDao {
     public void updateEnglishName(Connection conn, long employeeId, String lastName, String firstName,
                                   boolean typed) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE employee SET last_name = ?, first_name = ?, name_en_typed_yn = ?, "
+                "UPDATE hr_common.employee SET last_name = ?, first_name = ?, name_en_typed_yn = ?, "
                 + "updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
             ps.setString(1, lastName);
             ps.setString(2, firstName);
@@ -423,18 +485,18 @@ public class EmployeeDao {
     public void updateProfile(Connection conn, long employeeId, String role, String shiftCode, Long supervisorId)
             throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE employee SET role_code = ?, shift_code = ?, supervisor_id = ?, "
+                "UPDATE aspire_employee SET shift_code = ?, supervisor_id = ?, "
                 + "updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
-            ps.setString(1, role);
-            ps.setString(2, shiftCode);
+            ps.setString(1, shiftCode);
             if (supervisorId == null) {
-                ps.setNull(3, java.sql.Types.NUMERIC);
+                ps.setNull(2, java.sql.Types.BIGINT);
             } else {
-                ps.setLong(3, supervisorId);
+                ps.setLong(2, supervisorId);
             }
-            ps.setLong(4, employeeId);
+            ps.setLong(3, employeeId);
             ps.executeUpdate();
         }
+        setRole(conn, employeeId, role);
     }
 
     /** Active team leaders, by name (choices in the management matrix). */

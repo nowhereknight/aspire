@@ -29,8 +29,14 @@ class SchemaTest {
         // Minimal plant + people: line 1, section 1, employees 1 (operator) and 2 (SV).
         exec("INSERT INTO line (line_id, line_code, name) VALUES (1, 'L1', 'Line 1')");
         exec("INSERT INTO section (section_id, line_id, section_code, name) VALUES (1, 1, 'S1', 'Section 1')");
-        exec("INSERT INTO employee (employee_id, associate_id, last_name, first_name) VALUES (1, '1001', 'Lopez', 'Ana')");
-        exec("INSERT INTO employee (employee_id, associate_id, last_name, first_name, role_code) VALUES (2, '1002', 'Kim', 'Min', 'SV')");
+        // People: the shared row (hr_common, with AJIN Connect), ASPIRE's own row and the ASPIRE role.
+        exec("INSERT INTO hr_common.employee (employee_id, associate_id, last_name, first_name, status) "
+                + "VALUES (1, '1001', 'Lopez', 'Ana', 'ACTIVE')");
+        exec("INSERT INTO hr_common.employee (employee_id, associate_id, last_name, first_name, status) "
+                + "VALUES (2, '1002', 'Kim', 'Min', 'ACTIVE')");
+        exec("INSERT INTO aspire_employee (employee_id) VALUES (1)");
+        exec("INSERT INTO aspire_employee (employee_id) VALUES (2)");
+        exec("INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) VALUES (2, 'ASPIRE', 'SV')");
     }
 
     @AfterEach

@@ -77,15 +77,15 @@ class LeadershipServiceTest {
         tlB = person("2004", "TL", "DAY");
         tlN = person("2005", "TL", "NIGHT");
         worker = person("3001", "OPERATOR", "DAY");
-        TestData.exec(ds, "UPDATE employee SET supervisor_id = ? WHERE employee_id = ?", svA, tlA);
-        TestData.exec(ds, "UPDATE employee SET supervisor_id = ? WHERE employee_id = ?", svB, tlB);
+        TestData.exec(ds, "UPDATE aspire_employee SET supervisor_id = ? WHERE employee_id = ?", svA, tlA);
+        TestData.exec(ds, "UPDATE aspire_employee SET supervisor_id = ? WHERE employee_id = ?", svB, tlB);
         // Supervisors come from areas: line 1 (and its subline) is in area A, svA on days.
         TestData.area(ds, "A", "DAY", svA, l1);
     }
 
     private long person(String associateId, String role, String shift) throws Exception {
         long id = TestData.employee(ds, associateId, role, "ACTIVE", null);
-        TestData.exec(ds, "UPDATE employee SET shift_code = ? WHERE employee_id = ?", shift, id);
+        TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         return id;
     }
 
