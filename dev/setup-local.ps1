@@ -7,7 +7,7 @@
   never changes server.xml, uniform.xml, or the uniform database.
 
   What it does:
-    1. Builds ASPIRE's local H2 database (~/aspire-dev/aspiredb) from db/NN_*.sql
+    1. Builds ASPIRE's local H2 database (~/aspire-dev/aspirelocal, H2 in MySQL mode; before 2026-12-19 aspiredb in Oracle mode) from db/NN_*.sql
        plus dev/dev-seed.sql (FAKE employees 9001-9006), and gives the fake
        sign-in accounts the dev password below:
          9001 ADMIN, 9002 SV day, 9022 SV night, 9003 + 9020 TL day, 9021 TL night, 9004 QUALITY
@@ -46,10 +46,10 @@ $java      = Join-Path $javaHome 'bin\java.exe'
 $h2Version = '2.2.224'   # must match pom.xml and the uniform app (shared Tomcat lib)
 $h2Jar     = Join-Path $env:USERPROFILE ".m2\repository\com\h2database\h2\$h2Version\h2-$h2Version.jar"
 $dbDir     = Join-Path $env:USERPROFILE 'aspire-dev'
-$dbFile    = Join-Path $dbDir 'aspiredb.mv.db'
+$dbFile    = Join-Path $dbDir 'aspirelocal.mv.db'
 # "~" = your user folder. AUTO_SERVER lets other tools open the database
 # while Tomcat is running.
-$dbUrl     = 'jdbc:h2:~/aspire-dev/aspiredb;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER=TRUE'
+$dbUrl     = 'jdbc:h2:~/aspire-dev/aspirelocal;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=LOW;AUTO_SERVER=TRUE'
 $docBase   = Join-Path $project 'target\aspire'
 $contextFile = Join-Path $tomcat 'conf\Catalina\localhost\aspire.xml'
 # LOCAL ONLY: password for the fake dev accounts (never used anywhere real).
@@ -140,7 +140,7 @@ if ($WeatherContact) {
 $contextXml = @"
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- LOCAL DEVELOPMENT ONLY. Written by ASPIRE's dev/setup-local.ps1.
-     Production uses IT's Oracle DataSource. -->
+     Production uses IT's MySQL DataSource. -->
 <Context docBase="$docBase" reloadable="true">
     <Resource name="jdbc/AspireDB" auth="Container" type="javax.sql.DataSource"
               driverClassName="org.h2.Driver"

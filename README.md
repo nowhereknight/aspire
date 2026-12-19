@@ -34,11 +34,11 @@ both printable for IATF 16949 audits (Phase 6).
 | Deployable | One WAR file, `aspire.war`, separate from the uniform app (no shared tables or code) |
 | Server | The existing Apache Tomcat that hosts AJINUSA MES (target Tomcat 8.5/9, Servlet 3.1, `javax.*`) |
 | Java | Built for Java 8 or later |
-| Database | Its own schema in the existing Oracle database (12c or later, **AL32UTF8** character set needed for Korean) |
+| Database | **MySQL 8.0 or newer** (IT, 2026-12-19; was planned as Oracle): its own database, InnoDB, **`utf8mb4`** (needed for Korean), plus the people shared with AJIN Connect (see "Database") |
 | Libraries in the WAR | jBCrypt 0.4 (password hashing), Apache Taglibs JSTL 1.2.5 (page output escaping). Same versions as the uniform app. Tomcat provides the Servlet API. |
 | Front end | Plain HTML, CSS and a little JavaScript, all served from the WAR (no CDNs) |
 
-**To confirm with IT:** the exact Java, Tomcat and Oracle versions. If Tomcat is 10 or
+**To confirm with IT:** the exact Java, Tomcat and MySQL versions. If Tomcat is 10 or
 later, the code must switch from `javax.*` to `jakarta.*`.
 
 ## Build
@@ -50,14 +50,27 @@ mvn package
 ```
 
 The output is `target/aspire.war`. The build runs all automated tests first (196 today)
-and stops if any fail. The tests use a temporary in-memory H2 database, so no Oracle
-access is needed to build.
+and stops if any fail. The tests use a temporary in-memory H2 database (MySQL mode), so no
+database access is needed to build.
 
 ## Database
 
-1. Create a schema or user for ASPIRE in the existing Oracle database (AL32UTF8).
-2. Run the scripts in `db/` in file-name order, using your usual tool (for example
-   SQL*Plus or SQL Developer). Today there is one script: `01_schema_and_seed.sql`.
+1. Create ASPIRE's database and its user in Unicode (otherwise Korean names are stored as `?`):
+
+   ```sql
+   CREATE DATABASE aspire CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   CREATE USER 'aspire_app'@'TOMCAT-HOST' IDENTIFIED BY '********';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON aspire.* TO 'aspire_app'@'TOMCAT-HOST';
+   ```
+
+   Server settings: `max_allowed_packet` at least `64M` (part videos up to 20 MB are kept in the database),
+   `innodb_redo_log_capacity` at least `512M` (MySQL refuses one file larger than 10% of the redo log; older
+   versions: `innodb_log_file_size` x number of files), the same time zone as the Tomcat server,
+   `lower_case_table_names` left at the default. Text comparisons follow MySQL's default collation (not case-
+   or accent-sensitive), as the app expects.
+2. Run the scripts in `db/` in file-name order with a UTF-8 client, for example
+   `mysql --default-character-set=utf8mb4 aspire < db\01_schema_and_seed.sql`. Today there is one script:
+   `01_schema_and_seed.sql`.
 3. The script creates tables and reference data only (settings, shifts, lunch windows,
    ILUO levels, void reasons). Plant structure and employees are loaded through the
    app's imports.
@@ -93,13 +106,14 @@ access is needed to build.
 
    ```xml
    <Resource name="jdbc/AspireDB" auth="Container" type="javax.sql.DataSource"
-             driverClassName="oracle.jdbc.OracleDriver"
-             url="jdbc:oracle:thin:@//HOST:PORT/SERVICE"
-             username="..." password="..."
-             maxTotal="20" maxIdle="5" validationQuery="SELECT 1 FROM DUAL"/>
+             driverClassName="com.mysql.cj.jdbc.Driver"
+             url="jdbc:mysql://DB-HOST:3306/aspire?characterEncoding=UTF-8&amp;connectionTimeZone=LOCAL&amp;sslMode=REQUIRED"
+             username="aspire_app" password="..."
+             defaultTransactionIsolation="READ_COMMITTED"
+             maxTotal="20" maxIdle="5" validationQuery="SELECT 1"/>
    ```
 
-   The Oracle JDBC driver jar must be in Tomcat's `lib` folder. It probably already is, for MES.
+   The MySQL Connector/J jar must be in Tomcat's `lib` folder (the same one AJIN Connect uses).
 
 2. Copy `aspire.war` into Tomcat's `webapps` folder.
 3. Open `https://ajinmes.towamc.com:8443/aspire/health`.
@@ -171,8 +185,8 @@ in the WAR:
 
 ```
 set ASPIRE_DB_PASSWORD=...            (database password; never on the command line)
-java -cp "WEB-INF\classes;WEB-INF\lib\*;<path to ojdbc jar>" ^
-     com.ajinusa.aspire.util.SetUserPassword jdbc:oracle:thin:@//HOST:PORT/SERVICE ASPIRE_USER 1234 ADMIN
+java -cp "WEB-INF\classes;WEB-INF\lib\*;<path to mysql-connector-j jar>" ^
+     com.ajinusa.aspire.util.SetUserPassword "jdbc:mysql://DB-HOST:3306/aspire?sslMode=REQUIRED" aspire_app 1234 ADMIN
 ```
 
 Run it from the unpacked `webapps\aspire` folder. It asks for the new password

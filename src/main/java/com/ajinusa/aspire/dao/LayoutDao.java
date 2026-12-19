@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -135,7 +136,7 @@ public class LayoutDao {
         }
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO layout_image (line_id, area_id, content_type, "
                 + "image_data, width_px, height_px, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                new String[] {"IMAGE_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             setId(ps, 1, lineId);
             setId(ps, 2, lineId != null ? null : areaId);
             ps.setString(3, contentType);
@@ -170,7 +171,7 @@ public class LayoutDao {
     public long insertMarker(Connection conn, long imageId, String kind, String direction, double x, double y,
                              double w, double h) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO layout_marker (image_id, kind, direction, "
-                + "x_pct, y_pct, w_pct, h_pct) VALUES (?, ?, ?, ?, ?, ?, ?)", new String[] {"MARKER_ID"})) {
+                + "x_pct, y_pct, w_pct, h_pct) VALUES (?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, imageId);
             ps.setString(2, kind);
             ps.setString(3, direction);

@@ -175,7 +175,7 @@ public class CoverageDao {
         List<CriticalSection> out = new ArrayList<CriticalSection>();
         try (PreparedStatement ps = conn.prepareStatement(
                 "SELECT s.section_id, s.name, s.min_qualified, l.line_id, l.name, "
-                + "(SELECT LISTAGG(t.name, ', ') WITHIN GROUP (ORDER BY t.sort_order, t.name) "
+                + "(SELECT GROUP_CONCAT(t.name ORDER BY t.sort_order, t.name SEPARATOR ', ') "
                 + "   FROM station t WHERE t.section_id = s.section_id AND t.active_yn = 'Y') "
                 + "FROM section s JOIN line l ON l.line_id = s.line_id "
                 + "WHERE s.active_yn = 'Y' AND l.active_yn = 'Y' AND (EXISTS (SELECT 1 FROM station t "

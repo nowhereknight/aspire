@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
@@ -93,7 +94,7 @@ public class TrainingDao {
     public long insert(Connection conn, Training t, long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO training (code, name, name_es, name_ko, "
                 + "description, validity_months, passing_score, approver_role, driver_yn, active_yn, created_by, created_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] {"TRAINING_ID"})) {
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, t.getCode());
             int i = bindTraining(ps, 2, t);
             ps.setLong(i, by);
@@ -211,7 +212,7 @@ public class TrainingDao {
     public long insertCert(Connection conn, TrainingCert c, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO training_cert (training_id, employee_id, "
                 + "trained_on, score, trainer_name, note, status, expires_on, recorded_by, recorded_at, "
-                + "recorder_signature_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] {"TCERT_ID"})) {
+                + "recorder_signature_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, c.getTrainingId());
             ps.setLong(2, c.getEmployeeId());
             ps.setDate(3, Date.valueOf(c.getTrainedOn()));

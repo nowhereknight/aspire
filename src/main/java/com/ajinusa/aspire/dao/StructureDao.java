@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -150,7 +151,7 @@ public class StructureDao {
 
     public long insertLine(Connection conn, String lineCode, String name) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO line (line_code, name) VALUES (?, ?)", new String[] {"LINE_ID"})) {
+                "INSERT INTO line (line_code, name) VALUES (?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, lineCode);
             ps.setString(2, name);
             ps.executeUpdate();
@@ -190,7 +191,7 @@ public class StructureDao {
             + "CASE WHEN EXISTS (SELECT 1 FROM station c WHERE c.section_id = s.section_id AND c.active_yn = 'Y' "
             + "AND c.critical_yn = 'Y') THEN 'Y' ELSE 'N' END, s.min_qualified, s.active_yn, "
             + "(SELECT COUNT(*) FROM station t WHERE t.section_id = s.section_id), "
-            + "(SELECT LISTAGG(t.name, ', ') WITHIN GROUP (ORDER BY t.sort_order, t.name) "
+            + "(SELECT GROUP_CONCAT(t.name ORDER BY t.sort_order, t.name SEPARATOR ', ') "
             + "   FROM station t WHERE t.section_id = s.section_id AND t.active_yn = 'Y'), "
             // Kinds of work (owner, 2026-12-01): one active station of a kind tags the section.
             + kind("buffing_yn") + ", " + kind("welding_yn") + ", " + kind("taping_yn") + ", " + kind("co2_yn") + ", "
@@ -240,7 +241,7 @@ public class StructureDao {
 
     public long insertSection(Connection conn, long lineId, String sectionCode, String name) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO section (line_id, section_code, name) VALUES (?, ?, ?)", new String[] {"SECTION_ID"})) {
+                "INSERT INTO section (line_id, section_code, name) VALUES (?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, lineId);
             ps.setString(2, sectionCode);
             ps.setString(3, name);
@@ -336,7 +337,7 @@ public class StructureDao {
 
     public long insertStation(Connection conn, long sectionId, String stationCode, String name) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO station (section_id, station_code, name) VALUES (?, ?, ?)", new String[] {"STATION_ID"})) {
+                "INSERT INTO station (section_id, station_code, name) VALUES (?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, sectionId);
             ps.setString(2, stationCode);
             ps.setString(3, name);

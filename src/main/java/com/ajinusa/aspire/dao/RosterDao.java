@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -60,7 +61,7 @@ public class RosterDao {
             throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(daySelect()
                 + "WHERE r.line_id = ? AND r.shift_code = ? AND r.work_date < ? AND r.status = 'CONFIRMED' "
-                + "ORDER BY r.work_date DESC FETCH FIRST 1 ROWS ONLY")) {
+                + "ORDER BY r.work_date DESC LIMIT 1")) {
             ps.setLong(1, lineId);
             ps.setString(2, shift);
             ps.setDate(3, Date.valueOf(date));
@@ -79,7 +80,7 @@ public class RosterDao {
                 + "WHERE r.line_id = ? AND r.shift_code = ? AND r.work_date < ? AND r.status <> 'NOT_RUN' "
                 + "AND EXISTS (SELECT 1 FROM roster_assignment a WHERE a.roster_id = r.roster_id "
                 + "AND a.kind = 'REGULAR' AND a.source <> 'OVERTIME') "
-                + "ORDER BY r.work_date DESC FETCH FIRST 1 ROWS ONLY")) {
+                + "ORDER BY r.work_date DESC LIMIT 1")) {
             ps.setLong(1, lineId);
             ps.setString(2, shift);
             ps.setDate(3, Date.valueOf(date));
@@ -141,7 +142,7 @@ public class RosterDao {
                           Timestamp createdAt) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO roster_day (work_date, shift_code, line_id, status, created_by, created_at) "
-                + "VALUES (?, ?, ?, 'DRAFT', ?, ?)", new String[] {"ROSTER_ID"})) {
+                + "VALUES (?, ?, ?, 'DRAFT', ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setDate(1, Date.valueOf(date));
             ps.setString(2, shift);
             ps.setLong(3, lineId);
@@ -488,7 +489,7 @@ public class RosterDao {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO roster_assignment (roster_id, work_date, shift_code, employee_id, section_id, "
                 + "slot_start, slot_end, kind, attendance, attendance_src, source, updated_by, updated_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] {"ASSIGNMENT_ID"})) {
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, day.getRosterId());
             ps.setDate(2, Date.valueOf(day.getWorkDate()));
             ps.setString(3, day.getShiftCode());

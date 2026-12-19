@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -33,13 +34,13 @@ public class CertificationDao {
             + "c.section_id, s.section_code, s.name, s.line_id, l.name, "
             + "c.level_code, k.name_en, k.name_es, k.name_ko, k.qualified_yn, c.status, "
             + "c.assessed_by, " + NameColumns.firstLast("a") + ", c.assessed_at, c.assessment_note, "
-            // (Oracle joins NULL text as '', so a missing person would show as " ": hence the CASEs.)
+            // (A missing person must come back as NULL, not as a blank name: hence the CASEs.)
             + "CASE WHEN d.employee_id IS NULL THEN NULL ELSE " + NameColumns.firstLast("d") + " END, "
             + "c.decided_at, c.decision_note, c.approved_on, c.expires_on, "
             + "CASE WHEN v.employee_id IS NULL THEN NULL ELSE " + NameColumns.firstLast("v") + " END, "
             + "c.voided_at, r.name_en, r.name_es, r.name_ko, c.void_note, "
             // The section's active stations (shown after the section name everywhere).
-            + "(SELECT LISTAGG(t.name, ', ') WITHIN GROUP (ORDER BY t.sort_order, t.name) "
+            + "(SELECT GROUP_CONCAT(t.name ORDER BY t.sort_order, t.name SEPARATOR ', ') "
             + "   FROM station t WHERE t.section_id = s.section_id AND t.active_yn = 'Y'), "
             + "c.rating_quality, c.rating_safety, c.rating_cycle, c.rating_standard, "
             // Signatures (owner, 2026-12-01): TL on the assessment, SV on the approval.
@@ -192,11 +193,11 @@ public class CertificationDao {
         } else if ("status".equals(page.getSort())) {
             order = "c.status " + dir + ", " + byWorker;
         } else if ("expires".equals(page.getSort())) {
-            order = "c.expires_on " + dir + " NULLS LAST, " + byWorker; // none (pending, rejected): at the end
+            order = "(c.expires_on) IS NULL, c.expires_on " + dir + ", " + byWorker; // none (pending, rejected): at the end
         } else {
             order = "COALESCE(c.voided_at, c.decided_at, c.assessed_at) " + dir;
         }
-        String sql = select() + where + "ORDER BY " + order + ", c.cert_id " + dir + " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        String sql = select() + where + "ORDER BY " + order + ", c.cert_id " + dir + " LIMIT ?, ?";
         List<CertRow> rows = new ArrayList<CertRow>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             int i = bindAll(ps, params);
@@ -345,7 +346,7 @@ public class CertificationDao {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO certification (employee_id, section_id, level_code, status, assessed_by, assessed_at, "
                 + "assessment_note, rating_quality, rating_safety, rating_cycle, rating_standard) "
-                + "VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?)", new String[] {"CERT_ID"})) {
+                + "VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, employeeId);
             ps.setLong(2, sectionId);
             ps.setString(3, levelCode);
@@ -387,7 +388,7 @@ public class CertificationDao {
     public long insertSignature(Connection conn, long employeeId, Timestamp at, byte[] png) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO signature (employee_id, signed_at, image_png) VALUES (?, ?, ?)",
-                new String[] {"SIGNATURE_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, employeeId);
             ps.setTimestamp(2, at);
             ps.setBytes(3, png);

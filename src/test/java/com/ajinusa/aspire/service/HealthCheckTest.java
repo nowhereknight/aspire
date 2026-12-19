@@ -28,7 +28,7 @@ class HealthCheckTest {
     void downWhenSchemaIsMissing() {
         // An empty database: connection works but there is no app_setting table.
         JdbcDataSource empty = new JdbcDataSource();
-        empty.setURL("jdbc:h2:mem:aspire_empty;MODE=Oracle");
+        empty.setURL("jdbc:h2:mem:aspire_empty;MODE=MySQL;DATABASE_TO_LOWER=TRUE");
         HealthCheck.Result r = HealthCheck.check(empty);
         assertFalse(r.ok);
         // No database error details on the page.

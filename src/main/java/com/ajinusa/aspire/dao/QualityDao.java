@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ public class QualityDao {
                              Long stationId, boolean critical, long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO quality_defect (category_code, type_code, section_id, station_id, critical_yn, created_by, "
-                + "created_at, kind_code, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] {"DEFECT_ID"})) {
+                + "created_at, kind_code, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, category);
             ps.setString(2, type);
             setLong(ps, 3, sectionId);
@@ -202,7 +203,7 @@ public class QualityDao {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO quality_occurrence (defect_id, seq, occurred_on, work_date, description, found_at, "
                 + "root_cause, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                new String[] {"OCCURRENCE_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, defectId);
             ps.setInt(2, seq);
             ps.setDate(3, Date.valueOf(occurredOn));
@@ -367,7 +368,7 @@ public class QualityDao {
                               Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO quality_picture (occurrence_id, content_type, image_data, byte_size, uploaded_by, "
-                + "uploaded_at) VALUES (?, ?, ?, ?, ?, ?)", new String[] {"PICTURE_ID"})) {
+                + "uploaded_at) VALUES (?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, occurrenceId);
             ps.setString(2, contentType);
             ps.setBytes(3, data);

@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,7 +22,7 @@ public class ImportDao {
                       java.sql.Timestamp startedAt) throws SQLException {
         String sql = "INSERT INTO adp_import (import_kind, source, file_name, status, started_by, started_at) "
                 + "VALUES (?, ?, ?, 'RUNNING', ?, ?)";
-        try (PreparedStatement ps = conn.prepareStatement(sql, new String[] {"IMPORT_ID"})) {
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, kind);
             ps.setString(2, source);
             ps.setString(3, Texts.fitChars(fileName, MAX_FILE_NAME));
@@ -54,7 +55,7 @@ public class ImportDao {
         String sql = "SELECT i.import_id, i.import_kind, i.source, i.file_name, i.status, i.rows_read, "
                 + "i.rows_ok, i.rows_skipped, i.started_at, " + NameColumns.first("e") + ", " + NameColumns.last("e") + " "
                 + "FROM adp_import i LEFT JOIN employee e ON e.employee_id = i.started_by "
-                + "WHERE i.import_kind = ? ORDER BY i.started_at DESC, i.import_id DESC FETCH FIRST ? ROWS ONLY";
+                + "WHERE i.import_kind = ? ORDER BY i.started_at DESC, i.import_id DESC LIMIT ?";
         List<ImportRun> out = new ArrayList<ImportRun>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, kind);

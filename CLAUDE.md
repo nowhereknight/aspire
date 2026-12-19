@@ -45,12 +45,28 @@ steps. Ask before adding any new library, tool, or external service.
 - **Versions not yet confirmed by IT.** Until they are, target Java 8 language level,
   Servlet 3.1, **`javax.servlet`** packages (Tomcat 8.5/9). If IT reports Tomcat 10+,
   switch to `jakarta.*`.
-- Production database: **MySQL** (IT, 2026-12-19; was assumed Oracle 12c+, and the scripts and SQL are
-  still written for Oracle until they are converted). Version not confirmed: target **MySQL 8.0+**, InnoDB,
-  `utf8mb4` (Korean). ASPIRE's own database, plus the shared people tables (below). Connection from a Tomcat
-  **JNDI DataSource** (`java:comp/env/jdbc/AspireDB`) configured by IT. Credentials never in code.
-- Local development: **H2**, file-based (Oracle compatibility mode today; MySQL mode once converted). Keep
-  SQL portable between H2 and the production database.
+- Production database: **MySQL** (IT, 2026-12-19; was assumed Oracle 12c+). Version not confirmed: target
+  **MySQL 8.0+**, InnoDB, `utf8mb4` (Korean). ASPIRE's own database, plus the shared people tables (below).
+  Connection from a Tomcat **JNDI DataSource** (`java:comp/env/jdbc/AspireDB`) configured by IT. Credentials
+  never in code.
+- Local development and tests: **H2 in MySQL mode** (`MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=LOW`),
+  file `~/aspire-dev/aspirelocal` (the Oracle-mode `aspiredb` of before 2026-12-19 is only a backup).
+  **Converted 2026-12-19** (script, Java SQL, tests, dev scripts, local data copied). Keep SQL portable between
+  H2 and MySQL 8. H2 also accepts Oracle SQL that MySQL refuses, so `MySqlPortabilityTest` fails on it:
+  - Types: `VARCHAR(n)` (sizes are characters), `INT` / `BIGINT` / `DECIMAL(p,s)`, `BIGINT AUTO_INCREMENT` ids,
+    `DATETIME(6)` with `DEFAULT CURRENT_TIMESTAMP(6)`, `LONGBLOB` (a MySQL `BLOB` holds only 64 KB), `LONGTEXT`.
+  - Links only as `FOREIGN KEY (col) REFERENCES t (c)`: MySQL 8 silently ignores `REFERENCES` on a column.
+  - Paging `LIMIT ?, ?` (offset, count) or `LIMIT n`; never `OFFSET .. ROWS` / `FETCH FIRST`.
+  - `CONCAT(a, b)`, never `||` (it means OR in MySQL); `GROUP_CONCAT(x ORDER BY y SEPARATOR ', ')`, not `LISTAGG`.
+    "Empty last": `(x) IS NULL, x ASC`, never `NULLS LAST`; **MySQL sorts empty values first**, so a sort on a
+    column that may be empty needs it. LIKE escapes with `ESCAPE '!'`. New row ids via
+    `Statement.RETURN_GENERATED_KEYS` + `Ids.generated`.
+  - **Store NULL, never `''`**: Oracle turned `''` into NULL, MySQL keeps it, and `IS NULL` / `COALESCE` checks
+    (Korean names, department, shift) then miss it.
+  - No Oracle functions (`NVL`, `DECODE`, `TO_CHAR`, `SYSDATE`, `TRUNC`, `LISTAGG`, ...), `CHAR_LENGTH` not
+    `LENGTH` (bytes), no date + number arithmetic; no reserved MySQL words as names (`rank`, `lead`, `rows`, ...).
+    An `UPDATE` / `DELETE` may not read its own table in a sub-query.
+  - Text comparisons in MySQL are not case- or accent-sensitive (`utf8mb4_0900_ai_ci`); H2 is case-sensitive.
 - Front end: plain HTML, CSS, JavaScript. **All assets served locally; no CDNs.**
   Used on shared floor tablets and office PCs: large touch targets on floor screens.
 - **HTTPS only.**
@@ -67,7 +83,7 @@ steps. Ask before adding any new library, tool, or external service.
 
 - One local Tomcat 9.0.98 (`%USERPROFILE%\tools`) serves both apps on HTTPS 8443:
   `https://localhost:8443/uniform` and `https://localhost:8443/aspire`.
-- `dev\setup-local.ps1` builds ASPIRE's H2 database (`~/aspire-dev/aspiredb`) and writes
+- `dev\setup-local.ps1` builds ASPIRE's H2 database (`~/aspire-dev/aspirelocal`, MySQL mode) and writes
   `conf\Catalina\localhost\aspire.xml`. Tomcat auto-deploys it; no restart needed.
 - **Never change `server.xml`, `uniform.xml`, the uniform database or Tomcat's `lib`
   from this project.** HTTPS and the H2 driver are set up by the uniform app's own
@@ -100,8 +116,20 @@ Owner's answers (2026-12-19). Management has not decided how user IDs and passwo
 Conflicts found 2026-12-19 that the change must remove: the two `employee` tables differ (keys, roles, password
 column, status values, name sizes); both add `plain_tint` with a constraint of the same name
 (`ck_employee_plain_tint`) and different values (ASPIRE allows WHITE, AJIN Connect does not); ASPIRE's
-`Settings` reads every `app_setting` row (fine once each app has its own table). Still open: where the shared
-tables live (set up by IT) and which person columns stay shared vs move to each app's own table.
+`Settings` reads every `app_setting` row (fine once each app has its own table).
+
+**AJIN Connect's side is built (2026-12-19).** The shared tables are defined in AJIN Connect's
+`db/00_shared_people.sql`; ASPIRE must keep an **identical copy** (run first, `IF NOT EXISTS`, safe to run twice):
+a separate MySQL database `hr_common` with
+- `hr_common.employee`: `employee_id` BIGINT AUTO_INCREMENT (ASPIRE links here), `associate_id` VARCHAR(20)
+  unique (AJIN links here; **4 digits, zero padded**, as AJIN's import writes them), `first_name` / `last_name`
+  VARCHAR(80), `first_name_ko` / `last_name_ko`, `status` ACTIVE / LEAVE / TERMINATED, `department` VARCHAR(100),
+  `hire_date` (may be empty), `password_hash` (bcrypt, the one password), `created_at`, `updated_at`;
+- `hr_common.employee_role`: (`employee_id`, `app_code` HRGA / ASPIRE, `role_code`); a CHECK allows ASPIRE's
+  OPERATOR, TL, SV, QUALITY, ADMIN, HR, TRAINING. ASPIRE reads only its `ASPIRE` rows.
+Everything else about a person (shift, supervisor, name typed in English, home style / background, `plain_tint`)
+belongs in an ASPIRE-own table. AJIN did it with its own table plus read-only views named like the old tables, so
+reads did not change, and every write goes to the real tables in one DAO. Still open: IT creating `hr_common`.
 
 ## Project files
 

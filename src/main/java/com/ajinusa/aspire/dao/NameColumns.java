@@ -49,14 +49,14 @@ public final class NameColumns {
     /** "First Last" (Korean names in Korean order: "Last First"). */
     static String firstLast(String a) {
         check(a);
-        String english = a + ".first_name || ' ' || " + a + ".last_name";
+        String english = "CONCAT(" + a + ".first_name, ' ', " + a + ".last_name)";
         return korean() ? "CASE WHEN " + a + ".last_name_ko IS NULL THEN " + english + " ELSE "
-                + a + ".last_name_ko || ' ' || " + a + ".first_name_ko END" : english;
+                + "CONCAT(" + a + ".last_name_ko, ' ', " + a + ".first_name_ko) END" : english;
     }
 
     /** "Last, First". */
     static String lastFirst(String a) {
-        return last(a) + " || ', ' || " + first(a);
+        return "CONCAT(" + last(a) + ", ', ', " + first(a) + ")";
     }
 
     private static void check(String alias) {

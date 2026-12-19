@@ -6,6 +6,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
@@ -37,7 +38,7 @@ public class WarningDao {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO warning (employee_id, kind, level_code, incident_date, reason, improvement_plan, status, "
                 + "source, import_id, import_key, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, 'TO_SERVE', ?, ?, ?, ?, ?)",
-                new String[] {"WARNING_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, w.getEmployeeId());
             ps.setString(2, w.getKind());
             ps.setString(3, w.getLevelCode());

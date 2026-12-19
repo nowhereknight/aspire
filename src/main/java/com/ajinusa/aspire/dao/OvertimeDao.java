@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -165,7 +166,7 @@ public class OvertimeDao {
                            Long fromSectionId, Long stayerId, long by, Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO overtime_swap (work_date, shift_code, "
                 + "section_id, employee_id, from_section_id, stayer_id, status, proposed_by, proposed_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, 'PROPOSED', ?, ?)", new String[] {"SWAP_ID"})) {
+                + "VALUES (?, ?, ?, ?, ?, ?, 'PROPOSED', ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setDate(1, Date.valueOf(date));
             ps.setString(2, shift);
             ps.setLong(3, sectionId);

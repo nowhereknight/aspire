@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -111,7 +112,7 @@ public class ShiftDao {
                             String start, String end) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO shift_break (shift_code, name_en, name_es, name_ko, start_time, end_time) "
-                + "VALUES (?, ?, ?, ?, ?, ?)", new String[] {"BREAK_ID"})) {
+                + "VALUES (?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, shiftCode);
             ps.setString(2, nameEn);
             ps.setString(3, nameEs);

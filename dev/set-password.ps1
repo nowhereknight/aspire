@@ -10,7 +10,7 @@
   Works while Tomcat is running. Run "mvn package" first.
 
   In production IT runs the same tool (com.ajinusa.aspire.util.SetUserPassword)
-  against Oracle; see README.md "First administrator".
+  against MySQL; see README.md "First administrator".
 #>
 param(
     [Parameter(Mandatory = $true)][string]$AssociateId,
@@ -32,7 +32,7 @@ $cp = @(
 if (-not (Test-Path $classes)) { throw "Run 'mvn package' first." }
 
 # Must match the URL in dev/setup-local.ps1.
-$dbUrl = 'jdbc:h2:~/aspire-dev/aspiredb;MODE=Oracle;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER=TRUE'
+$dbUrl = 'jdbc:h2:~/aspire-dev/aspirelocal;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=LOW;AUTO_SERVER=TRUE'
 
 $toolArgs = @($dbUrl, 'sa', $AssociateId)
 if ($Role) { $toolArgs += $Role }

@@ -6,6 +6,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -300,7 +301,7 @@ public class HireDao {
     public long insertSession(Connection conn, LocalDate heldOn, String topic, String trainer, String note, long by,
                               Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO hire_training (held_on, topic, trainer_name, note, "
-                + "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)", new String[] {"SESSION_ID"})) {
+                + "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setDate(1, Date.valueOf(heldOn));
             ps.setString(2, topic);
             ps.setString(3, trainer);
@@ -354,7 +355,7 @@ public class HireDao {
     public long insertFile(Connection conn, long sessionId, String kind, String fileName, byte[] content, long by,
                            Timestamp at) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO hire_training_file (session_id, kind, file_name, "
-                + "size_bytes, content, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?)", new String[] {"FILE_ID"})) {
+                + "size_bytes, content, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, sessionId);
             ps.setString(2, kind);
             ps.setString(3, fileName);

@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,7 +50,7 @@ public class AreaDao {
 
     public long insert(Connection conn, String name) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement("INSERT INTO area (name) VALUES (?)",
-                new String[] {"AREA_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, name);
             ps.executeUpdate();
             return Ids.generated(ps);

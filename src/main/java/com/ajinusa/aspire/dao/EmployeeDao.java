@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -224,7 +225,7 @@ public class EmployeeDao {
         String sql = "INSERT INTO employee (associate_id, last_name, first_name, last_name_ko, first_name_ko, "
                 + "name_en_typed_yn, department, hire_date, status, shift_code, role_code) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPERATOR')";
-        try (PreparedStatement ps = conn.prepareStatement(sql, new String[] {"EMPLOYEE_ID"})) {
+        try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, associateId);
             int i = bindName(ps, 2, name);
             ps.setString(i++, department);
@@ -289,7 +290,7 @@ public class EmployeeDao {
         return "SELECT e.employee_id, e.associate_id, " + NameColumns.last("e") + ", " + NameColumns.first("e")
             + ", e.department, e.status, "
             + "e.role_code, e.shift_code, CASE WHEN e.password_hash IS NULL THEN 'N' ELSE 'Y' END, "
-            + "(SELECT LISTAGG(l.name, ', ') WITHIN GROUP (ORDER BY l.name) "
+            + "(SELECT GROUP_CONCAT(l.name ORDER BY l.name SEPARATOR ', ') "
             + "   FROM leader_line ll JOIN line l ON l.line_id = ll.line_id WHERE ll.employee_id = e.employee_id), "
             + "e.supervisor_id, s.associate_id, " + NameColumns.last("s") + ", " + NameColumns.first("s")
             + ", s.status, s.role_code, "
@@ -385,12 +386,12 @@ public class EmployeeDao {
         } else if ("dept".equals(page.getSort())) {
             order = "e.department " + dir + ", " + byName("ASC");
         } else if ("hired".equals(page.getSort())) {
-            order = "e.hire_date " + dir + " NULLS LAST, " + byName("ASC"); // no hire date: always at the end
+            order = "(e.hire_date) IS NULL, e.hire_date " + dir + ", " + byName("ASC"); // no hire date: always at the end
         } else {
             order = "e.associate_id " + dir;
         }
         String sql = userSelect() + where + "ORDER BY " + order + ", e.employee_id "
-                + "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                + "LIMIT ?, ?";
         List<UserRow> rows = new ArrayList<UserRow>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             int i = bind(ps, params);

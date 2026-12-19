@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.LocalDate;
@@ -28,7 +29,7 @@ public class AbsenceDao {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO planned_absence (employee_id, kind, date_from, date_to, shift_code, from_min, to_min, "
                 + "note, status, created_by, created_at, reason_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?)",
-                new String[] {"ABSENCE_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, a.getEmployeeId());
             ps.setString(2, a.getKind());
             ps.setDate(3, Date.valueOf(a.getDateFrom()));

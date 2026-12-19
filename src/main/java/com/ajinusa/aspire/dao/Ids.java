@@ -6,9 +6,8 @@ import java.sql.SQLException;
 
 /**
  * Reads the ID the database generated for a new row.
- * The statement must be prepared with the ID column's name in UPPER case,
- * e.g. prepareStatement(sql, new String[] {"LINE_ID"}): Oracle otherwise
- * returns its internal ROWID instead of the number.
+ * The statement must be prepared with Statement.RETURN_GENERATED_KEYS
+ * (MySQL returns the AUTO_INCREMENT value; converted from Oracle 2026-12-19).
  */
 final class Ids {
 

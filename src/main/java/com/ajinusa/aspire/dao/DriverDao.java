@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -273,7 +274,7 @@ public class DriverDao {
         try (PreparedStatement ps = conn.prepareStatement(
                 "INSERT INTO roster_driver (roster_id, work_date, shift_code, line_id, employee_id, slot_start, "
                 + "slot_end, kind, attendance, attendance_src, updated_by, updated_at) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", new String[] {"DRIVER_ROW_ID"})) {
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, day.getRosterId());
             ps.setDate(2, Date.valueOf(day.getWorkDate()));
             ps.setString(3, day.getShiftCode());

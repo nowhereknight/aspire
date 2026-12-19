@@ -83,7 +83,7 @@ public class AuditDao {
     public List<Timestamp> recentFailures(Connection conn, String typedId, Timestamp after, int limit)
             throws SQLException {
         String sql = "SELECT logged_at FROM audit_log WHERE typed_id = ? AND action = 'LOGIN_FAIL' "
-                + "AND logged_at > ? ORDER BY logged_at DESC FETCH FIRST ? ROWS ONLY";
+                + "AND logged_at > ? ORDER BY logged_at DESC LIMIT ?";
         List<Timestamp> out = new ArrayList<Timestamp>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, typedId);
@@ -203,19 +203,19 @@ public class AuditDao {
         String order;
         if ("user".equals(page.getSort())) {
             // Nobody (ASPIRE / failed sign-in) at the end either way.
-            order = NameColumns.last("e") + " " + dir + " NULLS LAST, " + NameColumns.first("e") + " " + dir
+            order = "(" + NameColumns.last("e") + ") IS NULL, " + NameColumns.last("e") + " " + dir + ", " + NameColumns.first("e") + " " + dir
                     + ", a.logged_at DESC";
         } else if ("action".equals(page.getSort())) {
             order = "a.action " + dir + ", a.logged_at DESC";
         } else if ("record".equals(page.getSort())) {
-            order = "a.entity " + dir + " NULLS LAST, a.entity_id " + dir + ", a.logged_at DESC";
+            order = "(a.entity) IS NULL, a.entity " + dir + ", a.entity_id " + dir + ", a.logged_at DESC";
         } else {
             order = "a.logged_at " + dir;
         }
         String sql = "SELECT a.audit_id, a.logged_at, e.associate_id, "
                 + "CASE WHEN e.employee_id IS NULL THEN NULL ELSE " + NameColumns.lastFirst("e") + " END, "
                 + "a.typed_id, a.action, a.entity, a.entity_id, a.details " + from + where
-                + "ORDER BY " + order + ", a.audit_id " + dir + " OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                + "ORDER BY " + order + ", a.audit_id " + dir + " LIMIT ?, ?";
         List<com.ajinusa.aspire.model.AuditRow> rows = new ArrayList<com.ajinusa.aspire.model.AuditRow>();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             int i = bind(ps, params);

@@ -5,6 +5,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -106,7 +107,7 @@ public class EvaluationDao {
                 "INSERT INTO shift_evaluation (roster_id, employee_id, section_id, kind, level_code, decision, "
                 + "rating_quality, rating_safety, rating_cycle, rating_standard, comment_text, cert_id, "
                 + "answered_by, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                new String[] {"EVAL_ID"})) {
+                Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, rosterId);
             ps.setLong(2, employeeId);
             ps.setLong(3, sectionId);

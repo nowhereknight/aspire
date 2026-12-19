@@ -34,7 +34,7 @@ public class VersatilityDao {
     public List<Worker> operators(Connection conn) throws SQLException {
         List<Worker> out = new ArrayList<Worker>();
         try (PreparedStatement ps = conn.prepareStatement("SELECT e.employee_id, e.associate_id, "
-                + NameColumns.lastFirst("e") + ", e.last_name || ', ' || e.first_name, e.shift_code FROM employee e "
+                + NameColumns.lastFirst("e") + ", CONCAT(e.last_name, ', ', e.first_name), e.shift_code FROM employee e "
                 + "WHERE e.status = 'ACTIVE' AND e.role_code = 'OPERATOR' ORDER BY 3, e.associate_id");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {

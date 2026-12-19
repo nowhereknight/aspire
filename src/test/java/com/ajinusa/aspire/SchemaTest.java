@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs the db scripts on H2 (Oracle mode) and checks the seed data and the
+ * Runs the db scripts on H2 (MySQL mode) and checks the seed data and the
  * database-level safety rules. Test rows are inserted with fixed SQL here
  * only; the app itself always uses PreparedStatement parameters.
  */
