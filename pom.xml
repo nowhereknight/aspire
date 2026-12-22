@@ -50,6 +50,20 @@
             <version>1.2.5</version>
         </dependency>
 
+        <!-- Apache POI (Apache License 2.0; owner approved 2026-12-21): reads the ADP reports
+             when they come as Excel files (.xls "Daily Attendance Total", .xlsx). util/ReportFile
+             turns the first sheet into CSV text; nothing else uses it. poi = .xls, poi-ooxml = .xlsx. -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi</artifactId>
+            <version>5.2.5</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.2.5</version>
+        </dependency>
+
         <!-- H2: local/test database only (Oracle mode). Never packed into the WAR.
              Keep the same version as the uniform app: locally both apps share the
              H2 driver in Tomcat's lib folder. -->

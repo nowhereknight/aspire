@@ -104,6 +104,8 @@ public class SettingsService {
                 new Setting(Settings.ROSTER_CONFIRM_MINUTES, false, 5, 240, "ROSTERS", "minAfterStart"),
                 // Owner, 2026-12-10: a line may start with at least 50 % of its spots covered.
                 new Setting(Settings.ROSTER_MIN_START_PERCENT, false, 1, 100, "ROSTERS", "percent"),
+                // Owner, 2026-12-21: still pending at 6:45 (15 min after the start) = absent.
+                new Setting(Settings.ATTENDANCE_ABSENT_MINUTES, false, 1, 240, "ROSTERS", "minAfterStart"),
                 // Planned absences: times every 4 h from the shift start (owner, 2026-12-05; may change).
                 new Setting(Settings.ABSENCE_SLOT_HOURS, false, 1, 12, "ROSTERS", "hours"),
                 new Setting(Settings.LOGIN_MAX_FAILED_ATTEMPTS, false, 1, 20, "SIGNIN", "attempts"),
@@ -214,12 +216,15 @@ public class SettingsService {
     public static final class Examples {
         private String shiftStart = "";
         private String dueAt = "";
+        private String absentAt = "";
         private final List<String> absenceTimes = new ArrayList<String>();
         private String punchFrom = "";
         private String punchTo = "";
 
         public String getShiftStart() { return shiftStart; }
         public String getDueAt() { return dueAt; }
+        /** When people still pending are marked absent (ATTENDANCE_ABSENT_MINUTES after the start). */
+        public String getAbsentAt() { return absentAt; }
         public List<String> getAbsenceTimes() { return absenceTimes; }
         public String getPunchFrom() { return punchFrom; }
         public String getPunchTo() { return punchTo; }
@@ -248,6 +253,7 @@ public class SettingsService {
         }
         ex.shiftStart = hhmm(start);
         ex.dueAt = hhmm(start + n.get(Settings.ROSTER_CONFIRM_MINUTES));
+        ex.absentAt = hhmm(start + n.get(Settings.ATTENDANCE_ABSENT_MINUTES));
         int step = n.get(Settings.ABSENCE_SLOT_HOURS) * 60;
         for (int m = step; step > 0 && m < length; m += step) {
             ex.absenceTimes.add(hhmm(start + m));

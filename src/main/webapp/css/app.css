@@ -1092,6 +1092,24 @@ body.signin { background: #ffffff; }
 
 .signin-note { margin-top: 20px; color: #616e7c; font-size: 16px; }
 
+/* "Remember me for 1 day" (owner, 2026-12-21): a big tick box (touch screens) + a grey hint. */
+.signin .form label.signin-remember {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 22px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.signin-remember input[type="checkbox"] {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    accent-color: #1546a8;
+}
+.signin-remember small { display: block; margin-top: 2px; color: #616e7c; font-size: 14px; font-weight: 400; }
+
 /* Tablets: tighter spacing. Phones AND tablets held upright (portrait, e.g.
    any iPad): the navy panel becomes a short strip on top (languages + ASPIRE
    logo), no slanted edge and no picture. */
@@ -3769,12 +3787,12 @@ td.right { text-align: right; }
 .ov-stat span { grid-column: 2; min-width: 0; color: #1b2533; font-size: 14.5px; line-height: 1.3; }
 /* Both cards: the roster card a little wider, so the three labels fit on one line. */
 @media (min-width: 1101px) { .ov-row.two { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); } }
-.ov-stat.overdue { background: #fdf0dc; }
-.ov-stat.overdue .icon { color: #e07a10; }
-.ov-stat.unfilled { background: #f0ecfb; }
-.ov-stat.unfilled .icon { color: #6d4bd1; }
+.ov-stat.overdue { background: #fde4e4; }
+.ov-stat.overdue .icon { color: #8b1a1a; }
+.ov-stat.unfilled { background: #fdf1dc; }
+.ov-stat.unfilled .icon { color: #0d1f45; }
 .ov-stat.absent { background: #e4effc; }
-.ov-stat.absent .icon { color: #1559e6; }
+.ov-stat.absent .icon { color: #0d1f45; }
 .ov-stat.zero strong { color: #7b8794; }
 .ov-stat.zero .icon { opacity: 0.55; }
 .ov-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; flex-wrap: wrap; }
@@ -3827,9 +3845,9 @@ body:has(.home-grid.icons4) { background: #dce7f6; }
     border-color: #c3d4ec;
     box-shadow: 0 1px 2px rgba(21, 70, 168, 0.08), 0 6px 18px rgba(21, 70, 168, 0.14); }
 .home-grid.icons4 .ov-stat { box-shadow: 0 1px 2px rgba(13, 31, 69, 0.08), 0 3px 8px rgba(13, 31, 69, 0.08); }
-.home-grid.icons4 .ov-stat.overdue { background: #fde9cc; }
-.home-grid.icons4 .ov-stat.unfilled { background: #e9e3fa; }
-.home-grid.icons4 .ov-stat.absent { background: #d9e8fb; }
+.home-grid.icons4 .ov-stat.overdue { background: #fde4e4; }
+.home-grid.icons4 .ov-stat.unfilled { background: #fdf1dc; }
+.home-grid.icons4 .ov-stat.absent { background: #e4effc; }
 .home-grid.icons4 .home-item { border-radius: 10px; transition: background 0.15s; }
 .home-grid.icons4 .home-item:hover, .home-grid.icons4 .home-item:focus { background: #eaf1fc; }
 /* Home background pictures (owner, 2026-12-10; design/background): fixed behind the page, cover the
@@ -3943,8 +3961,8 @@ body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .hire-due {
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat {
     -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 12px rgba(31, 74, 160, 0.10); }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue { background: rgba(253, 225, 185, 0.62); }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(228, 218, 252, 0.62); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue { background: rgba(253, 220, 220, 0.62); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(253, 236, 205, 0.62); }
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.absent { background: rgba(210, 228, 252, 0.62); }
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:hover,
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:focus { background: rgba(255, 255, 255, 0.45); }
@@ -4229,11 +4247,11 @@ body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .home-item:fo
 /* Stat tiles: clear glass with a hint of their colour; icons in light iOS tints. */
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat { border-color: rgba(255, 255, 255, 0.45);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 12px rgba(6, 30, 80, 0.14); }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue { background: rgba(255, 159, 10, 0.22); }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(175, 150, 255, 0.22); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue { background: rgba(255, 69, 58, 0.24); }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(255, 204, 0, 0.22); }
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.absent { background: rgba(255, 255, 255, 0.16); }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.overdue .icon { color: #ffd08a; }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.unfilled .icon { color: #ddd2ff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.overdue .icon { color: #ffb4ae; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.unfilled .icon { color: #ffe08a; }
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.absent .icon { color: #cfe6ff; }
 body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-stat.zero strong { color: rgba(255, 255, 255, 0.62); }
 /* Pills, bar, tick: iOS system colours with white text. */
@@ -4260,8 +4278,7 @@ body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="layou
 body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="upload"],
 body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .icon[data-icon="users"] {
     --tile: linear-gradient(180deg, #ffffff 0%, #e3eefb 100%); color: #0a6cf0; }
-body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .home-grid.icons4 .ov-stat.overdue,
-body:has(.home-bg.grad-9) .home-grid.icons4 .ov-stat.unfilled { background: rgba(255, 255, 255, 0.16); }body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon[data-icon="team-clock"],
+/* (2026-12-21: overdue red and unfilled yellow glass kept on every glass background.) */body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon[data-icon="team-clock"],
 body:has(.home-bg:is(.grad-9, .photos)) .home-grid.simple .ov-pic.ov-icon .icon[data-icon="user-check"] {
     --tile: linear-gradient(180deg, #ffffff 0%, #e3eefb 100%); color: #0a6cf0; }/* Static picture behind Sky glass (owner, 2026-12-10: the moving bubbles may make people dizzy on the floor;
    trying the owner's "Liquid blue" picture, design/background/). No animation. */
@@ -4371,9 +4388,9 @@ body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .hire-due::after {
     -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat { border: 1px solid rgba(255, 255, 255, 0.8);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px rgba(80, 40, 60, 0.10); }
-body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.overdue { background: rgba(253, 225, 185, 0.75); }
-body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(228, 218, 252, 0.75); }
-body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.absent { background: rgba(210, 228, 252, 0.75); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.overdue { background: rgba(253, 220, 220, 0.78); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.unfilled { background: rgba(253, 236, 205, 0.78); }
+body:has(.home-bg:is(.grad-7, .grad-8)) .home-grid.icons4 .ov-stat.absent { background: rgba(220, 234, 252, 0.78); }
 body:has(.home-bg:is(.grad-7, .grad-8)) .hire-due-table td { background: rgba(255, 255, 255, 0.55); }
 body:has(.home-bg:is(.grad-7, .grad-8)) .home-item-mark img, body:has(.home-bg:is(.grad-7, .grad-8)) .ov-pic img, body:has(.home-bg:is(.grad-7, .grad-8)) .hire-due-icon.pic img {
     mix-blend-mode: normal; filter: drop-shadow(0 6px 10px rgba(80, 40, 60, 0.20)); }
@@ -4567,7 +4584,8 @@ body.look-plain :is(.badge.blue, .badge.quality-cat, .badge.paused) {
 body.look-plain :is(.badge.grey, .badge.draft, .badge.not-running, .badge.found) {
     background: var(--hip-gray) !important; color: #ffffff !important; }
 body.look-plain .badge .icon, body.look-plain .badge svg { color: inherit; fill: none; stroke: currentColor; }
-body.look-plain .badge.critical::before { filter: brightness(0) invert(1); }
+/* Owner, 2026-12-21: the colour mark turned all white was a blob; a white gear with the "!" in its hole instead. */
+body.look-plain .badge.critical::before { filter: none; background-image: url("../img/critical-plain.svg"); }
 body.look-plain .notice.warn { background: #fff4d9 !important; }
 body.look-plain .look-swatch.sw-0 { background: #ffffff; box-shadow: inset 0 0 0 1px #cfd3da; }
 /* The swatch of Plain, wherever the menu shows it: white with a grey round tile and a palette strip. */
@@ -4622,10 +4640,34 @@ table.cert-list td.cell-status .badge { font-size: 0.8em; padding: 2px 10px; whi
 label.check.quality-critical { align-items: flex-start; margin-top: 14px; }
 label.check.quality-critical > span { display: flex; flex-direction: column; gap: 2px; }
 label.check.quality-critical .hint { font-weight: 400; }
-.roster-quality-asks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0 0 !important; padding: 8px 14px !important; }
-.roster-quality-asks > strong { display: inline-flex; align-items: center; gap: 6px; }
-.roster-quality-asks ul { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
-.roster-quality-asks li { margin: 0; }
+/* Quality defects to sign on the roster (owner's design, 2026-12-21): a white card, header with an amber count,
+   a row per defect with the names under the title and an amber chevron; critical rows pale amber with an amber bar. */
+.roster-quality-asks { margin: 10px 0 0; background: #fff; border: 1px solid #d9e0ea; border-radius: 14px;
+    overflow: hidden; box-shadow: 0 1px 4px rgba(13, 31, 69, 0.05); color: #0d1f45; }
+.roster-quality-asks .rqa-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 18px;
+    font-size: 1.1rem; font-weight: 700; color: #0d1f45; }
+.roster-quality-asks .rqa-head svg { width: 26px; height: 26px; flex: none; }
+.roster-quality-asks .rqa-count { display: inline-flex; align-items: center; justify-content: center; min-width: 30px;
+    padding: 2px 10px; border-radius: 999px; background: #fdecc0; color: #0d1f45; font-size: 0.95rem; }
+.roster-quality-asks ul { margin: 0; padding: 0; list-style: none; }
+.roster-quality-asks li { display: flex; align-items: center; margin: 0; border-top: 1px solid #e6ebf2;
+    border-left: 4px solid transparent; }
+.roster-quality-asks li.critical { background: #fff8ea; border-left-color: #e8a817; }
+.roster-quality-asks .rqa-row { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0;
+    padding: 10px 18px 10px 14px; color: inherit; text-decoration: none; }
+.roster-quality-asks .rqa-row:hover .rqa-title, .roster-quality-asks .rqa-row:focus-visible .rqa-title { text-decoration: underline; }
+.roster-quality-asks .rqa-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.roster-quality-asks .rqa-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-weight: 700; font-size: 1.05rem; }
+.roster-quality-asks .rqa-names { color: #4a5568; }
+.roster-quality-asks svg { color: #c98a0b; }
+.roster-quality-asks .rqa-row > svg, .roster-quality-asks .rqa-sign svg { width: 22px; height: 22px; flex: none; }
+.roster-quality-asks .rqa-head svg { color: #0d1f45; }
+.roster-quality-asks .rqa-sign { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 10px 18px 10px 0;
+    font-weight: 600; color: #8a5a00; white-space: nowrap; text-decoration: none; }
+.roster-quality-asks .rqa-sign:hover, .roster-quality-asks .rqa-sign:focus-visible { text-decoration: underline; }
+.roster-quality-asks li .badge.critical { background: #fde3df; color: #9f2a1c; border: none; border-radius: 999px;
+    padding: 2px 10px; font-size: 0.85rem; font-weight: 600; }
+.roster-quality-asks li .badge.critical::before { display: none; }
 /* Printed certification record, "Where on the line" (owner, 2026-12-11): the line picture with the
    section's stations marked, one per page, colours kept, no hover card / legend. */
 .record-layout .layout-map { margin-top: 8px; }
@@ -4736,3 +4778,86 @@ body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark:not(:ha
 @media (max-width: 1099px) {
   body:has(.home-bg.photos) .home-grid.icons4:not(.simple) .home-item-mark:not(:has(img)) > svg { width: 78px; height: 78px; padding: 20px; }
 }
+/* Picture list, every background and look (owner, 2026-12-21): each 3D picture sits on a faint white rounded
+   tile, which hides the bits left where its background was cut away. Not "multiply" any more, or the tile would
+   vanish. Factory photos keeps its stronger frosted tile above (its rule wins); Simple icons is not touched. */
+body .home-grid.icons4:not(.simple) .home-item-mark img,
+body .home-grid.icons4:not(.simple) .hero-pic img,
+body .home-grid.icons4:not(.simple) .att-home-icon.pic img,
+body .home-grid.icons4:not(.simple) .ov-pic img,
+body .home-grid.icons4:not(.simple) .hire-due-icon.pic img {
+    box-sizing: border-box; object-fit: contain; padding: 6px; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+    mix-blend-mode: normal; }
+/* A row with no 3D picture (line icon) gets the same tile, the size of the pictures. */
+body .home-grid.icons4:not(.simple) .home-item-mark:not(:has(img)) > svg {
+    box-sizing: border-box; width: 104px; height: 84px; padding: 22px; flex: none; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7); }
+@media (max-width: 1100px) {
+    body .home-grid.icons4:not(.simple) .home-item-mark:not(:has(img)) > svg { width: 80px; height: 66px; padding: 16px; }
+}
+/* ===== Shift attendance bar in parts (owner, 2026-12-21) =====
+   Green present, red absent, grey empty spots (sections of empty rosters); the bare track left
+   over = still pending. A 2px gap between parts; a key with the numbers under the bar, so the
+   colours never stand alone. Widths come from js/progress-bar.js (data-parts). */
+body .ov-att .ov-bar.ov-parts { display: flex; gap: 2px; }
+body .ov-att .ov-bar.ov-parts > span { flex: none; border-radius: 0; }
+body .ov-att .ov-bar.ov-parts > span:first-of-type:not([hidden]),
+body .ov-att .ov-bar.ov-parts > span[hidden] + span:not([hidden]) { border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
+body .ov-att .ov-bar.ov-parts > span[hidden] { display: none; }
+body .ov-att .ov-bar.ov-parts > span.ov-part-present { background: #1e8e3e; }
+body .ov-att .ov-bar.ov-parts > span.ov-part-absent { background: #d93025; }
+body .ov-att .ov-bar.ov-parts > span.ov-part-empty { background: #8a96a6; }
+.ov-bar-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 15px; color: #3e4c59; }
+.ov-bar-key li { display: inline-flex; align-items: center; gap: 6px; }
+.ov-bar-key i { width: 12px; height: 12px; border-radius: 3px; }
+.ov-bar-key .present i { background: #1e8e3e; }
+.ov-bar-key .absent i { background: #d93025; }
+.ov-bar-key .empty i { background: #8a96a6; }
+/* Dark glass backgrounds: iOS system colours, white text. */
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-att .ov-bar.ov-parts > span.ov-part-present { background: #34c759; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-att .ov-bar.ov-parts > span.ov-part-absent { background: #ff453a; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-att .ov-bar.ov-parts > span.ov-part-empty { background: #c7ccd4; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-bar-key { color: #ffffff; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-bar-key .present i { background: #34c759; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-bar-key .absent i { background: #ff453a; }
+body:has(.home-bg:is(.grad-6, .grad-9, .photos)) .ov-bar-key .empty i { background: #c7ccd4; }
+/* ===== Shift overview buttons (owner, 2026-12-21) =====
+   Daily roster: tile colours of the owner's picture (overdue pale red with dark red, unfilled pale
+   yellow, absent pale blue, both navy). A solid full-width button at the bottom of each card:
+   "Check roster" (or "Review overdue rosters") and "Review attendance". Their colour follows the
+   home background: navy by default (Factory photos keep the logo yellow), Sunrise orange, Sparky
+   yellow, Golden hour deep coral, Iridescent violet, Sky glass white, Plain look black. */
+.ov-stat.overdue:not(.zero) strong, .ov-stat.overdue:not(.zero) span { color: #8b1a1a; }
+.ov .ov-card { --ov-btn: #0b2a6b; --ov-btn-ink: #ffffff; }
+body:has(.home-bg.grad-5) .ov .ov-card { --ov-btn: #c2410c; }
+body:has(.home-bg.grad-6) .ov .ov-card, body:has(.home-bg.photos) .ov .ov-card { --ov-btn: #fbc707; --ov-btn-ink: #0b2a6b; }
+body:has(.home-bg.grad-7) .ov .ov-card { --ov-btn: #b3364a; }
+body:has(.home-bg.grad-8) .ov .ov-card { --ov-btn: #4b2d8f; }
+body:has(.home-bg.grad-9) .ov .ov-card { --ov-btn: #ffffff; --ov-btn-ink: #0a4fc4; }
+body.look-plain .ov .ov-card { --ov-btn: #1c1c1e; --ov-btn-ink: #ffffff; }
+.ov-card > a.ov-cta { position: relative; display: flex; align-items: center; justify-content: center; margin-top: auto;
+    min-height: 60px; padding: 10px 64px; border-radius: 14px; background: var(--ov-btn); color: var(--ov-btn-ink);
+    font-size: 21px; font-weight: 800; text-align: center; text-decoration: none; text-shadow: none;
+    box-shadow: 0 2px 6px rgba(13, 31, 69, 0.18); transition: filter 0.12s, transform 0.12s; }
+.ov-card > a.ov-cta .icon { position: absolute; right: 24px; width: 28px; height: 28px; margin: 0; stroke-width: 2.6; color: inherit; }
+.ov-card > a.ov-cta:hover, .ov-card > a.ov-cta:focus { filter: brightness(1.08); transform: translateY(-1px); text-decoration: none; }
+.ov-card > a.ov-cta:focus-visible { outline: 3px solid #fbc707; outline-offset: 3px; }
+@media (max-width: 700px) { .ov-card > a.ov-cta { font-size: 18px; padding: 10px 52px; } }/* Plain look (owner, 2026-12-21): the buttons take a deep shade of the page colour picked in the look
+   menu; white page = black. */
+body.look-plain.tint-CLOUD .ov .ov-card { --ov-btn: #3d4b5c; }
+body.look-plain.tint-SKY .ov .ov-card { --ov-btn: #1f5fae; }
+body.look-plain.tint-LAVENDER .ov .ov-card { --ov-btn: #5b3f99; }
+body.look-plain.tint-SAGE .ov .ov-card { --ov-btn: #2f6b45; }
+body.look-plain.tint-SAND .ov .ov-card { --ov-btn: #8a5a24; }
+
+/* Roster groups: one line of the group "won't run today" (owner, 2026-12-21). The line's head
+   (normally hidden: the line buttons name the line) shows only the switch and its state. */
+.roster-line-part.has-off-bar { margin: 0 0 10px; padding-top: 0; border-top: 0; }
+.roster-line-part.has-off-bar .roster-line-name { display: none; }
+.line-off-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px;
+    border-radius: 12px; background: #f4f6f9; }
+.line-off-bar form { margin: 0 0 0 auto; }
+.line-off-bar.off { background: #eef1f5; border: 1px dashed #9aa6b5; }
+.line-off-note { color: #4a5868; font-size: 14px; }
+.roster-section.line-off { opacity: .6; }

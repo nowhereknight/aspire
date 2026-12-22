@@ -33,7 +33,7 @@ import com.ajinusa.aspire.util.KoreanNames;
  *
  * For each valid row, by Associate ID (upsert):
  *  - new employee              -> added as OPERATOR (ADMIN gives roles on screen)
- *  - existing, something new   -> name, department, hire date, status updated
+ *  - existing, something new   -> name, department, hire date, status, Position ID updated
  *  - becomes not "Active"      -> TERMINATED: can no longer sign in, never shown in
  *                                 rosters or coverage; all history stays
  *  - "Active" again            -> re-hired (ACTIVE)
@@ -177,6 +177,7 @@ public class AdpEmployeeImportService {
             }
 
             Set<String> seen = new HashSet<String>();
+            Set<String> positions = new HashSet<String>();
             int lineNumber = 1;
             List<String> fields;
             while ((fields = reader.next()) != null) {
@@ -192,6 +193,11 @@ public class AdpEmployeeImportService {
                                 + "): the same Associate ID appears earlier in the file");
                         continue;
                     }
+                    if (row.getPositionId() != null && !positions.add(row.getPositionId())) {
+                        run.problem("Row " + lineNumber + " (ID " + row.getAssociateId()
+                                + "): the same Position ID appears earlier in the file");
+                        continue;
+                    }
                     rows.add(row);
                 } catch (AdpEmployeeParser.RowException e) {
                     run.problem(e.getMessage());
@@ -205,7 +211,11 @@ public class AdpEmployeeImportService {
         Map<String, String> shifts = shiftDao.lookupByCodeOrName(conn);
 
         for (AdpEmployeeRow row : rows) {
-            ImportView existing = employeeDao.findForImport(conn, row.getAssociateId());
+            // One list of employees with AJIN Connect (owner, 2026-12-19): someone only AJIN Connect's
+            // import added is in the list already, but new to this import (added, OPERATOR).
+            ImportView listed = employeeDao.findForImport(conn, row.getAssociateId());
+            ImportView existing = listed != null && employeeDao.knownToImport(conn, row.getAssociateId())
+                    ? listed : null;
 
             // Shift from the department (AM / PM Assembly); any other department keeps what is on file.
             String shift = existing == null ? null : existing.shiftCode;
@@ -222,7 +232,8 @@ public class AdpEmployeeImportService {
                 noteLeadership(conn, row, existing, shift, run);
             }
 
-            PersonName name = nameFrom(row, existing == null ? null : existing.name);
+            // The stored spelling counts even for someone new to this import (a typed English name stays).
+            PersonName name = nameFrom(row, listed == null ? null : listed.name);
 
             if (existing == null) {
                 long id = employeeDao.insertFromImport(conn, row.getAssociateId(), name,
@@ -230,6 +241,7 @@ public class AdpEmployeeImportService {
                 run.added++;
                 auditDao.log(conn, actorId, null, "EMPLOYEE_ADDED", "EMPLOYEE", id,
                         "Employee " + row.getAssociateId() + " added from ADP (" + row.getStatus() + ")");
+                storePosition(conn, row, id, run);
                 continue;
             }
 
@@ -245,6 +257,11 @@ public class AdpEmployeeImportService {
             }
             if (!Objects.equals(existing.shiftCode, shift)) {
                 changed.add("shift " + dash(existing.shiftCode) + " -> " + dash(shift));
+            }
+            // Position ID (owner, 2026-12-21): stored apart; blank in the file = the one on file stays.
+            if (row.getPositionId() != null && !row.getPositionId().equals(existing.positionId)) {
+                storePosition(conn, row, existing.employeeId, run);
+                changed.add("Position ID");
             }
             boolean statusChanged = !Objects.equals(existing.status, row.getStatus());
             if (!statusChanged && changed.isEmpty()) {
@@ -268,6 +285,20 @@ public class AdpEmployeeImportService {
                 auditDao.log(conn, actorId, null, "EMPLOYEE_UPDATED", "EMPLOYEE", existing.employeeId,
                         "Employee " + row.getAssociateId() + " updated from ADP" + what);
             }
+        }
+    }
+
+    /**
+     * Stores the row's Position ID (if any) on the person. Someone else who had it loses it, with a
+     * note (ADP gave the position to another person).
+     */
+    private void storePosition(Connection conn, AdpEmployeeRow row, long employeeId, Run run) throws SQLException {
+        if (row.getPositionId() == null) {
+            return;
+        }
+        if (employeeDao.setPositionId(conn, employeeId, row.getPositionId()) > 0) {
+            run.note("Row " + row.getRowNumber() + " (ID " + row.getAssociateId() + "): Position ID "
+                    + row.getPositionId() + " was on another employee; it is now this employee's");
         }
     }
 

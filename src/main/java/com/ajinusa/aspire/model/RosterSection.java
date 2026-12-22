@@ -150,6 +150,18 @@ public final class RosterSection {
         return absentMarked || isEmptySpot() ? "alert" : "";
     }
 
+    private boolean lineOff;
+
+    /**
+     * Roster groups (owner, 2026-12-21): the section's line is marked "won't run today" on this
+     * roster, so the section is not checked (no empty spot, critical or coverage) and takes nobody.
+     */
+    public boolean isLineOff() { return lineOff; }
+    public void setLineOff(boolean lineOff) { this.lineOff = lineOff; }
+
+    /** Must be staffed: active, not optional, and its line runs today. */
+    public boolean isNeeded() { return section.isActive() && !section.isOptional() && !lineOff; }
+
     /** RED alert: the section is empty at some time of the shift. */
     public boolean isEmptySpot() {
         return !emptyTimes.isEmpty();

@@ -341,7 +341,7 @@ public class RosterDao {
     /** Locks the employee row (two people placing the same person at once wait for each other). */
     public void lockEmployee(Connection conn, long employeeId) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT employee_id FROM aspire_employee WHERE employee_id = ? FOR UPDATE")) {
+                "SELECT employee_id FROM hr_common.employee WHERE employee_id = ? FOR UPDATE")) {
             ps.setLong(1, employeeId);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
@@ -616,6 +616,48 @@ public class RosterDao {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM roster_stop WHERE stop_id = ?")) {
             ps.setLong(1, stopId);
             ps.executeUpdate();
+        }
+    }
+
+    // ------------------------------------------------------------ roster_line_off (a group line not running)
+
+    /** Main lines of a roster group that do not run on this roster (owner, 2026-12-21). */
+    public Set<Long> linesOff(Connection conn, long rosterId) throws SQLException {
+        Set<Long> out = new java.util.LinkedHashSet<Long>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT line_id FROM roster_line_off WHERE roster_id = ?")) {
+            ps.setLong(1, rosterId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getLong(1));
+                }
+            }
+        }
+        return out;
+    }
+
+    public void insertLineOff(Connection conn, long rosterId, long lineId, Long by, Timestamp at) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO roster_line_off (roster_id, line_id, created_by, created_at) VALUES (?, ?, ?, ?)")) {
+            ps.setLong(1, rosterId);
+            ps.setLong(2, lineId);
+            if (by == null) {
+                ps.setNull(3, java.sql.Types.BIGINT);
+            } else {
+                ps.setLong(3, by);
+            }
+            ps.setTimestamp(4, at);
+            ps.executeUpdate();
+        }
+    }
+
+    /** The line runs again on this roster. Returns rows removed. */
+    public int deleteLineOff(Connection conn, long rosterId, long lineId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "DELETE FROM roster_line_off WHERE roster_id = ? AND line_id = ?")) {
+            ps.setLong(1, rosterId);
+            ps.setLong(2, lineId);
+            return ps.executeUpdate();
         }
     }
 

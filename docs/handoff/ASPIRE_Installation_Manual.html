@@ -494,7 +494,9 @@ java -cp "WEB-INF\classes;WEB-INF\lib\*;TOMCAT\lib\ojdbc8.jar" ^
     <tr><td>Personal data</td><td>Employee ID, name, department, hire date, shift. <b>No SSN, no birth date.</b> Drawn signatures (PNG) and
       warnings are shown only to people allowed to see them.</td></tr>
     <tr><td>Passwords</td><td>Stored as bcrypt hashes, minimum 12 characters. Operators have no password and cannot sign in.</td></tr>
-    <tr><td>Sessions</td><td>Server-side; new session ID at every sign-in; cookies HttpOnly + Secure; 10 minutes idle (shared tablets).</td></tr>
+    <tr><td>Sessions</td><td>Server-side; new session ID at every sign-in; cookies HttpOnly + Secure; 10 minutes idle (shared tablets).
+      Optional "Remember me for 1 day": a random token in an HttpOnly, Secure, SameSite=Lax cookie; only its SHA-256 hash is stored
+      (<code>remember_token</code>); removed at sign-out and when the password changes.</td></tr>
     <tr><td>Wrong passwords</td><td>No lockout; 15-minute cooldown per employee ID after 5 failures. Same message for every failure. Only
       <i>Active</i> employees can sign in.</td></tr>
     <tr><td>Who may do what</td><td>Checked on the server for every request: role, and which lines and shift the person leads.</td></tr>
@@ -536,7 +538,7 @@ java -cp "WEB-INF\classes;WEB-INF\lib\*;TOMCAT\lib\ojdbc8.jar" ^
     <tr><td>Certifications</td><td><code>certification</code>, <code>signature</code>, <code>skill_level</code>, <code>void_reason</code>,
       <code>shift_evaluation</code></td></tr>
     <tr><td>Rosters</td><td><code>shift</code>, <code>shift_break</code>, <code>roster_day</code>, <code>roster_assignment</code>,
-      <code>roster_break_run</code>, <code>roster_stop</code>, <code>roster_driver</code>, <code>roster_crew_plan</code>,
+      <code>roster_break_run</code>, <code>roster_stop</code>, <code>roster_line_off</code>,<code>roster_driver</code>, <code>roster_crew_plan</code>,
       <code>attendance_mark</code>, <code>overtime_need</code>, <code>overtime_swap</code>, <code>planned_absence</code>,
       <code>plant_day_off</code>, <code>line_run_plan</code></td></tr>
     <tr><td>Trainings</td><td><code>training</code>, <code>training_cert</code>, <code>station_training</code>, <code>quality_defect</code>,
@@ -544,7 +546,7 @@ java -cp "WEB-INF\classes;WEB-INF\lib\*;TOMCAT\lib\ojdbc8.jar" ^
       <code>quality_worker_sign</code></td></tr>
     <tr><td>New hires, warnings</td><td><code>hire_followup</code>, <code>hire_training</code>, <code>hire_training_attendee</code>,
       <code>hire_training_file</code>, <code>warning</code></td></tr>
-    <tr><td>Admin</td><td><code>app_setting</code>, <code>audit_log</code>, <code>adp_import</code>, <code>clock_punch</code></td></tr>
+    <tr><td>Admin</td><td><code>app_setting</code>, <code>audit_log</code>, <code>remember_token</code>, <code>adp_import</code>, <code>clock_punch</code></td></tr>
   </table>
 
   <h3>Settings (table <code>app_setting</code>; changed by ADMIN on the Settings screen)</h3>
@@ -556,6 +558,7 @@ java -cp "WEB-INF\classes;WEB-INF\lib\*;TOMCAT\lib\ojdbc8.jar" ^
     <tr><td><code>NEW_EMPLOYEE_DAYS</code></td><td>90</td><td>Probation: new-hire questionnaires and follow-ups</td></tr>
     <tr><td><code>ROSTER_CONFIRM_MINUTES</code></td><td>30</td><td>Rosters are due this long after the shift start</td></tr>
     <tr><td><code>ROSTER_MIN_START_PERCENT</code></td><td>50</td><td>A line may start with at least this percent of its sections covered</td></tr>
+    <tr><td><code>ATTENDANCE_ABSENT_MINUTES</code></td><td>15</td><td>Attendance still pending this long after the shift start is marked absent</td></tr>
     <tr><td><code>ABSENCE_SLOT_HOURS</code></td><td>4</td><td>Planned absences start or end only every this many hours</td></tr>
     <tr><td><code>WARNING_COUNT_MONTHS</code></td><td>12</td><td>A warning counts toward the next step for this long</td></tr>
     <tr><td><code>VERSATILITY_O/L/I_PERCENT</code></td><td>150, 50, 25</td><td>Versatility ranking weights</td></tr>

@@ -24,6 +24,11 @@ public final class Settings {
      * (owner, 2026-12-10: 50 %, "we can change that later").
      */
     public static final String ROSTER_MIN_START_PERCENT = "ROSTER_MIN_START_PERCENT";
+    /**
+     * Minutes after the shift start when people still "Attendance pending" on a roster are marked
+     * absent by ASPIRE (owner, 2026-12-21: 15, i.e. 6:45 AM / 6:45 PM).
+     */
+    public static final String ATTENDANCE_ABSENT_MINUTES = "ATTENDANCE_ABSENT_MINUTES";
     public static final String LOGIN_MAX_FAILED_ATTEMPTS = "LOGIN_MAX_FAILED_ATTEMPTS";
     public static final String LOGIN_COOLDOWN_MINUTES = "LOGIN_COOLDOWN_MINUTES";
     public static final String IDLE_TIMEOUT_MINUTES = "IDLE_TIMEOUT_MINUTES";

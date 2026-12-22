@@ -39,7 +39,7 @@ public class SignInServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        if (alreadySignedIn(req)) {
+        if (alreadySignedIn(req) || rememberedNow(req, resp)) {
             resp.sendRedirect(req.getContextPath() + "/home");
             return;
         }
@@ -76,13 +76,42 @@ public class SignInServlet extends HttpServlet {
                 break;
         }
 
-        // New session ID at sign-in, so an ID someone saw before cannot be reused.
-        req.changeSessionId();
-        HttpSession session = req.getSession();
-        session.setAttribute(SessionKeys.USER_ID, result.getEmployeeId());
-        session.setMaxInactiveInterval(idleSeconds); // IDLE_TIMEOUT_MINUTES (shared floor tablets)
-        Csrf.rotate(session);
+        AuthFilter.startSession(req, result.getEmployeeId(), idleSeconds);
+        // "Remember me" ticked (owner, 2026-12-21): this browser stays signed in for one day,
+        // even after the idle timeout or closing the browser. Not ticked: an older token of
+        // this browser is forgotten, so only this sign-in counts.
+        try {
+            String old = RememberCookie.read(req);
+            authService.forget(old);
+            if ("1".equals(req.getParameter("remember"))) {
+                String token = authService.remember(result.getEmployeeId());
+                RememberCookie.set(req, resp, token, AuthService.REMEMBER_SECONDS);
+            } else if (old != null) {
+                RememberCookie.clear(req, resp);
+            }
+        } catch (SQLException e) {
+            throw new ServletException("Sign-in failed", e);
+        }
         resp.sendRedirect(req.getContextPath() + "/home");
+    }
+
+    /** Signed in again from a "Remember me" cookie (a bad one is removed). */
+    private boolean rememberedNow(HttpServletRequest req, HttpServletResponse resp) throws ServletException {
+        String token = RememberCookie.read(req);
+        if (token == null) {
+            return false;
+        }
+        try {
+            Long id = authService.signInRemembered(token, req.getRemoteAddr());
+            if (id == null || authService.loadUser(id) == null) {
+                RememberCookie.clear(req, resp);
+                return false;
+            }
+            AuthFilter.startSession(req, id, authService.idleTimeoutSeconds());
+            return true;
+        } catch (SQLException e) {
+            throw new ServletException(e);
+        }
     }
 
     private void showForm(HttpServletRequest req, HttpServletResponse resp, Msg error, String employeeId)

@@ -29,7 +29,8 @@ import com.ajinusa.aspire.util.ShiftClock;
 
 /**
  * Imports the clock-in (ATD) report (Phase 5, owner 2026-12-01): employee ID, date
- * and clock-in time (AdpPunchParser). Same pattern as the employee import: upload by
+ * and clock-in time (AdpPunchParser). The employee is found by Associate ID or by ADP Position ID
+ * (owner, 2026-12-21). The file may be CSV or Excel (util.ReportFile turns Excel into CSV text). Same pattern as the employee import: upload by
  * ADMIN or the drop folder; every run logged in adp_import (kind PUNCHES) and audit_log.
  *
  * Each clock-in is given to the shift whose start it is near: from
@@ -235,10 +236,15 @@ public class PunchImportService {
         Map<String, Integer> perShift = new LinkedHashMap<String, Integer>();
 
         for (AdpPunchParser.Row row : rows) {
-            String prefix = "Row " + row.getRowNumber() + " (ID " + row.getAssociateId() + ")";
-            EmployeeDao.ImportView emp = employeeDao.findForImport(conn, row.getAssociateId());
+            String prefix = "Row " + row.getRowNumber() + " (" + row.getWho() + ")";
+            // By Associate ID, or by the ADP Position ID (owner, 2026-12-21: "Daily Attendance Total").
+            EmployeeDao.ImportView emp = row.getAssociateId() != null
+                    ? employeeDao.findForImport(conn, row.getAssociateId())
+                    : employeeDao.findByPositionId(conn, row.getPositionId());
             if (emp == null) {
-                run.problem(prefix + ": no employee with this ID in ASPIRE (import the ADP employee report first)");
+                run.problem(prefix + (row.getAssociateId() != null
+                        ? ": no employee with this ID in ASPIRE (import the ADP employee report first)"
+                        : ": no employee with this Position ID in ASPIRE (the ADP employee report needs a Position ID column)"));
                 continue;
             }
             LocalDateTime at = at(row, now);

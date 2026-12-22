@@ -16,3 +16,9 @@ target/
 # Windows
 Thumbs.db
 desktop.ini
+
+# Real ADP reports given as samples (people's names and work times): never in the repository
+db/*.xls
+db/*.xlsx
+db/ASPIRE - test.csv
+docs/*.zip

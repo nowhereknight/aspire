@@ -103,15 +103,44 @@ public class EmployeeDao {
 
     /**
      * Sets the person's password. Since 2026-12-19 it is ONE password shared with AJIN Connect
-     * (hr_common.employee), so it changes there too. Only people who are in ASPIRE.
+     * (hr_common.employee), so it changes there too (one list of employees for both apps).
+     * Every "Remember me" sign-in of the person is forgotten too (owner, 2026-12-21): a new
+     * or removed password must ask for the password again on every browser.
      */
     public void setPasswordHash(Connection conn, long employeeId, String hash) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE hr_common.employee SET password_hash = ?, updated_at = CURRENT_TIMESTAMP "
-                + "WHERE employee_id = ? AND employee_id IN (SELECT employee_id FROM aspire_employee)")) {
+                "UPDATE hr_common.employee SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
             ps.setString(1, hash);
             ps.setLong(2, employeeId);
             ps.executeUpdate();
+        }
+        new RememberDao().deleteAllFor(conn, employeeId);
+    }
+
+    /**
+     * Adds ASPIRE's own row for someone in the shared list who has none yet (AJIN Connect added
+     * them, ASPIRE has kept nothing about them). Nothing happens if it exists or the person does not.
+     * Called before every write to aspire_employee (one list of employees, owner 2026-12-19).
+     */
+    public void ensureOwn(Connection conn, long employeeId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO aspire_employee (employee_id) SELECT employee_id FROM hr_common.employee "
+                + "WHERE employee_id = ? AND NOT EXISTS (SELECT 1 FROM aspire_employee a WHERE a.employee_id = ?)")) {
+            ps.setLong(1, employeeId);
+            ps.setLong(2, employeeId);
+            ps.executeUpdate();
+        }
+    }
+
+    /** True if ASPIRE's employee import has the person already (they have ASPIRE's own row). */
+    public boolean knownToImport(Connection conn, String associateId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT COUNT(*) FROM aspire_employee a JOIN hr_common.employee c ON c.employee_id = a.employee_id "
+                + "WHERE c.associate_id = ?")) {
+            ps.setString(1, associateId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
         }
     }
 
@@ -131,6 +160,7 @@ public class EmployeeDao {
 
     /** Remembers the home page style a person picked ("1", "2" or "3"). A preference: not audited. */
     public void setHomeStyle(Connection conn, long employeeId, String style) throws SQLException {
+        ensureOwn(conn, employeeId);
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE aspire_employee SET home_style = ? WHERE employee_id = ?")) {
             ps.setString(1, style);
@@ -152,6 +182,7 @@ public class EmployeeDao {
 
     /** Remembers the home page background a person picked. A preference: not audited. */
     public void setHomeBackground(Connection conn, long employeeId, String background) throws SQLException {
+        ensureOwn(conn, employeeId);
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE aspire_employee SET home_background = ? WHERE employee_id = ?")) {
             ps.setString(1, background);
@@ -173,6 +204,7 @@ public class EmployeeDao {
 
     /** Remembers the Plain look's page colour. A preference: not audited. */
     public void setPlainTint(Connection conn, long employeeId, String tint) throws SQLException {
+        ensureOwn(conn, employeeId);
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE aspire_employee SET plain_tint = ? WHERE employee_id = ?")) {
             ps.setString(1, tint);
@@ -193,9 +225,11 @@ public class EmployeeDao {
         public final String shiftCode;
         /** Read only (the import never changes roles): used for notes about TLs and SVs. */
         public final String role;
+        /** ADP Position ID on file, or null (owner, 2026-12-21). */
+        public final String positionId;
 
         ImportView(long employeeId, PersonName name, String department,
-                   java.time.LocalDate hireDate, String status, String shiftCode, String role) {
+                   java.time.LocalDate hireDate, String status, String shiftCode, String role, String positionId) {
             this.employeeId = employeeId;
             this.name = name;
             this.department = department;
@@ -203,14 +237,29 @@ public class EmployeeDao {
             this.status = status;
             this.shiftCode = shiftCode;
             this.role = role;
+            this.positionId = positionId;
         }
     }
 
+    private static final String IMPORT_VIEW_SQL = "SELECT e.employee_id, e.last_name, e.first_name, e.last_name_ko, "
+            + "e.first_name_ko, e.name_en_typed_yn, e.department, e.hire_date, e.status, e.shift_code, e.role_code, "
+            + "a.position_id FROM employee e LEFT JOIN aspire_employee a ON a.employee_id = e.employee_id ";
+
     public ImportView findForImport(Connection conn, String associateId) throws SQLException {
-        String sql = "SELECT employee_id, last_name, first_name, last_name_ko, first_name_ko, name_en_typed_yn, "
-                + "department, hire_date, status, shift_code, role_code FROM employee WHERE associate_id = ?";
+        return importView(conn, IMPORT_VIEW_SQL + "WHERE e.associate_id = ?", associateId);
+    }
+
+    /**
+     * The person with this ADP Position ID (owner, 2026-12-21: the clock-in report "Daily
+     * Attendance Total" names people by Position ID, not Associate ID), or null.
+     */
+    public ImportView findByPositionId(Connection conn, String positionId) throws SQLException {
+        return importView(conn, IMPORT_VIEW_SQL + "WHERE a.position_id = ?", positionId);
+    }
+
+    private static ImportView importView(Connection conn, String sql, String key) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, associateId);
+            ps.setString(1, key);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
                     return null;
@@ -218,9 +267,32 @@ public class EmployeeDao {
                 java.sql.Date hire = rs.getDate(8);
                 return new ImportView(rs.getLong(1), new PersonName(rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5), "Y".equals(rs.getString(6))), rs.getString(7),
-                        hire == null ? null : hire.toLocalDate(), rs.getString(9), rs.getString(10), rs.getString(11));
+                        hire == null ? null : hire.toLocalDate(), rs.getString(9), rs.getString(10), rs.getString(11),
+                        rs.getString(12));
             }
         }
+    }
+
+    /**
+     * Stores a person's ADP Position ID (employee import). A Position ID is one person's at a time:
+     * whoever had it before loses it. Returns how many other people lost it (0 or 1).
+     */
+    public int setPositionId(Connection conn, long employeeId, String positionId) throws SQLException {
+        ensureOwn(conn, employeeId);
+        int cleared;
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE aspire_employee SET position_id = NULL WHERE position_id = ? AND employee_id <> ?")) {
+            ps.setString(1, positionId);
+            ps.setLong(2, employeeId);
+            cleared = ps.executeUpdate();
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE aspire_employee SET position_id = ? WHERE employee_id = ?")) {
+            ps.setString(1, positionId);
+            ps.setLong(2, employeeId);
+            ps.executeUpdate();
+        }
+        return cleared;
     }
 
     /**
@@ -245,13 +317,25 @@ public class EmployeeDao {
         } else {
             updateShared(conn, id, name, department, hireDate, status);
         }
+        // ASPIRE's own row may exist already (a look picked before ASPIRE's import saw them).
+        ensureOwn(conn, id);
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO aspire_employee (employee_id, shift_code) VALUES (?, ?)")) {
-            ps.setLong(1, id);
-            ps.setString(2, shiftCode);
+                "UPDATE aspire_employee SET shift_code = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
+            ps.setString(1, shiftCode);
+            ps.setLong(2, id);
             ps.executeUpdate();
         }
-        setRole(conn, id, Role.OPERATOR);
+        // OPERATOR, unless ADMIN already gave them an ASPIRE role.
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) SELECT ?, 'ASPIRE', ? "
+                + "FROM hr_common.employee WHERE employee_id = ? AND NOT EXISTS (SELECT 1 FROM hr_common.employee_role r "
+                + "WHERE r.employee_id = ? AND r.app_code = 'ASPIRE')")) {
+            ps.setLong(1, id);
+            ps.setString(2, Role.OPERATOR);
+            ps.setLong(3, id);
+            ps.setLong(4, id);
+            ps.executeUpdate();
+        }
         return id;
     }
 
@@ -271,6 +355,7 @@ public class EmployeeDao {
                                  String department, java.time.LocalDate hireDate, String status, String shiftCode)
             throws SQLException {
         updateShared(conn, employeeId, name, department, hireDate, status);
+        ensureOwn(conn, employeeId);
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE aspire_employee SET shift_code = ?, updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {
             ps.setString(1, shiftCode);
@@ -484,6 +569,7 @@ public class EmployeeDao {
     /** Saves role, shift and the SV a TL reports to (null = none). */
     public void updateProfile(Connection conn, long employeeId, String role, String shiftCode, Long supervisorId)
             throws SQLException {
+        ensureOwn(conn, employeeId);
         try (PreparedStatement ps = conn.prepareStatement(
                 "UPDATE aspire_employee SET shift_code = ?, supervisor_id = ?, "
                 + "updated_at = CURRENT_TIMESTAMP WHERE employee_id = ?")) {

@@ -60,9 +60,15 @@ public class AuthFilter implements Filter {
             throw new ServletException("Could not check sign-in", e);
         }
 
+        if (user == null && employeeId == null) {
+            // Not signed in: a "Remember me" cookie (one day) may sign the person in again.
+            user = signInRemembered(request, response);
+        }
+
         if (user == null) {
             if (session != null && employeeId != null) {
                 session.invalidate(); // was signed in, but is no longer allowed
+                RememberCookie.clear(request, response);
             }
             response.sendRedirect(request.getContextPath() + "/signin");
             return;
@@ -75,9 +81,46 @@ public class AuthFilter implements Filter {
         chain.doFilter(req, res);
     }
 
+    /**
+     * Starts a new session from the "Remember me" cookie, as a typed sign-in does (new session
+     * ID, idle timeout, new form token). Returns the user, or null (an unusable cookie is removed).
+     */
+    private CurrentUser signInRemembered(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException {
+        String token = RememberCookie.read(request);
+        if (token == null) {
+            return null;
+        }
+        try {
+            Long id = authService.signInRemembered(token, request.getRemoteAddr());
+            CurrentUser user = id == null ? null : authService.loadUser(id);
+            if (user == null) {
+                RememberCookie.clear(request, response);
+                return null;
+            }
+            startSession(request, id, authService.idleTimeoutSeconds());
+            return user;
+        } catch (SQLException e) {
+            throw new ServletException("Could not check sign-in", e);
+        }
+    }
+
+    /** A fresh signed-in session (shared by the sign-in page and "Remember me"). */
+    static void startSession(HttpServletRequest req, long employeeId, int idleSeconds) {
+        // New session ID at sign-in, so an ID someone saw before cannot be reused.
+        if (req.getSession(false) != null) {
+            req.changeSessionId();
+        }
+        HttpSession session = req.getSession();
+        session.setAttribute(SessionKeys.USER_ID, employeeId);
+        session.setMaxInactiveInterval(idleSeconds); // IDLE_TIMEOUT_MINUTES (shared floor tablets)
+        Csrf.rotate(session);
+    }
+
     /** Pages anyone may open without signing in. */
     static boolean isPublic(String servletPath) {
         return "/signin".equals(servletPath)
+                || "/signout".equals(servletPath) // only ever ends a session (POST, CSRF-checked when one exists)
                 || "/health".equals(servletPath)
                 || "/favicon.ico".equals(servletPath)
                 || servletPath.startsWith("/css/")

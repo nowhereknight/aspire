@@ -19,6 +19,12 @@ import com.ajinusa.aspire.util.AssociateIds;
  * Reads the clock-in (ATD) report (Phase 5, owner 2026-12-01): one row per clock-in
  * with 3 fields: employee ID, date and clock-in time. Any other columns are ignored.
  *
+ * Who (owner, 2026-12-21, ADP "Daily Attendance Total"): that report has no Associate ID; it has
+ * the ADP Position ID (HK0000072), and a File Number only for some. So a row names its person by
+ * the Associate ID column when there is one and the cell is filled, else by the Position ID
+ * (stored by the employee import, aspire_employee.position_id). "File Number" is read as the
+ * Associate ID only when the file has neither of those columns (the older layout).
+ *
  * The report's layout is not final, so each field accepts several header names
  * (ignoring case and extra spaces). Column names live HERE ONLY: add a name to a
  * list if the real report calls a column something else.
@@ -33,8 +39,13 @@ import com.ajinusa.aspire.util.AssociateIds;
 public class AdpPunchParser {
 
     // ---- header names accepted for each field ----
+    public static final List<String> ASSOCIATE_NAMES = Arrays.asList(
+            "Associate ID", "Employee ID", "Emp ID", "ID", "Badge");
+    public static final List<String> POSITION_NAMES = Arrays.asList("Position ID");
+    public static final List<String> FILE_NUMBER_NAMES = Arrays.asList("File Number");
+    /** Every employee column accepted (shown on the import page). */
     public static final List<String> ID_NAMES = Arrays.asList(
-            "Associate ID", "Employee ID", "Emp ID", "ID", "File Number", "Badge");
+            "Associate ID", "Position ID", "Employee ID", "Emp ID", "ID", "File Number", "Badge");
     public static final List<String> DATE_NAMES = Arrays.asList(
             "Date", "Punch Date", "Work Date", "Clock In Date", "In Date");
     public static final List<String> TIME_NAMES = Arrays.asList(
@@ -51,18 +62,25 @@ public class AdpPunchParser {
     public static final class Row {
         private final int rowNumber;
         private final String associateId;
+        private final String positionId;
         private final LocalDate date;
         private final LocalTime time;
 
-        Row(int rowNumber, String associateId, LocalDate date, LocalTime time) {
+        Row(int rowNumber, String associateId, String positionId, LocalDate date, LocalTime time) {
             this.rowNumber = rowNumber;
             this.associateId = associateId;
+            this.positionId = positionId;
             this.date = date;
             this.time = time;
         }
 
         public int getRowNumber() { return rowNumber; }
+        /** The Associate ID, or null when the row names the person by Position ID. */
         public String getAssociateId() { return associateId; }
+        /** The ADP Position ID, or null when the row has an Associate ID. */
+        public String getPositionId() { return positionId; }
+        /** "ID 1234" or "Position ID HK0000072", for messages. */
+        public String getWho() { return associateId != null ? "ID " + associateId : "Position ID " + positionId; }
         public LocalDate getDate() { return date; }
         public LocalTime getTime() { return time; }
     }
@@ -77,6 +95,7 @@ public class AdpPunchParser {
     }
 
     private final Integer idCol;
+    private final Integer positionCol;
     private final Integer dateCol;
     private final Integer timeCol;
 
@@ -89,18 +108,22 @@ public class AdpPunchParser {
                 index.put(name, i);
             }
         }
-        idCol = find(index, ID_NAMES);
+        positionCol = find(index, POSITION_NAMES);
+        Integer associate = find(index, ASSOCIATE_NAMES);
+        // File Number only in the older layout (neither Associate ID nor Position ID).
+        idCol = associate != null || positionCol != null ? associate : find(index, FILE_NUMBER_NAMES);
         dateCol = find(index, DATE_NAMES);
         timeCol = find(index, TIME_NAMES);
     }
 
     /** What the header lacks ("employee ID", "clock-in time"), or null if it is usable. */
     public String missing() {
-        if (idCol == null && timeCol == null) {
+        boolean noId = idCol == null && positionCol == null;
+        if (noId && timeCol == null) {
             return "an employee ID column (" + String.join(" / ", ID_NAMES) + ") and a clock-in time column ("
                     + String.join(" / ", TIME_NAMES) + ")";
         }
-        if (idCol == null) {
+        if (noId) {
             return "an employee ID column (" + String.join(" / ", ID_NAMES) + ")";
         }
         if (timeCol == null) {
@@ -118,10 +141,19 @@ public class AdpPunchParser {
     public Row parse(List<String> fields, int rowNumber) throws RowException {
         String prefix = "Row " + rowNumber;
         String id = AssociateIds.normalize(get(fields, idCol));
-        if (!AssociateIds.isValid(id)) {
+        String position = null;
+        if (id.isEmpty()) {
+            id = null;
+            position = AdpEmployeeParser.positionId(get(fields, positionCol));
+            if (position == null || !AssociateIds.isValid(position)) {
+                throw new RowException(prefix + ": employee ID is missing or not valid");
+            }
+            prefix = prefix + " (Position ID " + position + ")";
+        } else if (!AssociateIds.isValid(id)) {
             throw new RowException(prefix + ": employee ID is missing or not valid");
+        } else {
+            prefix = prefix + " (ID " + id + ")";
         }
-        prefix = prefix + " (ID " + id + ")";
 
         String rawTime = get(fields, timeCol);
         if (rawTime.isEmpty()) {
@@ -148,7 +180,7 @@ public class AdpPunchParser {
                 date = parseDate(rawDate.split("\\s+")[0], prefix);
             }
         }
-        return new Row(rowNumber, id, date, time);
+        return new Row(rowNumber, id, position, date, time);
     }
 
     private static LocalDate parseDate(String text, String prefix) throws RowException {

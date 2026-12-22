@@ -12,6 +12,14 @@
 --
 -- CHANGE LOG (edit in place until the first production run, then use
 -- new numbered migration scripts):
+--   2026-12-21  roster_line_off (owner): on a roster of several main lines (roster group, e.g.
+--               MQ4a RAIL ROOF + MVa RAIL ROOF + MVa SUNROOF) a line may not run that day;
+--               its sections are then not checked. dev\migrate-local-2026-12-21c.sql.
+--   2026-12-21  aspire_employee.position_id (ADP Position ID, unique): the clock-in report
+--               ("Daily Attendance Total") has no Associate ID, so people are found by it.
+--   2026-12-21  remember_token ("Remember me" sign-in for one day; hashes only).
+--   2026-12-21  Setting ATTENDANCE_ABSENT_MINUTES (15) and attendance_mark.source AUTO: attendance
+--               still pending 15 minutes after the shift start is marked absent by ASPIRE.
 --   2026-12-19  Converted from Oracle to MySQL 8 (IT: production is MySQL), before
 --               any production run: VARCHAR2(n CHAR) -> VARCHAR(n), NUMBER -> INT /
 --               BIGINT / DECIMAL, identity -> BIGINT AUTO_INCREMENT, TIMESTAMP ->
@@ -23,6 +31,9 @@
 --               supervisor, home style and background, plain tint); every link points at
 --               it. The view "employee" shows the old columns for reading; changes go
 --               to the real tables (EmployeeDao only).
+--   2026-12-19  One list of employees for both apps (owner): the view lists everyone in
+--               hr_common.employee; an aspire_employee row is optional. Every link to a
+--               person points at hr_common.employee (employee_id).
 --   2026-11-20  First draft.
 --   2026-11-20  Project named ASPIRE. Text columns sized in CHAR.
 --               roster_assignment date/shift tied to its roster_day by a
@@ -319,7 +330,10 @@ CREATE TABLE station (
 -- Shared with AJIN Connect (2026-12-19): the person (names, status, department,
 -- hire date, password) is hr_common.employee, the role hr_common.employee_role
 -- (app_code ASPIRE, one row per person; roles OPERATOR, TL, SV, QUALITY, ADMIN,
--- HR, TRAINING). A person is in ASPIRE when they have a row here.
+-- HR, TRAINING). ONE list of employees for both apps (owner, 2026-12-19): everyone in
+-- hr_common.employee is an ASPIRE employee. A row here is optional; it is added when
+-- ASPIRE first keeps something about the person (import, shift, look...). Every link to
+-- a person points at hr_common.employee (employee_id).
 -- ---------------------------------------------------------------------
 CREATE TABLE aspire_employee (
     employee_id     BIGINT        NOT NULL,        -- = hr_common.employee.employee_id
@@ -328,21 +342,23 @@ CREATE TABLE aspire_employee (
     home_style      CHAR(1),                             -- home page style picked last (1-3); NULL = default
     home_background CHAR(1),                             -- home background picked last: 1-3 picture styles, 4-8 gradients, 9 Sky glass (0 = Plain look); NULL = default
     plain_tint      VARCHAR(10),                   -- page colour of the Plain look (WHITE, CLOUD, SKY, LAVENDER, SAGE, SAND); NULL = WHITE
+    position_id     VARCHAR(20),                   -- ADP Position ID (e.g. HK0000072), from the employee import; the clock-in report names people by it
     created_at      DATETIME(6)      DEFAULT CURRENT_TIMESTAMP(6) NOT NULL,
     updated_at      DATETIME(6)      DEFAULT CURRENT_TIMESTAMP(6) NOT NULL,
     CONSTRAINT pk_aspire_employee PRIMARY KEY (employee_id),
     CONSTRAINT fk_aspire_employee_common FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_employee_shift FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
-    CONSTRAINT fk_employee_supervisor FOREIGN KEY (supervisor_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_employee_supervisor FOREIGN KEY (supervisor_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_employee_home_style CHECK (home_style IN ('1','2','3')),
     CONSTRAINT ck_employee_home_bg CHECK (home_background IN ('0','1','2','3','4','5','6','7','8','9')),
-    CONSTRAINT ck_employee_plain_tint CHECK (plain_tint IN ('WHITE','CLOUD','SKY','LAVENDER','SAGE','SAND'))
+    CONSTRAINT ck_employee_plain_tint CHECK (plain_tint IN ('WHITE','CLOUD','SKY','LAVENDER','SAGE','SAND')),
+    CONSTRAINT uq_aspire_employee_position UNIQUE (position_id)
 );
 
 -- The old employee columns, for reading only (a view cannot be written to: every
 -- change goes to the real tables, in EmployeeDao). No ASPIRE role row = OPERATOR.
 CREATE VIEW employee AS
-SELECT a.employee_id,
+SELECT c.employee_id,
        c.associate_id,                           -- ADP Associate ID, padded to 4
        c.last_name,                              -- always in English letters
        c.first_name,
@@ -354,16 +370,16 @@ SELECT a.employee_id,
        c.status,                                 -- ACTIVE, LEAVE (AJIN Connect only), TERMINATED
        a.shift_code,
        COALESCE((SELECT MIN(r.role_code) FROM hr_common.employee_role r
-                 WHERE r.employee_id = a.employee_id AND r.app_code = 'ASPIRE'), 'OPERATOR') AS role_code,
+                 WHERE r.employee_id = c.employee_id AND r.app_code = 'ASPIRE'), 'OPERATOR') AS role_code,
        c.password_hash,                          -- bcrypt, the ONE password shared with AJIN Connect
        a.supervisor_id,
        a.home_style,
        a.home_background,
        a.plain_tint,
-       a.created_at,
-       a.updated_at
-FROM aspire_employee a
-JOIN hr_common.employee c ON c.employee_id = a.employee_id;
+       COALESCE(a.created_at, c.created_at) AS created_at,
+       COALESCE(a.updated_at, c.updated_at) AS updated_at
+FROM hr_common.employee c
+LEFT JOIN aspire_employee a ON a.employee_id = c.employee_id;
 
 -- Which lines a TL leads, on the TL's own shift (employee.shift_code).
 -- Only TLs have rows. (employee.supervisor_id is the org chart only; an SV's lines
@@ -372,7 +388,7 @@ CREATE TABLE leader_line (
     employee_id  BIGINT  NOT NULL,
     line_id      BIGINT  NOT NULL,
     CONSTRAINT pk_leader_line PRIMARY KEY (employee_id, line_id),
-    CONSTRAINT fk_leader_line_emp FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_leader_line_emp FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_leader_line_line FOREIGN KEY (line_id) REFERENCES line (line_id)
 );
 
@@ -386,7 +402,7 @@ CREATE TABLE area_supervisor (
     CONSTRAINT pk_area_supervisor PRIMARY KEY (area_id, shift_code),
     CONSTRAINT fk_area_sv_area FOREIGN KEY (area_id) REFERENCES area (area_id),
     CONSTRAINT fk_area_sv_shift FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
-    CONSTRAINT fk_area_sv_emp FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_area_sv_emp FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id)
 );
 
 
@@ -432,7 +448,7 @@ CREATE TABLE signature (
     signed_at      DATETIME(6)      NOT NULL,
     image_png      LONGBLOB           NOT NULL,     -- checked PNG, at most 300 KB
     CONSTRAINT pk_signature PRIMARY KEY (signature_id),
-    CONSTRAINT fk_signature_emp FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_signature_emp FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id)
 );
 
 
@@ -477,12 +493,12 @@ CREATE TABLE certification (
     CONSTRAINT pk_certification PRIMARY KEY (cert_id),
     CONSTRAINT fk_cert_tl_sign  FOREIGN KEY (tl_signature_id) REFERENCES signature (signature_id),
     CONSTRAINT fk_cert_sv_sign  FOREIGN KEY (sv_signature_id) REFERENCES signature (signature_id),
-    CONSTRAINT fk_cert_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_cert_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_cert_section  FOREIGN KEY (section_id)  REFERENCES section (section_id),
     CONSTRAINT fk_cert_level    FOREIGN KEY (level_code)  REFERENCES skill_level (level_code),
-    CONSTRAINT fk_cert_assessor FOREIGN KEY (assessed_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_cert_decider  FOREIGN KEY (decided_by)  REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_cert_voider   FOREIGN KEY (voided_by)   REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_cert_assessor FOREIGN KEY (assessed_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_cert_decider  FOREIGN KEY (decided_by)  REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_cert_voider   FOREIGN KEY (voided_by)   REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_cert_void_rsn FOREIGN KEY (void_reason_code) REFERENCES void_reason (reason_code),
     CONSTRAINT fk_cert_supersed FOREIGN KEY (superseded_by_id) REFERENCES certification (cert_id),
     CONSTRAINT ck_cert_status CHECK (status IN ('PENDING','ACTIVE','REJECTED','VOIDED','SUPERSEDED')),
@@ -529,8 +545,8 @@ CREATE TABLE roster_day (
     CONSTRAINT uq_roster_day_key UNIQUE (roster_id, work_date, shift_code),
     CONSTRAINT fk_roster_shift FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
     CONSTRAINT fk_roster_line  FOREIGN KEY (line_id) REFERENCES line (line_id),
-    CONSTRAINT fk_roster_creator FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_roster_confirmer FOREIGN KEY (confirmed_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_roster_creator FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_roster_confirmer FOREIGN KEY (confirmed_by) REFERENCES hr_common.employee (employee_id),
     -- NOT_RUN = the line does not run that date + shift (nobody on it; not late, not checked).
     CONSTRAINT ck_roster_status CHECK (status IN ('DRAFT','CONFIRMED','NOT_RUN'))
 );
@@ -570,9 +586,9 @@ CREATE TABLE roster_assignment (
     CONSTRAINT pk_roster_assignment PRIMARY KEY (assignment_id),
     CONSTRAINT fk_ra_roster   FOREIGN KEY (roster_id, work_date, shift_code)
         REFERENCES roster_day (roster_id, work_date, shift_code),
-    CONSTRAINT fk_ra_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_ra_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_ra_section  FOREIGN KEY (section_id)  REFERENCES section (section_id),
-    CONSTRAINT fk_ra_updater  FOREIGN KEY (updated_by)  REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_ra_updater  FOREIGN KEY (updated_by)  REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_ra_slot CHECK (slot_start >= 0 AND slot_end > slot_start),
     CONSTRAINT ck_ra_kind CHECK (kind IN ('REGULAR','COVER')),
     CONSTRAINT ck_ra_attendance CHECK (attendance IN ('PRESENT','ABSENT','UNKNOWN')),
@@ -626,11 +642,11 @@ CREATE TABLE shift_evaluation (
     CONSTRAINT pk_shift_evaluation PRIMARY KEY (eval_id),
     CONSTRAINT uq_shift_evaluation UNIQUE (roster_id, employee_id, section_id),
     CONSTRAINT fk_eval_roster   FOREIGN KEY (roster_id)   REFERENCES roster_day (roster_id),
-    CONSTRAINT fk_eval_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_eval_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_eval_section  FOREIGN KEY (section_id)  REFERENCES section (section_id),
     CONSTRAINT fk_eval_level    FOREIGN KEY (level_code)  REFERENCES skill_level (level_code),
     CONSTRAINT fk_eval_cert     FOREIGN KEY (cert_id)     REFERENCES certification (cert_id),
-    CONSTRAINT fk_eval_by       FOREIGN KEY (answered_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_eval_by       FOREIGN KEY (answered_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_eval_kind CHECK (kind IN ('FIRST','FOLLOWUP')),
     CONSTRAINT ck_eval_decision CHECK (decision IS NULL OR decision IN ('MOVE_UP','STAY')),
     CONSTRAINT ck_eval_first CHECK (kind <> 'FIRST' OR (rating_quality IS NOT NULL
@@ -656,9 +672,9 @@ CREATE TABLE roster_crew_plan (
     CONSTRAINT uq_roster_crew_plan UNIQUE (roster_id, line_id, employee_id),
     CONSTRAINT fk_rcp_roster   FOREIGN KEY (roster_id)   REFERENCES roster_day (roster_id),
     CONSTRAINT fk_rcp_line     FOREIGN KEY (line_id)     REFERENCES line (line_id),
-    CONSTRAINT fk_rcp_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_rcp_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_rcp_section  FOREIGN KEY (section_id)  REFERENCES section (section_id),
-    CONSTRAINT fk_rcp_by       FOREIGN KEY (created_by)  REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_rcp_by       FOREIGN KEY (created_by)  REFERENCES hr_common.employee (employee_id)
 );
 
 -- Overtime (Phase 8, owner 2026-12-03): people of the ending shift stay into the next
@@ -676,7 +692,7 @@ CREATE TABLE overtime_need (
     CONSTRAINT uq_overtime_need UNIQUE (work_date, shift_code, section_id),
     CONSTRAINT fk_otn_shift   FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
     CONSTRAINT fk_otn_section FOREIGN KEY (section_id) REFERENCES section (section_id),
-    CONSTRAINT fk_otn_by      FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_otn_by      FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id)
 );
 
 -- Nobody certified can stay (owner, 2026-12-03): a next-shift person (employee_id) moves to
@@ -700,11 +716,11 @@ CREATE TABLE overtime_swap (
     CONSTRAINT pk_overtime_swap PRIMARY KEY (swap_id),
     CONSTRAINT fk_ots_shift    FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
     CONSTRAINT fk_ots_section  FOREIGN KEY (section_id) REFERENCES section (section_id),
-    CONSTRAINT fk_ots_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_ots_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_ots_from     FOREIGN KEY (from_section_id) REFERENCES section (section_id),
-    CONSTRAINT fk_ots_stayer   FOREIGN KEY (stayer_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_ots_proposer FOREIGN KEY (proposed_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_ots_decider  FOREIGN KEY (decided_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_ots_stayer   FOREIGN KEY (stayer_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_ots_proposer FOREIGN KEY (proposed_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_ots_decider  FOREIGN KEY (decided_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_ots_status CHECK (status IN ('PROPOSED','CONFIRMED','REFUSED')),
     CONSTRAINT ck_ots_decided CHECK (status = 'PROPOSED' OR (decided_by IS NOT NULL AND decided_at IS NOT NULL))
 );
@@ -720,8 +736,8 @@ CREATE TABLE forklift_driver (
     added_by     BIGINT,
     added_at     DATETIME(6)      NOT NULL,
     CONSTRAINT pk_forklift_driver PRIMARY KEY (employee_id),
-    CONSTRAINT fk_fd_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_fd_by       FOREIGN KEY (added_by)    REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_fd_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_fd_by       FOREIGN KEY (added_by)    REFERENCES hr_common.employee (employee_id)
 );
 
 CREATE TABLE line_driver (
@@ -758,8 +774,8 @@ CREATE TABLE roster_driver (
     CONSTRAINT fk_rd_roster   FOREIGN KEY (roster_id, work_date, shift_code)
         REFERENCES roster_day (roster_id, work_date, shift_code),
     CONSTRAINT fk_rd_line     FOREIGN KEY (line_id)     REFERENCES line (line_id),
-    CONSTRAINT fk_rd_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_rd_updater  FOREIGN KEY (updated_by)  REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_rd_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_rd_updater  FOREIGN KEY (updated_by)  REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_rd_slot CHECK (slot_start >= 0 AND slot_end > slot_start),
     CONSTRAINT ck_rd_kind CHECK (kind IN ('ASSIGNED','SPARE')),
     CONSTRAINT ck_rd_attendance CHECK (attendance IN ('PRESENT','ABSENT')),
@@ -791,10 +807,25 @@ CREATE TABLE roster_stop (
     created_at   DATETIME(6)      NOT NULL,
     CONSTRAINT pk_roster_stop PRIMARY KEY (stop_id),
     CONSTRAINT fk_rs_roster  FOREIGN KEY (roster_id)  REFERENCES roster_day (roster_id),
-    CONSTRAINT fk_rs_creator FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_rs_creator FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_rs_times CHECK (from_min >= 0 AND (to_min IS NULL OR to_min > from_min))
 );
 CREATE INDEX ix_rs_roster ON roster_stop (roster_id);
+
+-- A line of a roster group that does not run that day (owner, 2026-12-21): one roster lists
+-- several main lines (e.g. the RAIL ROOF / SUNROOF lines); some days only one or two run.
+-- line_id = the main line (its sublines follow). Its sections are not checked (empty spots,
+-- critical, coverage to start) while the row exists; deleting the row = it runs again.
+CREATE TABLE roster_line_off (
+    roster_id    BIGINT      NOT NULL,
+    line_id      BIGINT      NOT NULL,
+    created_by   BIGINT,
+    created_at   DATETIME(6) NOT NULL,
+    CONSTRAINT pk_roster_line_off PRIMARY KEY (roster_id, line_id),
+    CONSTRAINT fk_rlo_roster  FOREIGN KEY (roster_id)  REFERENCES roster_day (roster_id),
+    CONSTRAINT fk_rlo_line    FOREIGN KEY (line_id)    REFERENCES line (line_id),
+    CONSTRAINT fk_rlo_creator FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id)
+);
 
 -- Attendance (owner, 2026-12-05; ONE mark per person per day since 2026-12-10): present or
 -- absent in the plant for a work date + shift, whatever roster(s) the person is on (or none
@@ -812,10 +843,11 @@ CREATE TABLE attendance_mark (
     CONSTRAINT pk_attendance_mark PRIMARY KEY (mark_id),
     CONSTRAINT uq_attendance_mark UNIQUE (work_date, shift_code, employee_id),
     CONSTRAINT fk_am_shift  FOREIGN KEY (shift_code)  REFERENCES shift (shift_code),
-    CONSTRAINT fk_am_emp    FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_am_marker FOREIGN KEY (marked_by)   REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_am_emp    FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_am_marker FOREIGN KEY (marked_by)   REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_am_att CHECK (attendance IN ('PRESENT','ABSENT')),
-    CONSTRAINT ck_am_src CHECK (source IN ('MANUAL','PUNCH'))
+    -- AUTO = still pending ATTENDANCE_ABSENT_MINUTES after the shift start, marked absent by ASPIRE (2026-12-21)
+    CONSTRAINT ck_am_src CHECK (source IN ('MANUAL','PUNCH','AUTO'))
 );
 
 -- Plant calendar (owner, 2026-12-05; Phase 11): holiday and shutdown dates. Saturdays and
@@ -833,7 +865,7 @@ CREATE TABLE plant_day_off (
     created_at   DATETIME(6)          NOT NULL,
     CONSTRAINT pk_plant_day_off PRIMARY KEY (work_date, shift_code),
     CONSTRAINT fk_pdo_shift   FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
-    CONSTRAINT fk_pdo_creator FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_pdo_creator FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_pdo_reason  CHECK (reason_code IN ('HOLIDAY','SHUTDOWN','WEATHER','OUTAGE','OTHER'))
 );
 
@@ -849,7 +881,7 @@ CREATE TABLE line_run_plan (
     CONSTRAINT pk_line_run_plan PRIMARY KEY (line_id, work_date, shift_code),
     CONSTRAINT fk_lrp_line    FOREIGN KEY (line_id)    REFERENCES line (line_id),
     CONSTRAINT fk_lrp_shift   FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
-    CONSTRAINT fk_lrp_planner FOREIGN KEY (planned_by) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_lrp_planner FOREIGN KEY (planned_by) REFERENCES hr_common.employee (employee_id)
 );
 
 -- Planned absences (owner, 2026-12-05; Phase 11), recorded by an SV or ADMIN on the day or
@@ -875,10 +907,10 @@ CREATE TABLE planned_absence (
     cancelled_by  BIGINT,
     cancelled_at  DATETIME(6),
     CONSTRAINT pk_planned_absence PRIMARY KEY (absence_id),
-    CONSTRAINT fk_pa_emp       FOREIGN KEY (employee_id)  REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_pa_emp       FOREIGN KEY (employee_id)  REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_pa_shift     FOREIGN KEY (shift_code)   REFERENCES shift (shift_code),
-    CONSTRAINT fk_pa_creator   FOREIGN KEY (created_by)   REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_pa_canceller FOREIGN KEY (cancelled_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_pa_creator   FOREIGN KEY (created_by)   REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_pa_canceller FOREIGN KEY (cancelled_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_pa_kind   CHECK (kind IN ('LATE','EARLY','OUT','DAYS')),
     CONSTRAINT ck_pa_status CHECK (status IN ('ACTIVE','CANCELLED')),
     -- Excuse (owner, 2026-12-05): OTHER needs the note (service check). Older rows: none.
@@ -928,10 +960,10 @@ CREATE TABLE warning (
     cancel_note       VARCHAR(1000),
     CONSTRAINT pk_warning PRIMARY KEY (warning_id),
     CONSTRAINT uq_warning_import UNIQUE (import_key),
-    CONSTRAINT fk_warning_emp     FOREIGN KEY (employee_id)     REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_warning_creator FOREIGN KEY (created_by)      REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_warning_server  FOREIGN KEY (served_by)       REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_warning_canc    FOREIGN KEY (cancelled_by)    REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_warning_emp     FOREIGN KEY (employee_id)     REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_warning_creator FOREIGN KEY (created_by)      REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_warning_server  FOREIGN KEY (served_by)       REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_warning_canc    FOREIGN KEY (cancelled_by)    REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_warning_svsig   FOREIGN KEY (sv_signature_id) REFERENCES signature (signature_id),
     CONSTRAINT ck_warning_kind   CHECK (kind IN ('DISCIPLINARY','NEGLIGENCE','ATTENDANCE')),
     CONSTRAINT ck_warning_level  CHECK (level_code IN ('VERBAL','FIRST','SECOND','THIRD','TERMINATION')),
@@ -968,7 +1000,7 @@ CREATE TABLE training (
     created_at       DATETIME(6)           DEFAULT CURRENT_TIMESTAMP(6) NOT NULL,
     CONSTRAINT pk_training PRIMARY KEY (training_id),
     CONSTRAINT uq_training_code UNIQUE (code),
-    CONSTRAINT fk_training_creator FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_training_creator FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_training_approver CHECK (approver_role IN ('NONE','SV','QUALITY','TRAINING')),
     CONSTRAINT ck_training_driver CHECK (driver_yn IN ('Y','N')),
     CONSTRAINT ck_training_active CHECK (active_yn IN ('Y','N')),
@@ -1003,10 +1035,10 @@ CREATE TABLE training_cert (
     superseded_by_id      BIGINT,
     CONSTRAINT pk_training_cert PRIMARY KEY (tcert_id),
     CONSTRAINT fk_tcert_training FOREIGN KEY (training_id) REFERENCES training (training_id),
-    CONSTRAINT fk_tcert_emp      FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_tcert_rec      FOREIGN KEY (recorded_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_tcert_dec      FOREIGN KEY (decided_by)  REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_tcert_void     FOREIGN KEY (voided_by)   REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_tcert_emp      FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_tcert_rec      FOREIGN KEY (recorded_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_tcert_dec      FOREIGN KEY (decided_by)  REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_tcert_void     FOREIGN KEY (voided_by)   REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_tcert_recsig   FOREIGN KEY (recorder_signature_id) REFERENCES signature (signature_id),
     CONSTRAINT fk_tcert_appsig   FOREIGN KEY (approver_signature_id) REFERENCES signature (signature_id),
     CONSTRAINT fk_tcert_super    FOREIGN KEY (superseded_by_id) REFERENCES training_cert (tcert_id),
@@ -1049,9 +1081,9 @@ CREATE TABLE hire_followup (
     CONSTRAINT ck_hire_followup_ms CHECK (milestone IN (30, 60, 90)),
     CONSTRAINT ck_hire_followup_svr CHECK (sv_rating IS NULL OR sv_rating IN ('ON_TRACK', 'NEEDS_SUPPORT', 'CONCERN')),
     CONSTRAINT ck_hire_followup_tlr CHECK (tl_rating IS NULL OR tl_rating IN ('ON_TRACK', 'NEEDS_SUPPORT', 'CONCERN')),
-    CONSTRAINT fk_hire_followup_emp FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_hire_followup_sv  FOREIGN KEY (sv_id) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_hire_followup_tl  FOREIGN KEY (tl_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_hire_followup_emp FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_hire_followup_sv  FOREIGN KEY (sv_id) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_hire_followup_tl  FOREIGN KEY (tl_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_hire_followup_svs FOREIGN KEY (sv_signature_id) REFERENCES signature (signature_id),
     CONSTRAINT fk_hire_followup_tls FOREIGN KEY (tl_signature_id) REFERENCES signature (signature_id)
 );
@@ -1069,7 +1101,7 @@ CREATE TABLE hire_training (
     created_at    DATETIME(6)           NOT NULL,
     CONSTRAINT pk_hire_training PRIMARY KEY (session_id),
     CONSTRAINT ck_hire_training_active CHECK (active_yn IN ('Y', 'N')),
-    CONSTRAINT fk_hire_training_by FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_hire_training_by FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id)
 );
 
 CREATE TABLE hire_training_attendee (
@@ -1077,7 +1109,7 @@ CREATE TABLE hire_training_attendee (
     employee_id  BIGINT  NOT NULL,
     CONSTRAINT pk_hire_training_att PRIMARY KEY (session_id, employee_id),
     CONSTRAINT fk_hire_training_att_s FOREIGN KEY (session_id) REFERENCES hire_training (session_id),
-    CONSTRAINT fk_hire_training_att_e FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_hire_training_att_e FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id)
 );
 
 -- PDF files of a session (checked to be a PDF, at most 10 MB). "Removed" files are hidden, kept.
@@ -1095,7 +1127,7 @@ CREATE TABLE hire_training_file (
     CONSTRAINT ck_hire_training_file_kind CHECK (kind IN ('ATTENDANCE', 'TEST', 'OTHER')),
     CONSTRAINT ck_hire_training_file_rm CHECK (removed_yn IN ('Y', 'N')),
     CONSTRAINT fk_hire_training_file_s FOREIGN KEY (session_id) REFERENCES hire_training (session_id),
-    CONSTRAINT fk_hire_training_file_by FOREIGN KEY (uploaded_by) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_hire_training_file_by FOREIGN KEY (uploaded_by) REFERENCES hr_common.employee (employee_id)
 );
 
 
@@ -1116,7 +1148,7 @@ CREATE TABLE adp_import (
     started_at     DATETIME(6)      DEFAULT CURRENT_TIMESTAMP(6) NOT NULL,
     finished_at    DATETIME(6),
     CONSTRAINT pk_adp_import PRIMARY KEY (import_id),
-    CONSTRAINT fk_adp_import_user FOREIGN KEY (started_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_adp_import_user FOREIGN KEY (started_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_adp_import_kind CHECK (import_kind IN ('EMPLOYEES','PUNCHES','STRUCTURE','WARNINGS')),
     CONSTRAINT ck_adp_import_src CHECK (source IN ('UPLOAD','FOLDER')),
     CONSTRAINT ck_adp_import_status CHECK (status IN ('RUNNING','OK','PARTIAL','FAILED'))
@@ -1133,7 +1165,7 @@ CREATE TABLE clock_punch (
     import_id    BIGINT     NOT NULL,
     CONSTRAINT pk_clock_punch PRIMARY KEY (punch_id),
     CONSTRAINT uq_clock_punch UNIQUE (employee_id, punch_at),   -- re-imports are harmless
-    CONSTRAINT fk_punch_employee FOREIGN KEY (employee_id) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_punch_employee FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_punch_shift FOREIGN KEY (shift_code) REFERENCES shift (shift_code),
     CONSTRAINT fk_punch_import FOREIGN KEY (import_id) REFERENCES adp_import (import_id)
 );
@@ -1163,7 +1195,7 @@ CREATE TABLE layout_image (
     CONSTRAINT uq_layout_image_area UNIQUE (area_id),
     CONSTRAINT fk_layout_image_line FOREIGN KEY (line_id) REFERENCES line (line_id),
     CONSTRAINT fk_layout_image_area FOREIGN KEY (area_id) REFERENCES area (area_id),
-    CONSTRAINT fk_layout_image_by FOREIGN KEY (uploaded_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_layout_image_by FOREIGN KEY (uploaded_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_layout_image_type CHECK (content_type IN ('image/png','image/jpeg')),
     CONSTRAINT ck_layout_image_owner CHECK ((line_id IS NOT NULL AND area_id IS NULL)
         OR (line_id IS NULL AND area_id IS NOT NULL))
@@ -1181,7 +1213,7 @@ CREATE TABLE line_part_video (
     uploaded_at   DATETIME(6)      NOT NULL,
     CONSTRAINT pk_line_part_video PRIMARY KEY (line_id),
     CONSTRAINT fk_part_video_line FOREIGN KEY (line_id) REFERENCES line (line_id),
-    CONSTRAINT fk_part_video_by FOREIGN KEY (uploaded_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_part_video_by FOREIGN KEY (uploaded_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_part_video_type CHECK (content_type IN ('video/mp4','image/png','image/jpeg'))
 );
 
@@ -1214,9 +1246,9 @@ CREATE TABLE quality_defect (
     discarded_at  DATETIME(6),
     discard_note  VARCHAR(1000),
     CONSTRAINT pk_quality_defect PRIMARY KEY (defect_id),
-    CONSTRAINT fk_qd_creator FOREIGN KEY (created_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_qd_updater FOREIGN KEY (updated_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_qd_discarder FOREIGN KEY (discarded_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_qd_creator FOREIGN KEY (created_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_qd_updater FOREIGN KEY (updated_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_qd_discarder FOREIGN KEY (discarded_by) REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_qd_section FOREIGN KEY (section_id) REFERENCES section (section_id),
     CONSTRAINT fk_qd_station FOREIGN KEY (station_id) REFERENCES station (station_id),
     CONSTRAINT ck_qd_critical CHECK (critical_yn IN ('Y','N')),
@@ -1256,9 +1288,9 @@ CREATE TABLE quality_occurrence (
     CONSTRAINT pk_quality_occurrence PRIMARY KEY (occurrence_id),
     CONSTRAINT uq_quality_occurrence UNIQUE (defect_id, seq),
     CONSTRAINT fk_qo_defect   FOREIGN KEY (defect_id)   REFERENCES quality_defect (defect_id),
-    CONSTRAINT fk_qo_recorder FOREIGN KEY (recorded_by) REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_qo_updater  FOREIGN KEY (updated_by)  REFERENCES aspire_employee (employee_id),
-    CONSTRAINT fk_qo_discarder FOREIGN KEY (discarded_by) REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_qo_recorder FOREIGN KEY (recorded_by) REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_qo_updater  FOREIGN KEY (updated_by)  REFERENCES hr_common.employee (employee_id),
+    CONSTRAINT fk_qo_discarder FOREIGN KEY (discarded_by) REFERENCES hr_common.employee (employee_id),
     -- Where it was found (owner): PLANT = AJIN production floor, SALES, CUSTOMER (KGA, HMMA).
     CONSTRAINT ck_qo_found  CHECK (found_at IN ('PLANT','SALES','CUSTOMER')),
     CONSTRAINT ck_qo_status CHECK (status IN ('OPEN','DISCARDED'))
@@ -1276,9 +1308,9 @@ CREATE TABLE quality_picture (
     removed_by    BIGINT,
     removed_at    DATETIME(6),
     CONSTRAINT pk_quality_picture PRIMARY KEY (picture_id),
-    CONSTRAINT fk_qp_remover    FOREIGN KEY (removed_by)    REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_qp_remover    FOREIGN KEY (removed_by)    REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_qp_occurrence FOREIGN KEY (occurrence_id) REFERENCES quality_occurrence (occurrence_id),
-    CONSTRAINT fk_qp_uploader   FOREIGN KEY (uploaded_by)   REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_qp_uploader   FOREIGN KEY (uploaded_by)   REFERENCES hr_common.employee (employee_id),
     CONSTRAINT ck_qp_type CHECK (content_type IN ('image/png','image/jpeg'))
 );
 CREATE INDEX ix_qp_occurrence ON quality_picture (occurrence_id);
@@ -1296,7 +1328,7 @@ CREATE TABLE quality_leader_sign (
     CONSTRAINT fk_qls_occurrence FOREIGN KEY (occurrence_id) REFERENCES quality_occurrence (occurrence_id),
     CONSTRAINT fk_qls_line   FOREIGN KEY (line_id)      REFERENCES line (line_id),
     CONSTRAINT fk_qls_shift  FOREIGN KEY (shift_code)   REFERENCES shift (shift_code),
-    CONSTRAINT fk_qls_emp    FOREIGN KEY (employee_id)  REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_qls_emp    FOREIGN KEY (employee_id)  REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_qls_sig    FOREIGN KEY (signature_id) REFERENCES signature (signature_id),
     CONSTRAINT ck_qls_role CHECK (role_code IN ('TL','SV'))
 );
@@ -1315,10 +1347,10 @@ CREATE TABLE quality_worker_sign (
     CONSTRAINT pk_quality_worker_sign PRIMARY KEY (sign_id),
     CONSTRAINT uq_quality_worker_sign UNIQUE (occurrence_id, employee_id),
     CONSTRAINT fk_qws_occurrence FOREIGN KEY (occurrence_id) REFERENCES quality_occurrence (occurrence_id),
-    CONSTRAINT fk_qws_emp   FOREIGN KEY (employee_id)  REFERENCES aspire_employee (employee_id),
+    CONSTRAINT fk_qws_emp   FOREIGN KEY (employee_id)  REFERENCES hr_common.employee (employee_id),
     CONSTRAINT fk_qws_line  FOREIGN KEY (line_id)      REFERENCES line (line_id),
     CONSTRAINT fk_qws_shift FOREIGN KEY (shift_code)   REFERENCES shift (shift_code),
-    CONSTRAINT fk_qws_by    FOREIGN KEY (requested_by) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_qws_by    FOREIGN KEY (requested_by) REFERENCES hr_common.employee (employee_id)
 );
 
 -- A box on a picture: over a station (line pictures) or over a line (area pictures).
@@ -1383,11 +1415,26 @@ CREATE TABLE audit_log (
     entity_id    BIGINT,
     details      VARCHAR(2000),                -- English only (bytes)
     CONSTRAINT pk_audit_log PRIMARY KEY (audit_id),
-    CONSTRAINT fk_audit_actor FOREIGN KEY (actor_id) REFERENCES aspire_employee (employee_id)
+    CONSTRAINT fk_audit_actor FOREIGN KEY (actor_id) REFERENCES hr_common.employee (employee_id)
 );
 
 CREATE INDEX ix_audit_login ON audit_log (typed_id, action, logged_at);
 CREATE INDEX ix_audit_entity ON audit_log (entity, entity_id);
+
+-- "Remember me" sign-ins (owner, 2026-12-21): the browser keeps a random token in a
+-- cookie for one day; only its SHA-256 hash is stored here, so a copy of this table
+-- cannot sign anyone in. Removed at sign-out and when the password changes; an expired
+-- row is useless and is cleared at the next sign-in.
+CREATE TABLE remember_token (
+    token_hash   VARCHAR(64)   NOT NULL,          -- SHA-256 of the cookie value, hex
+    employee_id  BIGINT        NOT NULL,
+    created_at   DATETIME(6)   DEFAULT CURRENT_TIMESTAMP(6) NOT NULL,
+    expires_at   DATETIME(6)   NOT NULL,
+    CONSTRAINT pk_remember_token PRIMARY KEY (token_hash),
+    CONSTRAINT fk_remember_emp FOREIGN KEY (employee_id) REFERENCES hr_common.employee (employee_id)
+);
+
+CREATE INDEX ix_remember_emp ON remember_token (employee_id);
 
 
 -- =====================================================================
@@ -1428,6 +1475,8 @@ INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('PUNCH_EARLY_MINUTES', '120', 'Punch counts for a shift from this long before start');
 INSERT INTO app_setting (setting_key, setting_value, description) VALUES
     ('PUNCH_LATE_MINUTES', '240', 'Punch counts for a shift until this long after start');
+INSERT INTO app_setting (setting_key, setting_value, description) VALUES
+    ('ATTENDANCE_ABSENT_MINUTES', '15', 'Attendance still pending this long after the shift start is marked absent (owner, 2026-12-21)');
 
 -- Default trainings (owner, 2026-12-05). The Training Manager changes their rules on screen
 -- and adds others. Approver NONE = a passed certificate is valid at once.

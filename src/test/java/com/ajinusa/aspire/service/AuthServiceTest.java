@@ -80,6 +80,41 @@ class AuthServiceTest {
         assertEquals(Outcome.FAILED, auth.signIn("1002", "wrong password!!", null).getOutcome());
     }
 
+    // ---- "Remember me" (owner, 2026-12-21: one day)
+
+    @Test
+    void rememberedTokenSignsInForOneDayOnly() throws Exception {
+        String token = auth.remember(tlId);
+        // Only the hash is stored, never the token itself.
+        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM remember_token WHERE token_hash = ?", token));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM remember_token WHERE token_hash = ?", AuthService.hash(token)));
+
+        assertEquals(tlId, (long) auth.signInRemembered(token, "10.0.0.1"));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'LOGIN_REMEMBERED' AND actor_id = ?", tlId));
+        assertNull(auth.signInRemembered("made-up-token", null));
+
+        clock.advance(Duration.ofHours(24).plusSeconds(1));
+        assertNull(auth.signInRemembered(token, null)); // a day later it no longer works
+        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM remember_token")); // and is forgotten
+    }
+
+    @Test
+    void signOutPasswordChangeAndTerminationEndRememberedSignIns() throws Exception {
+        String a = auth.remember(tlId);
+        auth.forget(a); // sign-out
+        assertNull(auth.signInRemembered(a, null));
+
+        String b = auth.remember(tlId);
+        try (java.sql.Connection conn = ds.getConnection()) {
+            new com.ajinusa.aspire.dao.EmployeeDao().setPasswordHash(conn, tlId, hash); // password set again
+        }
+        assertNull(auth.signInRemembered(b, null));
+
+        String c = auth.remember(tlId);
+        TestData.exec(ds, "UPDATE hr_common.employee SET status = 'TERMINATED' WHERE employee_id = ?", tlId);
+        assertNull(auth.signInRemembered(c, null));
+    }
+
     // ---- cooldown
 
     @Test

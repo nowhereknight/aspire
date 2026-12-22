@@ -34,6 +34,12 @@ public class AdpEmployeeParser {
     public static final String COL_STATUS = "Position Status";
     public static final String COL_HIRE_DATE = "Hire Date";
     public static final String COL_DEPARTMENT = "Home Department Description";
+    /**
+     * Optional (owner, 2026-12-21): the ADP Position ID (e.g. HK0000072). The clock-in report
+     * ("Daily Attendance Total") has no Associate ID, only the Position ID, so ASPIRE keeps it to
+     * find people there. Column absent or blank = the Position ID on file stays.
+     */
+    public static final String COL_POSITION_ID = "Position ID";
 
     public static final List<String> REQUIRED_COLUMNS =
             Arrays.asList(COL_ID, COL_NAME, COL_STATUS, COL_HIRE_DATE, COL_DEPARTMENT);
@@ -157,7 +163,20 @@ public class AdpEmployeeParser {
         // Shift: from the department (AM Assembly = DAY, PM Assembly = NIGHT); null = no change.
         String shift = shiftFromDepartment(department);
 
-        return new AdpEmployeeRow(rowNumber, id, first, last, status, hireDate, department, shift);
+        // Position ID: optional; letters and digits, upper case.
+        String position = positionId(get(fields, COL_POSITION_ID));
+        if (position != null && !AssociateIds.isValid(position)) {
+            throw new RowException(prefix + ": Position ID is not valid (letters and digits, up to "
+                    + AssociateIds.MAX_LENGTH + ")");
+        }
+
+        return new AdpEmployeeRow(rowNumber, id, first, last, status, hireDate, department, shift, position);
+    }
+
+    /** A Position ID in its stored form (trimmed, upper case), or null when blank. */
+    public static String positionId(String raw) {
+        String p = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+        return p.isEmpty() ? null : p;
     }
 
     /** True if every field in the line is blank (such lines are skipped). */

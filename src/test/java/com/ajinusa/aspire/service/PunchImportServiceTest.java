@@ -225,4 +225,81 @@ class PunchImportServiceTest {
         assertNull(AdpPunchParser.parseTime("13:05 PM"));
         assertNull(AdpPunchParser.parseTime("soon"));
     }
+
+    /** The columns of ADP's "Daily Attendance Total" (owner's sample, 2026-12-21; FAKE people). */
+    private static final String[] ATD_HEADER = {"Position ID", "File Number", "Payroll Name", "Work Department",
+            "Department Description", "Shift", "Date", "Time In", "Time Out", "Total Hours", "Pay Class",
+            "Position Status"};
+
+    @Test
+    void theDailyAttendanceTotalFindsPeopleByPositionId() throws Exception {
+        long r = rosters.start(user(tlDay), l1, D, "DAY").getRosterId();
+        rosters.add(user(tlDay), r, "3001", null, s1);
+        rosters.add(user(tlDay), r, "3002", null, s2);
+        TestData.exec(ds, "UPDATE aspire_employee SET position_id = 'HK0000072' WHERE employee_id = ?", w1);
+
+        PunchImportService.Result res = run(String.join(",", ATD_HEADER) + "\n"
+                + "HK0000072,,\"Test, One\",000150,AM Assembly,630a-315p,12/01/2026,06:26,15:57,8.00,TEMP 1,Active\n"
+                + "HK099999N,,\"Test, Nobody\",000150,AM Assembly,630a-315p,12/01/2026,06:20,15:10,8.00,TEMP 1,Active\n");
+        assertEquals("PARTIAL", res.getStatus(), String.valueOf(res.getProblems()));
+        assertEquals(1, res.getSaved());
+        assertEquals("PRESENT/PUNCH", attendance(w1));
+        assertEquals("ABSENT/PUNCH", attendance(w2));
+        assertTrue(res.getProblems().get(0).contains("Position ID HK099999N"), res.getProblems().toString());
+    }
+
+    @Test
+    void theReportIsReadFromExcelFiles() throws Exception {
+        TestData.exec(ds, "UPDATE aspire_employee SET position_id = 'HK0000072' WHERE employee_id = ?", w1);
+        for (boolean xlsx : new boolean[] {false, true}) {
+            byte[] bytes = attendanceWorkbook(xlsx);
+            String name = xlsx ? "Daily Attendance Total.xlsx" : "Daily Attendance Total -1day.xls";
+            String csv = com.ajinusa.aspire.util.ReportFile.text(name, bytes);
+            PunchImportService.Result res = punches.importCsv(new StringReader(csv), name, admin, "UPLOAD");
+            assertEquals("OK", res.getStatus(), name + " " + res.getProblems());
+            assertEquals(1, res.getSaved() + res.getAlreadyHad());
+        }
+        assertEquals("06:26", TestData.one(ds, "SELECT FORMATDATETIME(punch_at, 'HH:mm') FROM clock_punch"));
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM clock_punch"));
+    }
+
+    @Test
+    void aFileThatIsNotReallyExcelIsRefused() {
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> com.ajinusa.aspire.util.ReportFile.text("atd.xls", "Position ID,Date\n".getBytes("UTF-8")));
+    }
+
+    /** A one-row attendance workbook as ADP saves it: real date and time cells, a comma in the name. */
+    private static byte[] attendanceWorkbook(boolean xlsx) throws Exception {
+        try (org.apache.poi.ss.usermodel.Workbook book = xlsx
+                ? new org.apache.poi.xssf.usermodel.XSSFWorkbook()
+                : new org.apache.poi.hssf.usermodel.HSSFWorkbook();
+             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+            org.apache.poi.ss.usermodel.Sheet sheet = book.createSheet("1");
+            org.apache.poi.ss.usermodel.Row head = sheet.createRow(0);
+            for (int i = 0; i < ATD_HEADER.length; i++) {
+                head.createCell(i).setCellValue(ATD_HEADER[i]);
+            }
+            org.apache.poi.ss.usermodel.CreationHelper help = book.getCreationHelper();
+            org.apache.poi.ss.usermodel.CellStyle date = book.createCellStyle();
+            date.setDataFormat(help.createDataFormat().getFormat("mm/dd/yyyy"));
+            org.apache.poi.ss.usermodel.CellStyle time = book.createCellStyle();
+            time.setDataFormat(help.createDataFormat().getFormat("hh:mm"));
+            org.apache.poi.ss.usermodel.Row row = sheet.createRow(1);
+            row.createCell(0).setCellValue("HK0000072");
+            row.createCell(2).setCellValue("Test, One");
+            row.createCell(4).setCellValue("AM Assembly");
+            row.createCell(5).setCellValue("630a-315p");
+            org.apache.poi.ss.usermodel.Cell d = row.createCell(6);
+            d.setCellValue(D);
+            d.setCellStyle(date);
+            org.apache.poi.ss.usermodel.Cell in = row.createCell(7);
+            in.setCellValue((6 * 60 + 26) / 1440.0);
+            in.setCellStyle(time);
+            row.createCell(9).setCellValue(8.0);
+            row.createCell(11).setCellValue("Active");
+            book.write(out);
+            return out.toByteArray();
+        }
+    }
 }

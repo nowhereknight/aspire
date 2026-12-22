@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Critical mark for the Plain look (owner, 2026-12-21): the colour mark (critical.svg) turned
+       into one white shape was a blob on the solid orange / red pills. This one is white only: a
+       gear with its middle cut out and the "!" standing in the hole, so the pill colour shows through. -->
+  <defs>
+    <mask id="hole">
+      <rect x="-40" y="-40" width="80" height="80" fill="#fff"/>
+      <circle r="17" fill="#000"/>
+    </mask>
+  </defs>
+  <g transform="translate(32 32)">
+    <g fill="#fff" mask="url(#hole)">
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(45)"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(90)"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(135)"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(180)"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(225)"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(270)"/>
+      <rect x="-6" y="-31" width="12" height="14" rx="2.5" transform="rotate(315)"/>
+      <circle r="23"/>
+    </g>
+    <rect x="-3.5" y="-12" width="7" height="15" rx="3.5" fill="#fff"/>
+    <circle cy="9" r="3.8" fill="#fff"/>
+  </g>
+</svg>

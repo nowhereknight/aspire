@@ -608,6 +608,33 @@ public class RosterService {
             return people.size();
         }
 
+        /**
+         * "People: actual / required" on the roster strip (owner, 2026-12-21). Actual = different
+         * people of the crew present now on a section of this roster; required = the sections that
+         * must be staffed (active, not optional), one person each, as the coverage counts them.
+         * Forklift drivers have their own card and are not in either number.
+         */
+        public int getActualCount() {
+            Set<Long> people = new HashSet<Long>();
+            for (RosterSection s : sections) {
+                for (RosterEntry e : s.getEntries()) {
+                    if (e.isPresent()) {
+                        people.add(e.getEmployeeId());
+                    }
+                }
+            }
+            return people.size();
+        }
+
+        /** See {@link #getActualCount()}. */
+        public int getRequiredCount() {
+            int n = 0;
+            for (RosterSection s : sections) {
+                n += s.isNeeded() ? 1 : 0; // a group line not running today is not required
+            }
+            return n;
+        }
+
         /** Red flags: critical sections short + empty sections + people marked absent. */
         public int getRedCount() {
             int n = 0;
@@ -1649,8 +1676,8 @@ public class RosterService {
         Coverage c = new Coverage();
         c.minPercent = minPercent;
         for (RosterSection s : sections) {
-            if (s.getSection().isOptional() || !s.getSection().isActive()) {
-                continue;
+            if (!s.isNeeded()) {
+                continue; // optional, inactive, or its line does not run today (roster groups)
             }
             c.spots++;
             boolean present = false;
@@ -2127,7 +2154,7 @@ public class RosterService {
      * Audited ATTENDANCE_MARK (and "overrides punch" when a clock-in mark is changed by hand).
      *
      * @param mark   PRESENT, ABSENT, or null = pending
-     * @param source MANUAL or PUNCH (actorId null)
+     * @param source MANUAL, PUNCH or AUTO (both actorId null; AUTO = still pending at the deadline)
      * @param via    the roster it was marked from, or null (attendance list, clock-ins)
      * @return true if the mark changed
      */
@@ -2180,6 +2207,7 @@ public class RosterService {
         String what = date + " " + shift + ": employee " + who + " attendance " + (was == null ? "PENDING" : was)
                 + " -> " + (mark == null ? "PENDING" : mark)
                 + ("PUNCH".equals(source) ? " (clock-in report)" : "")
+                + ("AUTO".equals(source) ? " (still pending after the attendance deadline)" : "")
                 + (before != null && "PUNCH".equals(before[1]) && "MANUAL".equals(source) ? " (overrides punch)" : "")
                 + (via != null ? " (on " + rosterText(conn, via) + ")" : "");
         auditDao.log(conn, actorId, null, "ATTENDANCE_MARK", "EMPLOYEE", employeeId, what);
@@ -2324,6 +2352,40 @@ public class RosterService {
         } catch (UserException e) {
             return false; // e.g. the roster is not this user's to change, or not running
         }
+    }
+
+    /**
+     * Attendance pending becomes absent (owner, 2026-12-21: "pending people past 6:45 am or pm are
+     * marked absent"): once ATTENDANCE_ABSENT_MINUTES (15) have passed since the shift started, and
+     * while it runs, everyone placed on a running roster of this date + shift (sections or forklift)
+     * who still has no mark is marked ABSENT, source AUTO, by nobody (ASPIRE). Same effect as the
+     * Absent button; a TL / SV can still mark them present, and a clock-in report imported later
+     * still turns them present (only MANUAL marks are kept by the import). Safe to call every
+     * minute. Returns how many people were marked.
+     */
+    public int markPendingAbsent(final LocalDate date, final String shift) throws SQLException {
+        return Tx.run(dataSource, new Tx.Work<Integer>() {
+            @Override
+            public Integer run(Connection conn) throws SQLException {
+                if (!shiftDao.isActive(conn, shift)) {
+                    return 0;
+                }
+                ShiftClock sc = shiftDao.clock(conn, shift);
+                LocalDateTime start = date.atStartOfDay().plusMinutes(sc.startOfDay());
+                long into = java.time.Duration.between(start, LocalDateTime.now(clock)).toMinutes();
+                int limit = Settings.getInt(conn, Settings.ATTENDANCE_ABSENT_MINUTES);
+                if (into < limit || into >= sc.length()) {
+                    return 0;
+                }
+                int n = 0;
+                for (Long id : new com.ajinusa.aspire.dao.AttendanceDao().pendingPlaced(conn, date, shift)) {
+                    if (markPlant(conn, null, date, shift, id, "ABSENT", "AUTO", null)) {
+                        n++;
+                    }
+                }
+                return n;
+            }
+        });
     }
 
     /** Minutes into the roster's shift now: before it = 0, after it = its length. */
@@ -3443,6 +3505,11 @@ public class RosterService {
      */
     private void requireQualified(Connection conn, RosterDay day, SectionRow section, long employeeId)
             throws SQLException {
+        // Roster groups (owner, 2026-12-21): a line marked "won't run today" takes nobody.
+        if (lineOff(conn, day, section)) {
+            throw new UserException("roster.lineOffNoPlacing", structureDao.findLine(conn, rootLineId(conn,
+                    section.getLineId())).getName());
+        }
         // Trainings (owner, 2026-12-05): a section whose stations need trainings takes only people
         // holding every one of them, valid on the work date, AND U/O on the section.
         boolean trained = TrainingService.needsTrainings(conn, section.getSectionId());
@@ -3465,7 +3532,7 @@ public class RosterService {
     /** May be placed on that section: not critical, or qualified there (and holds its trainings). */
     private boolean mayWork(Connection conn, RosterDay day, long sectionId, long employeeId) throws SQLException {
         SectionRow s = structureDao.findSection(conn, sectionId);
-        if (s == null) {
+        if (s == null || lineOff(conn, day, s)) {
             return false;
         }
         boolean trained = TrainingService.needsTrainings(conn, sectionId);
@@ -3807,6 +3874,78 @@ public class RosterService {
         });
     }
 
+    /**
+     * Roster groups (owner, 2026-12-21: MQ4a RAIL ROOF, MVa RAIL ROOF and MVa SUNROOF share one roster
+     * and some days only one or two of them run): marks a main line of the group as not running on
+     * this roster ({@code runs} false) or running again (true). A line not running is not checked
+     * (empty spots, critical, coverage to start, People "required") and takes nobody. Refused while
+     * anyone is placed on its sections (move or remove them first: `roster.lineOffHasPeople`) and for
+     * the last line still running (that is "Line won’t start now" for the whole roster). TL/SV of the
+     * roster or ADMIN; audited ROSTER_LINE_OFF. Returns the line's name.
+     */
+    public String setLineRunning(final CurrentUser user, final long rosterId, final long lineId, final boolean runs)
+            throws SQLException {
+        return Tx.run(dataSource, new Tx.Work<String>() {
+            @Override
+            public String run(Connection conn) throws SQLException {
+                RosterDay day = editable(conn, user, rosterId);
+                List<Long> mains = bundle(conn, day.getLineId());
+                if (mains.size() < 2 || !mains.contains(lineId)) {
+                    throw new UserException("roster.lineOffNotGroup");
+                }
+                String name = structureDao.findLine(conn, lineId).getName();
+                Set<Long> off = dao.linesOff(conn, rosterId);
+                if (runs) {
+                    if (dao.deleteLineOff(conn, rosterId, lineId) > 0) {
+                        auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_LINE_OFF", "ROSTER", rosterId,
+                                rosterText(conn, day) + ": " + name + " runs again");
+                    }
+                    return name;
+                }
+                if (off.contains(lineId)) {
+                    return name; // already marked
+                }
+                int running = 0;
+                for (Long m : mains) {
+                    running += off.contains(m) ? 0 : 1;
+                }
+                if (running <= 1) {
+                    throw new UserException("roster.lineOffLast", name);
+                }
+                Set<Long> family = family(conn, lineId);
+                Set<String> people = new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+                for (RosterEntry e : dao.entries(conn, rosterId)) {
+                    SectionRow s = structureDao.findSection(conn, e.getSectionId());
+                    if (s != null && family.contains(s.getLineId())) {
+                        people.add(e.getLastName() + ", " + e.getFirstName());
+                    }
+                }
+                if (!people.isEmpty()) {
+                    throw new UserException("roster.lineOffHasPeople", name, String.join("; ", people));
+                }
+                dao.insertLineOff(conn, rosterId, lineId, user.getEmployeeId(), auditDao.now());
+                auditDao.log(conn, user.getEmployeeId(), null, "ROSTER_LINE_OFF", "ROSTER", rosterId,
+                        rosterText(conn, day) + ": " + name + " won't run");
+                return name;
+            }
+        });
+    }
+
+    /** The section's line (or the line above it) is marked "won't run today" on this roster. */
+    private boolean lineOff(Connection conn, RosterDay day, SectionRow section) throws SQLException {
+        Set<Long> off = dao.linesOff(conn, day.getRosterId());
+        return !off.isEmpty() && off.contains(rootLineId(conn, section.getLineId()));
+    }
+
+    /** The main line at the top of a line's tree (the line itself when it is a main line). */
+    private Long rootLineId(Connection conn, long lineId) throws SQLException {
+        LineRow line = structureDao.findLine(conn, lineId);
+        for (int guard = 0; line != null && line.getParentLineId() != null && guard < 20; guard++) {
+            line = structureDao.findLine(conn, line.getParentLineId());
+        }
+        return line == null ? lineId : line.getLineId();
+    }
+
     /** A stop/restart time: the typed "HH:MM" inside the shift, else now (clamped to the shift). */
     private int stopTime(ShiftClock sc, RosterDay day, String atText) {
         if (atText == null || atText.trim().isEmpty()) {
@@ -3882,6 +4021,13 @@ public class RosterService {
                     out.add(block);
                     sectionIds.add(id);
                 }
+            }
+        }
+        // Roster groups (owner, 2026-12-21): a line of the group marked "won't run today".
+        if (day != null && mains.size() > 1) {
+            Set<Long> off = dao.linesOff(conn, day.getRosterId());
+            for (RosterSection b : out) {
+                b.setLineOff(off.contains(b.getUnitLineId()));
             }
         }
         if (day == null || day.isNotRunning()) {
@@ -4030,7 +4176,9 @@ public class RosterService {
         for (RosterSection s : out) {
             // One person per section (owner, 2026-12-03): no add box once it is taken.
             s.setFull(freeStretch(s.getEntries(), sc.length(), s.getSection().getMaxPeople()) == null);
-            shortages(s, sc, breaks, running, null);
+            if (!s.isLineOff()) {
+                shortages(s, sc, breaks, running, null); // a line not running today is not checked
+            }
         }
         return out;
     }

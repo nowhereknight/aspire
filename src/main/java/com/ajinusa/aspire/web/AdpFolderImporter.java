@@ -33,16 +33,16 @@ import com.ajinusa.aspire.service.PunchImportService;
 import com.ajinusa.aspire.util.AppConfig;
 import com.ajinusa.aspire.util.CsvReader;
 import com.ajinusa.aspire.util.Db;
-import com.ajinusa.aspire.util.TextDecoding;
+import com.ajinusa.aspire.util.ReportFile;
 
 /**
  * Optional automatic import from a folder. (Same pattern as the uniform app.)
  *
  * If IT sets aspire/adpImportDir in Tomcat, every IMPORT_POLL_MINUTES (setting,
  * read before each check) this looks in that folder for .csv files and imports
- * them, oldest name first:
+ * them (and .xls / .xlsx Excel files, owner 2026-12-21), oldest name first:
  *  - imported (OK or PARTIAL)  -> the file is DELETED
- *  - could not be imported     -> renamed NAME.csv.failed so it is not retried;
+ *  - could not be imported     -> renamed NAME.csv.failed (NAME.xls.failed) so it is not retried;
  *                                 IT checks the Tomcat log and deletes it
  * Files changed in the last 2 minutes are skipped (they may still be copying).
  * The kind of report is recognised by its header row: the ADP employee report, or
@@ -148,7 +148,7 @@ public class AdpFolderImporter implements ServletContextListener {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(folder)) {
             for (Path p : stream) {
                 if (Files.isRegularFile(p)
-                        && p.getFileName().toString().toLowerCase().endsWith(".csv")
+                        && ReportFile.isAccepted(p.getFileName().toString())
                         && Files.getLastModifiedTime(p).toMillis() <= cutoff) {
                     files.add(p);
                 }
@@ -166,7 +166,8 @@ public class AdpFolderImporter implements ServletContextListener {
             markFailed(file);
             return;
         }
-        String text = TextDecoding.decode(Files.readAllBytes(file));
+        // CSV or Excel (.xls / .xlsx, owner 2026-12-21): Excel becomes CSV text; unreadable = .failed.
+        String text = ReportFile.text(name, Files.readAllBytes(file));
 
         List<String> header;
         try (CsvReader reader = new CsvReader(new StringReader(text))) {

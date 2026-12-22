@@ -60,6 +60,13 @@
                 <%-- Shown while Caps Lock is on and the password box is in use (js/caps-lock.js). --%>
                 <p class="signin-alert caps" hidden data-caps-for="password" aria-live="polite"><span class="alert-mark"><ic:icon name="caps-lock"/></span><c:out value="${t['signin.capsLock']}"/></p>
 
+                <%-- "Remember me" (owner, 2026-12-21): this browser stays signed in for one day. --%>
+                <label class="signin-remember">
+                    <input type="checkbox" name="remember" value="1">
+                    <span><c:out value="${t['signin.remember']}"/>
+                        <small><c:out value="${t['signin.rememberHint']}"/></small></span>
+                </label>
+
                 <button type="submit" class="button signin-cta"><c:out value="${t['common.signIn']}"/></button>
             </form>
             <p class="signin-note"><c:out value="${t['signin.operatorsHint']}"/></p>

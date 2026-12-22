@@ -330,6 +330,19 @@ public class AttendanceService {
             return n;
         }
 
+        /**
+         * People on the rosters marked absent (by hand or by the clock-in import), without the
+         * empty rosters' places. Owner, 2026-12-21: the home bar shows them red, apart from the
+         * empty spots (grey), so a list "complete" only through absences shows as such.
+         */
+        public int getAbsent() {
+            int n = 0;
+            for (Person p : getPeople()) {
+                n += p.isAbsent() ? 1 : 0;
+            }
+            return n;
+        }
+
         /** People on no roster marked present (to be placed when shuffling manpower). */
         public int getUnplacedPresent() {
             int n = 0;
@@ -426,7 +439,7 @@ public class AttendanceService {
             // still needs its person, counted absent on the home card (owner, 2026-12-07).
             if (people.isEmpty()) {
                 for (RosterSection s : v.getSections()) {
-                    l.emptyPlaces += s.getSection().isOptional() ? 0 : 1;
+                    l.emptyPlaces += s.isNeeded() ? 1 : 0;
                 }
             }
             if (row.getDay() == null) {

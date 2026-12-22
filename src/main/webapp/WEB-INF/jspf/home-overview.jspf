@@ -6,9 +6,9 @@
        roster list; three stat tiles with a shadow (overdue rosters, unfilled positions, employees absent;
        TL / SV only, links as the old Needs attention strip, zero = grey; their own colours kept).
      - Shift attendance (when HomeServlet sets attHome): picture | title, "x of y marked" + "n pending"
-       pill, double chevron = attendance list; progress bar; "n of m attendance lists complete" with a
-       green tick, which opens the list of every attendance list (done = green tick, else "n pending").
-     No buttons at the bottom any more (the chevrons, pictures and titles are the links).
+       pill, double chevron = attendance list; progress bar in parts with its key.
+     Owner, 2026-12-21: a solid button at the bottom of each card ("Check roster" / "Review overdue
+     rosters", "Review attendance"); the "lists complete" line is gone.
      A chevron by the heading folds both cards (js/home-fold.js, remembered in the browser tab).
      Empty rosters count as absent as before (attHome.homeTotal / homeMarked). --%>
 <c:set var="ovListUrl"><c:url value='/roster'><c:param name='date' value='${moment.workDateText}'/><c:param name='shift' value='${moment.shiftCode}'/></c:url></c:set>
@@ -55,6 +55,9 @@
                         <strong><c:out value="${ovAbsent}"/></strong><span><c:out value="${ovAbsent == 1 ? t['home.statAbsentOne'] : t['home.statAbsent']}"/></span></a>
                 </div>
             </c:if>
+            <%-- Owner, 2026-12-21: a solid button at the bottom, its colour set by the home background
+                 (.ov-cta in app.css); overdue rosters = "Review overdue rosters" to the list. --%>
+            <a class="ov-cta" href="${ovLate > 0 and (user.tl or user.sv) ? ovListUrl : ovRosterUrl}"><span><c:out value="${ovLate > 0 and (user.tl or user.sv) ? t['home.checkOverdue'] : t['home.checkRoster']}"/></span><ic:icon name="arrow-right"/></a>
         </div>
 
         <%-- Shift attendance --%>
@@ -76,23 +79,20 @@
                     <a class="ov-go" href="${ovAttUrl}" title="<c:out value="${t['attendance.homeOpen']}"/>"><ic:icon name="chevrons-right"/><span class="visually-hidden"><c:out value="${t['attendance.homeOpen']}"/></span></a>
                 </div>
                 <c:if test="${attHome.homeTotal > 0}">
-                    <div class="ov-bar" data-progress="${attHome.homeMarked}" data-progress-of="${attHome.homeTotal}"
-                         role="progressbar" aria-valuemin="0" aria-valuemax="${attHome.homeTotal}" aria-valuenow="${attHome.homeMarked}"><span></span></div>
+                    <%-- Owner, 2026-12-21: one bar in parts, green present, red absent, grey empty
+                         spots (sections of empty rosters); the bare track left over = still pending.
+                         Widths set by js/progress-bar.js (data-parts; no inline styles). --%>
+                    <div class="ov-bar ov-parts" data-parts="${attHome.present},${attHome.absent},${attHome.emptyPlaces}" data-progress-of="${attHome.homeTotal}"
+                         role="progressbar" aria-valuemin="0" aria-valuemax="${attHome.homeTotal}" aria-valuenow="${attHome.homeMarked}"
+                         aria-valuetext="<c:out value="${ui:fmt1(t, 'home.barPresent', attHome.present)}"/>, <c:out value="${ui:fmt1(t, 'home.barAbsent', attHome.absent)}"/>, <c:out value="${ui:fmt1(t, 'home.barEmpty', attHome.emptyPlaces)}"/>, <c:out value="${ui:fmt1(t, 'attendance.homePending', ovPending)}"/>"><span class="ov-part-present"></span><span class="ov-part-absent"></span><span class="ov-part-empty"></span></div>
+                    <ul class="ov-bar-key">
+                        <li class="present"><i></i><c:out value="${ui:fmt1(t, 'home.barPresent', attHome.present)}"/></li>
+                        <li class="absent"><i></i><c:out value="${ui:fmt1(t, 'home.barAbsent', attHome.absent)}"/></li>
+                        <c:if test="${attHome.emptyPlaces > 0}"><li class="empty"><i></i><c:out value="${ui:fmt1(t, 'home.barEmpty', attHome.emptyPlaces)}"/></li></c:if>
+                    </ul>
                 </c:if>
-                <c:set var="ovDone" value="${attHome.complete}"/>
-                <details class="ov-lists">
-                    <summary class="ov-lists-line" title="<c:out value="${t['home.viewLists']}"/>"><span class="ov-tick"><ic:icon name="check"/></span>
-                        <c:out value="${ui:fmt2(t, 'home.listsDone', fn:length(ovDone), attHome.homeListCount)}"/></summary>
-                    <div class="ov-lists-menu">
-                        <%-- Every list once (toMark = every roster with people): complete = green tick,
-                             else an amber clock and "n pending". --%>
-                        <c:forEach items="${attHome.toMark}" var="dl">
-                            <a class="ov-list-item${dl.pendingCount == 0 ? ' done' : ''}" href="<c:url value='/roster/line'><c:param name='line' value='${dl.lineId}'/></c:url>"><ic:icon name="${dl.pendingCount == 0 ? 'circle-check' : 'clock'}"/><c:out value="${dl.lineName}"/>
-                                <c:if test="${dl.pendingCount > 0}"><span class="ov-list-pending"><c:out value="${ui:fmt1(t, 'attendance.homePending', dl.pendingCount)}"/></span></c:if></a>
-                        </c:forEach>
-                        <a class="ov-list-all" href="${ovAttUrl}"><c:out value="${t['attendance.homeOpen']}"/> &rarr;</a>
-                    </div>
-                </details>
+                <%-- Owner, 2026-12-21: the "n of m attendance lists complete" line was taken off; a solid button instead. --%>
+                <a class="ov-cta" href="${ovAttUrl}"><span><c:out value="${t['home.reviewAttendance']}"/></span><ic:icon name="arrow-right"/></a>
             </div>
         </c:if>
     </div>

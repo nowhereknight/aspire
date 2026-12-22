@@ -69,6 +69,9 @@
                                             <c:when test="${s.key == 'ROSTER_CONFIRM_MINUTES'}">
                                                 <p class="setting-example"><c:out value="${ui:fmt2(t, 'settings.ex.roster', ui:ampm(t, examples.shiftStart), ui:ampm(t, examples.dueAt))}"/></p>
                                             </c:when>
+                                            <c:when test="${s.key == 'ATTENDANCE_ABSENT_MINUTES'}">
+                                                <p class="setting-example"><c:out value="${ui:fmt2(t, 'settings.ex.absentAt', ui:ampm(t, examples.shiftStart), ui:ampm(t, examples.absentAt))}"/></p>
+                                            </c:when>
                                             <c:when test="${s.key == 'ABSENCE_SLOT_HOURS' and not empty examples.absenceTimes}">
                                                 <c:set var="absTimes" value=""/>
                                                 <c:forEach items="${examples.absenceTimes}" var="at" varStatus="st">

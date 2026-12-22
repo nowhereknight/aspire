@@ -1,14 +1,20 @@
 package com.ajinusa.aspire.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.util.Base64;
 import java.util.List;
 
 import javax.sql.DataSource;
 
 import com.ajinusa.aspire.dao.AuditDao;
+import com.ajinusa.aspire.dao.RememberDao;
 import com.ajinusa.aspire.dao.EmployeeDao;
 import com.ajinusa.aspire.dao.EmployeeDao.Account;
 import com.ajinusa.aspire.dao.Settings;
@@ -116,6 +122,84 @@ public class AuthService {
                 return null;
             }
             return employeeDao.loadCurrentUser(conn, employeeId);
+        }
+    }
+
+    // ----- "Remember me" (owner, 2026-12-21: lasts one day) -----------------------------
+
+    /** How long a "Remember me" sign-in lasts: one day. */
+    public static final int REMEMBER_SECONDS = 24 * 60 * 60;
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private final RememberDao rememberDao = new RememberDao();
+
+    /**
+     * After a successful sign-in with "Remember me" ticked: makes a new random token for the
+     * browser's cookie and stores only its hash, valid for REMEMBER_SECONDS. Returns the token.
+     */
+    public String remember(long employeeId) throws SQLException {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        long now = clock.millis();
+        try (Connection conn = dataSource.getConnection()) {
+            rememberDao.deleteExpired(conn, new Timestamp(now));
+            rememberDao.insert(conn, hash(token), employeeId, new Timestamp(now),
+                    new Timestamp(now + REMEMBER_SECONDS * 1000L));
+        }
+        return token;
+    }
+
+    /**
+     * Signs someone in from their "Remember me" cookie. Returns the employee, or null when the
+     * token is unknown or expired, or the person may no longer sign in (same checks as every
+     * request: ACTIVE, a role that signs in, a password). A token that fails is forgotten.
+     * Audited LOGIN_REMEMBERED (not LOGIN_OK, so the cooldown count is not touched).
+     */
+    public Long signInRemembered(String token, String fromAddress) throws SQLException {
+        if (token == null || token.isEmpty() || token.length() > 100) {
+            return null;
+        }
+        String tokenHash = hash(token);
+        try (Connection conn = dataSource.getConnection()) {
+            Long employeeId = rememberDao.findValid(conn, tokenHash, new Timestamp(clock.millis()));
+            if (employeeId == null) {
+                rememberDao.delete(conn, tokenHash); // expired (or never existed): nothing to keep
+                return null;
+            }
+            Account account = employeeDao.findAccount(conn, employeeId);
+            if (credentialProblem(account) != null || !ACTIVE.equals(account.status)) {
+                rememberDao.delete(conn, tokenHash);
+                return null;
+            }
+            String from = fromAddress == null ? "" : " from " + fromAddress;
+            auditDao.log(conn, employeeId, null, "LOGIN_REMEMBERED", "EMPLOYEE", employeeId,
+                    "Signed in by \"Remember me\"" + from);
+            return employeeId;
+        }
+    }
+
+    /** Sign-out: forgets this browser's "Remember me" token (nothing happens for null). */
+    public void forget(String token) throws SQLException {
+        if (token == null || token.isEmpty() || token.length() > 100) {
+            return;
+        }
+        try (Connection conn = dataSource.getConnection()) {
+            rememberDao.delete(conn, hash(token));
+        }
+    }
+
+    /** SHA-256 of the token, as 64 hex characters (what remember_token stores). */
+    static String hash(String token) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(64);
+            for (byte b : d) {
+                sb.append(String.format("%02x", b & 0xff));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is part of every Java", e);
         }
     }
 

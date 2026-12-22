@@ -493,6 +493,33 @@ class RosterServiceTest {
     }
 
     @Test
+    void attendanceStillPendingAtSixFortyFiveIsMarkedAbsent() throws Exception {
+        // Owner, 2026-12-21: pending people past 6:45 (15 min after the 6:30 start) are absent.
+        LocalDate d = LocalDate.of(2026, 11, 25);
+        TestClock clock = new TestClock(java.time.LocalDateTime.of(2026, 11, 25, 6, 40)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant());
+        RosterService rs = new RosterService(ds, clock);
+        long r = rs.start(user(tlDay), l1, d, "DAY").getRosterId();
+        rs.add(user(tlDay), r, "3001", null, s1);
+        rs.add(user(tlDay), r, "3002", null, s2);
+        rs.setAttendance(user(tlDay), id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? AND employee_id = ?", r, w1), "PRESENT");
+
+        assertEquals(0, rs.markPendingAbsent(d, "DAY")); // 6:40: not yet
+        clock.advance(java.time.Duration.ofMinutes(5));
+        assertEquals(1, rs.markPendingAbsent(d, "DAY")); // 6:45: the pending one
+        assertEquals("ABSENT/AUTO", TestData.one(ds, "SELECT CONCAT(attendance, '/', source) FROM attendance_mark "
+                + "WHERE employee_id = ?", w2));
+        assertEquals("PRESENT/MANUAL", TestData.one(ds, "SELECT CONCAT(attendance, '/', source) FROM attendance_mark "
+                + "WHERE employee_id = ?", w1));
+        assertEquals(0, rs.markPendingAbsent(d, "DAY")); // only once
+        assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ATTENDANCE_MARK' "
+                + "AND actor_id IS NULL AND details LIKE '%attendance deadline%'"));
+        // The TL can still mark them present.
+        rs.setAttendance(user(tlDay), id("SELECT assignment_id FROM roster_assignment WHERE roster_id = ? AND employee_id = ?", r, w2), "PRESENT");
+        assertEquals("PRESENT", TestData.one(ds, "SELECT attendance FROM attendance_mark WHERE employee_id = ?", w2));
+    }
+
+    @Test
     void assessedFromTheRosterIsMarkedPresent() throws Exception {
         // Owner, 2026-12-04: a TL who adds someone and assesses them has them there = present.
         LocalDate d = LocalDate.of(2026, 11, 25);
@@ -1325,6 +1352,42 @@ class RosterServiceTest {
         assertTrue(TestData.one(ds, "SELECT details FROM audit_log WHERE action = 'LINE_CREW' "
                 + "ORDER BY audit_id DESC FETCH FIRST 1 ROWS ONLY").contains("leaves the roster group"));
         assertFalse(rosters.view(user(tlDay), l1, DAY2, "DAY").isGroup());
+    }
+
+    @Test
+    void aLineOfARosterGroupCanBeMarkedNotRunningForTheDay() throws Exception {
+        // Owner, 2026-12-21: MQ4a RAIL ROOF, MVa RAIL ROOF and MVa SUNROOF share one roster and some
+        // days only one or two of them run. Line 2 joins Line 1's roster group.
+        StructureService structure = new StructureService(ds);
+        com.ajinusa.aspire.model.ShiftMoment now = new ClockService(ds, new TestClock(
+                java.time.LocalDateTime.of(2026, 11, 24, 9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant()))
+                .now();
+        assertTrue(structure.setCrewWith(admin, l2, l1, now));
+        long r = rosters.start(user(admin), l1, DAY2, "DAY").getRosterId();
+        RosterService.RosterView v = rosters.view(user(admin), l1, DAY2, "DAY");
+        assertTrue(v.isGroup());
+        assertEquals(4, v.getRequiredCount()); // S1, S2, B1 (subline) and T1 (Line 2)
+        assertTrue(block(v, t1).isEmptySpot());
+
+        // Line 2 won't run today: T1 is no longer required nor checked.
+        assertEquals("Line 2", rosters.setLineRunning(user(admin), r, l2, false));
+        v = rosters.view(user(admin), l1, DAY2, "DAY");
+        assertEquals(3, v.getRequiredCount());
+        assertTrue(block(v, t1).isLineOff());
+        assertFalse(block(v, t1).isEmptySpot());
+        assertFalse(block(v, s2).isLineOff());
+        // Nobody can be placed on it, and the last line running cannot be marked too.
+        assertEquals("roster.lineOffNoPlacing", keyOf(() -> rosters.add(user(admin), r, "3002", null, t1)));
+        assertEquals("roster.lineOffLast", keyOf(() -> rosters.setLineRunning(user(admin), r, l1, false)));
+        assertEquals("roster.lineOffNotGroup", keyOf(() -> rosters.setLineRunning(user(admin), r, l1 + l2 + 99, false)));
+
+        // It runs again: checked as usual. With someone on it, it cannot be marked off.
+        rosters.setLineRunning(user(admin), r, l2, true);
+        assertEquals(4, rosters.view(user(admin), l1, DAY2, "DAY").getRequiredCount());
+        rosters.add(user(admin), r, "3002", null, t1);
+        assertEquals("roster.lineOffHasPeople", keyOf(() -> rosters.setLineRunning(user(admin), r, l2, false)));
+        assertEquals(2, TestData.count(ds, "SELECT COUNT(*) FROM audit_log WHERE action = 'ROSTER_LINE_OFF'"));
+        assertEquals(0, TestData.count(ds, "SELECT COUNT(*) FROM roster_line_off"));
     }
 
     @Test

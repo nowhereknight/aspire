@@ -124,16 +124,28 @@
 <%-- Quality defects (owner, 2026-12-11): people on this roster who still have to sign one (critical
      defects: also people added later). The TL / SV who signed has them sign on the tablet. --%>
 <c:if test="${not empty qualityAsks}">
-    <div class="notice warn compact roster-quality-asks" role="status">
-        <strong><ic:icon name="clipboard-x"/><c:out value="${t['quality.rosterAsksTitle']}"/></strong>
+    <%-- Look (owner's design, 2026-12-21): a white card, header with the count, one row per defect (title #number,
+         Critical tag, the people's names under it, a chevron); critical rows pale amber with an amber bar. The whole
+         row opens the defect; "Have them sign" sits beside the chevron when the reader may ask. --%>
+    <section class="roster-quality-asks" role="status">
+        <h2 class="rqa-head"><ic:icon name="clipboard-pen"/><span><c:out value="${t['quality.rosterAsksTitle']}"/></span>
+            <span class="rqa-count"><c:out value="${fn:length(qualityAsks)}"/></span></h2>
         <ul>
             <c:forEach items="${qualityAsks}" var="qa">
-                <li><c:if test="${qa.critical}"><span class="badge critical"><c:out value="${t['quality.criticalBadge']}"/></span> </c:if>
-                    <a href="<c:url value='/quality/defect'><c:param name='id' value='${qa.defectId}'/></c:url>"><c:out value="${ui:fmt3(t, 'quality.rosterAsk', qa.general ? qa.title : t['quality.type.'.concat(qa.typeCode)], qa.defectId, qa.namesText)}"/></a>
-                    <c:if test="${qa.canAsk}"> &middot; <a href="<c:url value='/quality/signoff'><c:param name='occurrence' value='${qa.occurrenceId}'/></c:url>"><c:out value="${t['quality.rosterHaveSign']}"/></a></c:if></li>
+                <li class="${qa.critical ? 'critical' : ''}">
+                    <a class="rqa-row" href="<c:url value='/quality/defect'><c:param name='id' value='${qa.defectId}'/></c:url>">
+                        <span class="rqa-text">
+                            <span class="rqa-title"><c:out value="${qa.general ? qa.title : t['quality.type.'.concat(qa.typeCode)]}"/> #<c:out value="${qa.defectId}"/>
+                                <c:if test="${qa.critical}"><span class="badge critical"><c:out value="${t['quality.criticalBadge']}"/></span></c:if></span>
+                            <span class="rqa-names"><c:forEach items="${qa.names}" var="n" varStatus="s"><c:if test="${not s.first}"> &middot; </c:if><c:out value="${n}"/></c:forEach></span>
+                        </span>
+                        <c:if test="${not qa.canAsk}"><ic:icon name="chevron-right"/></c:if>
+                    </a>
+                    <c:if test="${qa.canAsk}"><a class="rqa-sign" href="<c:url value='/quality/signoff'><c:param name='occurrence' value='${qa.occurrenceId}'/></c:url>"><c:out value="${t['quality.rosterHaveSign']}"/><ic:icon name="chevron-right"/></a></c:if>
+                </li>
             </c:forEach>
         </ul>
-    </div>
+    </section>
 </c:if>
 
 <%-- "See another day" (owner, 2026-12-04): date (today or before: no future days) and shift. --%>
@@ -576,8 +588,35 @@
                         <c:if test="${b.section.lineId != prevLine}">
                             <c:set var="prevLine" value="${b.section.lineId}"/>
                             <%-- Line name (hidden by the script, which shows one line at a time). --%>
-                            <div class="roster-line-part ${b.subline ? 'subline' : ''}" id="line-part-${b.section.lineId}" data-part="${b.section.lineId}">
+                            <c:set var="offBar" value="${v.group and b.section.lineId == b.unitLineId and not empty v.day and not v.day.notRunning}"/>
+                            <div class="roster-line-part ${b.subline ? 'subline' : ''}${offBar ? ' has-off-bar' : ''}" id="line-part-${b.section.lineId}" data-part="${b.section.lineId}">
                                 <h2 class="roster-line-name"><c:out value="${b.lineName}"/></h2>
+                                <%-- Roster groups (owner, 2026-12-21): each main line of the group may be
+                                     marked "won't run today" (not checked, takes nobody) and back. --%>
+                                <c:if test="${offBar}">
+                                    <div class="line-off-bar${b.lineOff ? ' off' : ''}">
+                                        <c:if test="${b.lineOff}">
+                                            <span class="badge grey not-running"><ic:icon name="circle-pause"/><c:out value="${t['roster.lineOffTag']}"/></span>
+                                            <span class="line-off-note"><c:out value="${t['roster.lineOffNote']}"/></span>
+                                        </c:if>
+                                        <c:if test="${canStop}">
+                                            <form method="post" action="<c:url value='/roster/line'/>"
+                                                  <c:if test="${not b.lineOff}">data-confirm="<c:out value="${ui:fmt1(t, 'roster.lineOffAsk', b.lineName)}"/>"</c:if>>
+                                                <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
+                                                <input type="hidden" name="action" value="lineOff">
+                                                <input type="hidden" name="line" value="<c:out value='${v.line.lineId}'/>">
+                                                <input type="hidden" name="date" value="<c:out value='${v.dateText}'/>">
+                                                <input type="hidden" name="shift" value="<c:out value='${v.shift}'/>">
+                                                <input type="hidden" name="roster" value="<c:out value='${v.day.rosterId}'/>">
+                                                <input type="hidden" name="partLine" value="<c:out value='${b.section.lineId}'/>">
+                                                <input type="hidden" name="value" value="${b.lineOff ? 'Y' : 'N'}">
+                                                <button type="submit" class="button secondary small">
+                                                    <ic:icon name="${b.lineOff ? 'circle-play' : 'circle-pause'}"/><c:out value="${b.lineOff ? t['roster.lineOnButton'] : t['roster.lineOffButton']}"/>
+                                                </button>
+                                            </form>
+                                        </c:if>
+                                    </div>
+                                </c:if>
                             </div>
                         </c:if>
                         <%-- Everyone on the section marked present and nothing wrong = the card folds
@@ -586,8 +625,8 @@
                         <c:forEach items="${b.entries}" var="e"><c:if test="${not e.present}"><c:set var="allPresent" value="${false}"/></c:if></c:forEach>
                         <%-- An optional section left empty (owner, 2026-12-04) does not hold back
                              the line's green dot, and does not fold (its add box stays in view). --%>
-                        <section class="roster-section ${b.understaffed or b.emptySpot ? 'red' : ''}${b.section.optional ? ' optional' : ''}" id="section-${b.section.sectionId}" data-part="${b.section.lineId}"
-                                 ${allPresent ? 'data-all-present' : ''} ${b.section.optional and empty b.entries ? 'data-optional-empty' : ''}>
+                        <section class="roster-section ${b.understaffed or b.emptySpot ? 'red' : ''}${b.section.optional ? ' optional' : ''}${b.lineOff ? ' line-off' : ''}" id="section-${b.section.sectionId}" data-part="${b.section.lineId}"
+                                 ${allPresent ? 'data-all-present' : ''} ${(b.section.optional or b.lineOff) and empty b.entries ? 'data-optional-empty' : ''}>
                             <div class="section-head">
                                 <h2>
                                     <c:out value="${b.section.name}"/>
@@ -844,7 +883,7 @@
                                      second person): once the place is taken the box goes. Marking the
                                      person absent frees it for a replacement. --%>
                                 <%-- Bottom row (owner, 2026-12-04): the add box (or "has its person"), then the tags. --%>
-                                <c:set var="showAdd" value="${v.canEdit and b.editable and b.section.active and not v.poolLocked and not planTab}"/>
+                                <c:set var="showAdd" value="${v.canEdit and b.editable and b.section.active and not v.poolLocked and not planTab and not b.lineOff}"/>
                                 <div class="section-foot">
 
                                 <c:if test="${showAdd and not b.full}">

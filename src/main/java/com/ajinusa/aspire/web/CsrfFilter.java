@@ -31,7 +31,9 @@ public class CsrfFilter implements Filter {
         HttpServletResponse resp = (HttpServletResponse) res;
         if ("POST".equalsIgnoreCase(request.getMethod()) && !Csrf.isValid(request)) {
             if ("/signout".equals(request.getServletPath()) && request.getSession(false) == null) {
-                resp.sendRedirect(request.getContextPath() + "/signin");
+                // Session timed out: sign-out still runs, so it also forgets a "Remember me"
+                // cookie (else the sign-in page would sign the person straight back in).
+                chain.doFilter(req, res);
                 return;
             }
             resp.setStatus(HttpServletResponse.SC_FORBIDDEN);

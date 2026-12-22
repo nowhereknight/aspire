@@ -35,7 +35,7 @@ both printable for IATF 16949 audits (Phase 6).
 | Server | The existing Apache Tomcat that hosts AJINUSA MES (target Tomcat 8.5/9, Servlet 3.1, `javax.*`) |
 | Java | Built for Java 8 or later |
 | Database | **MySQL 8.0 or newer** (IT, 2026-12-19; was planned as Oracle): its own database, InnoDB, **`utf8mb4`** (needed for Korean), plus the people shared with AJIN Connect (see "Database") |
-| Libraries in the WAR | jBCrypt 0.4 (password hashing), Apache Taglibs JSTL 1.2.5 (page output escaping). Same versions as the uniform app. Tomcat provides the Servlet API. |
+| Libraries in the WAR | jBCrypt 0.4 (password hashing), Apache Taglibs JSTL 1.2.5 (page output escaping), Apache POI 5.2.5 with its dependencies (reads ADP reports sent as Excel .xls / .xlsx; Apache License 2.0, see `WEB-INF/licenses`). Tomcat provides the Servlet API. |
 | Front end | Plain HTML, CSS and a little JavaScript, all served from the WAR (no CDNs) |
 
 **To confirm with IT:** the exact Java, Tomcat and MySQL versions. If Tomcat is 10 or
@@ -95,7 +95,7 @@ database access is needed to build.
 | `area`, `area_supervisor` | Areas (groups of lines by location; `line.area_id`) and each area's supervisor per shift: a supervisor manages the lines in their areas |
 | `layout_image`, `layout_spot` | Layout pictures (PNG/JPEG, at most 5 MB each, stored in the database as BLOBs): one per line showing its stations, and one per area showing its building (`area.layout_from_area_id` lets two areas in one building share a picture, `line.layout_from_line_id` two lines on one floor space); `layout_marker` = autoloader symbols (where pallets go in and out, for information only) on line pictures; and the boxes ADMIN drew on them (over a station, or over a line on an area picture) |
 | `hr_common.employee`, `hr_common.employee_role` | People shared with AJIN Connect: employees from ADP (name in English letters; a name ADP gives in Korean letters is also kept, for Korean screens), status, the one password, and each person's role per app |
-| `aspire_employee` (and view `employee`), `leader_line` | ASPIRE's own details of each person (shift, the SV each TL reports to, home page look), and which TL manages each line per shift (management matrix). `employee` is a read-only view joining them with the shared tables |
+| `aspire_employee` (and view `employee`), `leader_line` | ASPIRE's own details of each person (shift, the SV each TL reports to, home page look, ADP Position ID), and which TL manages each line per shift (management matrix). `employee` is a read-only view joining them with the shared tables |
 | `skill_level`, `void_reason` | Reference lists (ILUO levels, reasons for voiding a certification) |
 | `certification` | Every assessment and certification (per section, rated on quality, safety, cycle time and standard work), never deleted |
 | `signature` | Signatures drawn on screen (PNG, at most 300 KB each): the team leader signs each assessment and the supervisor each approval; one signature can cover a group of certifications |
@@ -103,10 +103,12 @@ database access is needed to build.
 | `overtime_need`, `overtime_swap` | Overtime: sections that need people of the ending shift to stay into the next shift (until its lunch), and swaps (a next-shift person moved there when nobody certified can stay), proposed by one supervisor and confirmed by the next shift's. The people who stay are `roster_assignment` rows with source OVERTIME |
 | `roster_crew_plan` | Shared crews (retired 2026-12-04; kept for history): each person's planned place on each line of a shared roster |
 | `roster_stop` | Times a line was stopped during a shift (from / to minutes; open = still stopped); nothing is checked while stopped |
+| `roster_line_off` | On a roster shared by several lines (roster group), a line that does not run that day; its sections are not checked and take nobody |
 | `forklift_driver`, `line_driver`, `roster_driver` | Forklift drivers: the driver pool, the driver of each main line per shift (drivers with no line are spares), and who drove for each line on each roster (time slots; a spare replacing an absent driver from a time) |
 | `shift_evaluation` | End-of-shift questionnaires for new hires |
 | `adp_import`, `clock_punch` | Import runs (employees, clock-ins, structure) and clock-in punches (each tied to a work date and shift) |
 | `audit_log` | Sign-ins and every important action |
+| `remember_token` | "Remember me" sign-ins (one day; only a SHA-256 hash of the browser's token) |
 
 ## Deployment (Tomcat)
 
@@ -167,6 +169,9 @@ read or stored.**
 - **Clock-in (punch) report**: twice a day, available by **06:40 and 18:40** at the
   latest (10 minutes after each shift start). Columns: employee ID, clock-in time and
   (optional) date; the accepted column names are listed on the "Clock-in import" page.
+  ADP's "Daily Attendance Total" (Excel .xls) is accepted as it is: it names people by
+  **Position ID**, so the ADP employee report must also carry a `Position ID` column.
+  Both reports may be CSV, .xls or .xlsx, uploaded or dropped in the folder.
   People on a roster who clocked in are marked present; people who clocked in but are on
   no roster are listed for the team leaders. Until it is set up, TLs mark attendance by hand.
 

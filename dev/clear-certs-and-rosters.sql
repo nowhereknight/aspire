@@ -12,6 +12,7 @@ DELETE FROM roster_crew_plan;
 DELETE FROM roster_driver;
 DELETE FROM roster_break_run;
 DELETE FROM roster_stop;
+DELETE FROM roster_line_off;
 DELETE FROM roster_assignment;
 DELETE FROM roster_day;
 UPDATE certification SET superseded_by_id = NULL;

@@ -90,7 +90,10 @@
     function select(part) {
         if (bar) {
             sections.forEach(function (s) { s.hidden = s.getAttribute('data-part') !== part; });
-            heads.forEach(function (h) { h.hidden = true; });
+            // A grouped line's head stays for its "Won't run today" switch (owner, 2026-12-21).
+            heads.forEach(function (h) {
+                h.hidden = h.getAttribute('data-part') !== part || !h.querySelector('.line-off-bar');
+            });
             chips().forEach(function (c) {
                 var on = c.getAttribute('data-part') === part;
                 c.setAttribute('aria-pressed', on ? 'true' : 'false');

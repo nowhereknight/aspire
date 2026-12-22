@@ -190,6 +190,13 @@ public class RosterServlet extends BaseServlet {
                 boolean cancel = "1".equals(req.getParameter("cancelPlanned"));
                 service.restartLine(user(req), required(longParam(req, "roster")), req.getParameter("at"));
                 Flash.set(req, Msg.of(cancel ? "roster.stopCancelled" : "roster.restartedSet"));
+            } else if ("lineOff".equals(action)) {
+                // Roster groups (owner, 2026-12-21): one line of the group won't run today (or runs again).
+                long partLine = required(longParam(req, "partLine"));
+                boolean runs = "Y".equals(req.getParameter("value"));
+                String name = service.setLineRunning(user(req), required(longParam(req, "roster")), partLine, runs);
+                Flash.set(req, Msg.of(runs ? "roster.lineOnSet" : "roster.lineOffSet", name));
+                anchor = "#line-part-" + partLine;
             } else if ("runs".equals(action)) {
                 RosterService.StartResult r = service.runsAfterAll(user(req), required(longParam(req, "roster")));
                 Flash.set(req, r.getKept() > 0 ? Msg.of("roster.runsKept", r.getKept())

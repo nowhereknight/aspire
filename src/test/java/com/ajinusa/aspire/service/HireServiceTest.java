@@ -94,7 +94,25 @@ class HireServiceTest {
         TestData.exec(ds, "UPDATE aspire_employee SET shift_code = ? WHERE employee_id = ?", shift, id);
         TestData.exec(ds, "UPDATE hr_common.employee SET hire_date = ? WHERE employee_id = ?",
                 hired == null ? null : java.sql.Date.valueOf(hired), id);
+        // New Hires lists only AM Assembly (day) and PM Assembly (night) hires (owner, 2026-12-21).
+        department(id, "NIGHT".equals(shift) ? "PM Assembly" : "AM Assembly");
         return id;
+    }
+
+    private void department(long id, String department) throws Exception {
+        TestData.exec(ds, "UPDATE hr_common.employee SET department = ? WHERE employee_id = ?", department, id);
+    }
+
+    @Test
+    void onlyAmOrPmAssemblyHiresAreListed() throws Exception {
+        assertTrue(listed(hr, newbie));
+        department(newbie, "  am   ASSEMBLY ");
+        assertTrue(listed(hr, newbie), "case and extra spaces ignored");
+        department(newbie, "Maintenance");
+        assertFalse(listed(hr, newbie), "another department");
+        assertEquals(0, hires.dueForMe(user(svDay)), "no follow-up due for another department");
+        department(newbie, null);
+        assertFalse(listed(hr, newbie), "no department");
     }
 
     private CurrentUser user(long employeeId) throws Exception {

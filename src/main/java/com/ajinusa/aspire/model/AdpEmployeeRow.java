@@ -16,9 +16,15 @@ public final class AdpEmployeeRow {
     private final LocalDate hireDate;
     private final String department;
     private final String shiftCode;
+    private final String positionId;
 
     public AdpEmployeeRow(int rowNumber, String associateId, String firstName, String lastName, String status,
                           LocalDate hireDate, String department, String shiftCode) {
+        this(rowNumber, associateId, firstName, lastName, status, hireDate, department, shiftCode, null);
+    }
+
+    public AdpEmployeeRow(int rowNumber, String associateId, String firstName, String lastName, String status,
+                          LocalDate hireDate, String department, String shiftCode, String positionId) {
         this.rowNumber = rowNumber;
         this.associateId = associateId;
         this.firstName = firstName;
@@ -27,6 +33,7 @@ public final class AdpEmployeeRow {
         this.hireDate = hireDate;
         this.department = department;
         this.shiftCode = shiftCode;
+        this.positionId = positionId;
     }
 
     public int getRowNumber() { return rowNumber; }
@@ -41,4 +48,9 @@ public final class AdpEmployeeRow {
     public String getDepartment() { return department; }
     /** DAY or NIGHT from the department (AM / PM Assembly); null = the department says nothing (shift unchanged). */
     public String getShiftCode() { return shiftCode; }
+    /**
+     * ADP Position ID (e.g. HK0000072; owner, 2026-12-21: the clock-in report names people by it).
+     * Null = no Position ID column, or blank: what is on file stays.
+     */
+    public String getPositionId() { return positionId; }
 }

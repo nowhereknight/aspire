@@ -87,6 +87,37 @@ public class AttendanceDao {
         return out;
     }
 
+    /**
+     * People still "Attendance pending" (owner, 2026-12-21): placed on a section (regular crew,
+     * not overtime / swap) or as forklift driver on a roster of this date + shift that runs, and
+     * with no mark yet. Each person once.
+     */
+    public List<Long> pendingPlaced(Connection conn, LocalDate workDate, String shift) throws SQLException {
+        List<Long> out = new ArrayList<Long>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT a.employee_id FROM roster_assignment a WHERE a.work_date = ? AND a.shift_code = ? "
+                + "AND a.kind = 'REGULAR' AND a.source NOT IN ('OVERTIME', 'SWAP') AND " + RUNNING.replace("#", "a") + " "
+                + "AND NOT EXISTS (SELECT 1 FROM attendance_mark m WHERE m.employee_id = a.employee_id "
+                + "AND m.work_date = a.work_date AND m.shift_code = a.shift_code) "
+                + "UNION "
+                + "SELECT d.employee_id FROM roster_driver d WHERE d.work_date = ? AND d.shift_code = ? AND "
+                + RUNNING.replace("#", "d") + " "
+                + "AND NOT EXISTS (SELECT 1 FROM attendance_mark m WHERE m.employee_id = d.employee_id "
+                + "AND m.work_date = d.work_date AND m.shift_code = d.shift_code)")) {
+            Date d = Date.valueOf(workDate);
+            ps.setDate(1, d);
+            ps.setString(2, shift);
+            ps.setDate(3, d);
+            ps.setString(4, shift);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getLong(1));
+                }
+            }
+        }
+        return out;
+    }
+
     /** The mark of one person for this date + shift: PRESENT, ABSENT or null. */
     public String mark(Connection conn, long employeeId, LocalDate workDate, String shift) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(

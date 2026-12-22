@@ -70,9 +70,13 @@ class AdpEmployeeImportServiceTest {
         String shared = TestData.one(ds, "SELECT employee_id FROM hr_common.employee WHERE associate_id = '1001'");
         TestData.exec(ds, "INSERT INTO hr_common.employee_role (employee_id, app_code, role_code) "
                 + "VALUES (?, 'HRGA', 'HR_ADMIN')", Long.parseLong(shared));
+        // One list of employees: already an ASPIRE employee (an operator) before ASPIRE's import saw them.
+        assertEquals("OPERATOR", TestData.one(ds, "SELECT role_code FROM employee WHERE associate_id = '1001'"));
 
         EmployeeImportResult r = run(HEADER + "1001,\"Test, Alpha\",Active,03/11/2019,,AM Assembly,,\n");
         assertEquals("OK", r.getStatus(), String.valueOf(r.getProblems()));
+        assertEquals(1, r.getAdded()); // new to ASPIRE's import
+        assertEquals("DAY", TestData.one(ds, "SELECT shift_code FROM employee WHERE associate_id = '1001'"));
         assertEquals(1, TestData.count(ds, "SELECT COUNT(*) FROM hr_common.employee WHERE associate_id = '1001'"));
         assertEquals(shared, TestData.one(ds, "SELECT employee_id FROM employee WHERE associate_id = '1001'"));
         // Shared details follow the file; the one password stays; ASPIRE gives its own role only.
@@ -82,6 +86,21 @@ class AdpEmployeeImportServiceTest {
         assertEquals("OPERATOR", TestData.one(ds, "SELECT role_code FROM employee WHERE associate_id = '1001'"));
         assertEquals("HR_ADMIN", TestData.one(ds, "SELECT role_code FROM hr_common.employee_role "
                 + "WHERE employee_id = ? AND app_code = 'HRGA'", Long.parseLong(shared)));
+    }
+
+    @Test
+    void someoneOnlyAjinConnectAddedCanBeGivenShiftRoleAndLook() throws Exception {
+        TestData.exec(ds, "INSERT INTO hr_common.employee (associate_id, last_name, first_name, status) "
+                + "VALUES ('4321', 'Only', 'Ajin', 'ACTIVE')");
+        long id = Long.parseLong(TestData.one(ds, "SELECT employee_id FROM employee WHERE associate_id = '4321'"));
+        try (Connection c = ds.getConnection()) {
+            com.ajinusa.aspire.dao.EmployeeDao dao = new com.ajinusa.aspire.dao.EmployeeDao();
+            dao.updateProfile(c, id, "TL", "NIGHT", null);
+            dao.setHomeStyle(c, id, "2");
+        }
+        assertEquals("TL", TestData.one(ds, "SELECT role_code FROM employee WHERE employee_id = ?", id));
+        assertEquals("NIGHT", TestData.one(ds, "SELECT shift_code FROM employee WHERE employee_id = ?", id));
+        assertEquals("2", TestData.one(ds, "SELECT home_style FROM employee WHERE employee_id = ?", id));
     }
 
     @Test
@@ -325,5 +344,35 @@ class AdpEmployeeImportServiceTest {
             }
         }
         return found;
+    }
+
+    @Test
+    void positionIdsAreKeptForTheClockInReport() throws Exception {
+        String header = "Associate ID,Position ID,Payroll Name,Position Status,Hire Date,Home Department Description\n";
+        EmployeeImportResult r = run(header
+                + "1001,hk0000072,\"Test, Alpha\",Active,03/11/2019,AM Assembly\n"
+                + "1002,,\"Test, Bravo\",Active,03/11/2019,AM Assembly\n");
+        assertEquals("OK", r.getStatus(), String.valueOf(r.getProblems()));
+        assertEquals("HK0000072", TestData.one(ds, "SELECT a.position_id FROM aspire_employee a "
+                + "JOIN employee e ON e.employee_id = a.employee_id WHERE e.associate_id = '1001'"));
+        assertNull(TestData.one(ds, "SELECT a.position_id FROM aspire_employee a "
+                + "JOIN employee e ON e.employee_id = a.employee_id WHERE e.associate_id = '1002'"));
+
+        // Blank later = kept; the position moves to another person = the first one loses it, with a note.
+        r = run(header
+                + "1001,,\"Test, Alpha\",Active,03/11/2019,AM Assembly\n"
+                + "1002,HK0000072,\"Test, Bravo\",Active,03/11/2019,AM Assembly\n");
+        assertEquals("OK", r.getStatus(), String.valueOf(r.getProblems()));
+        assertEquals(1, r.getUpdated());
+        assertTrue(r.getNotes().toString().contains("was on another employee"), r.getNotes().toString());
+        assertEquals("1002", TestData.one(ds, "SELECT e.associate_id FROM aspire_employee a "
+                + "JOIN employee e ON e.employee_id = a.employee_id WHERE a.position_id = 'HK0000072'"));
+
+        // The same Position ID twice in one file: the second row is skipped.
+        r = run(header
+                + "1003,HK0000999,\"Test, Charlie\",Active,03/11/2019,AM Assembly\n"
+                + "1004,HK0000999,\"Test, Delta\",Active,03/11/2019,AM Assembly\n");
+        assertEquals("PARTIAL", r.getStatus());
+        assertTrue(r.getProblems().get(0).contains("same Position ID"), r.getProblems().toString());
     }
 }

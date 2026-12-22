@@ -78,6 +78,18 @@ public class ShiftStartJob implements ServletContextListener {
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Shift start job: could not start the rosters", e);
         }
+        // Owner, 2026-12-21: attendance still pending 15 minutes after the start (6:45) = absent.
+        try {
+            if (now != null && now.getShift() != null) {
+                int marked = rosters.markPendingAbsent(now.getWorkDate(), now.getShiftCode());
+                if (marked > 0) {
+                    LOG.info("Attendance deadline: " + marked + " pending people marked absent for "
+                            + now.getWorkDate() + " " + now.getShiftCode());
+                }
+            }
+        } catch (Exception e) {
+            LOG.log(Level.WARNING, "Shift start job: could not mark pending attendance absent", e);
+        }
         // (Rosters are no longer recorded as done by themselves: owner, 2026-12-10, the TL / SV
         // confirms each one with "Confirm roster · Start line".)
     }

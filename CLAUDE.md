@@ -132,15 +132,24 @@ Connect keeps a copy with `forAdp`: keep the two the same).
 
 **ASPIRE's side is built (2026-12-19).** `db/00_shared_people.sql` is the identical copy (run before 01). In 01:
 - `aspire_employee`: key `employee_id` = the shared number; `shift_code`, `supervisor_id`, `home_style`,
-  `home_background`, `plain_tint`, `created_at`, `updated_at`. A person is in ASPIRE when they have a row here.
-  **Every ASPIRE link to a person points at `aspire_employee (employee_id)`**; row locks (`FOR UPDATE`) too.
+  `home_background`, `plain_tint`, `created_at`, `updated_at`.
+  **One list of employees** (user decision 2026-12-19): everyone in `hr_common.employee` is an ASPIRE employee too,
+  also people only AJIN Connect added. Their `aspire_employee` row is **optional**: the view LEFT JOINs it (no row =
+  no shift, OPERATOR), and `EmployeeDao.ensureOwn` adds it the first time ASPIRE keeps something about the person.
+  **Every ASPIRE link to a person points at `hr_common.employee (employee_id)`**; row locks (`FOR UPDATE`) too.
+  Who may use what is a permission per app, never a separate list.
+  **Local database shared** (2026-12-19): AJIN Connect's local tables live in this same file
+  (`~/aspire-dev/aspirelocal`, schema `hrga`; its URL ends `;SCHEMA=hrga`), so both apps see one `hr_common`.
+  Never drop or rebuild `aspirelocal` without that schema in mind; AJIN's `setup-local.ps1 -ResetDatabase` drops
+  only `hrga`. AJIN's test people 1001-1008 and 9099 are in `hr_common` too; 9001-9003 are shared testers.
 - The role: one `hr_common.employee_role` row per person with `app_code` ASPIRE (`EmployeeDao.setRole` replaces it;
   AJIN Connect's HRGA rows are never touched).
 - View `employee` with the old columns (`role_code` = the ASPIRE role, OPERATOR when there is none), so every
   read stayed the same. **A view cannot be written to: every change of a person goes to the real tables, only in
   `EmployeeDao`** (password and names to `hr_common.employee`, shift / supervisor / looks to `aspire_employee`).
 - The ADP import updates the shared row if AJIN Connect already added the person, else adds it; then adds
-  `aspire_employee` and the OPERATOR role.
+  `aspire_employee` and the OPERATOR role (unless they have an ASPIRE role). A person counts as "added" until
+  ASPIRE's own import has seen them (`EmployeeDao.knownToImport`: an `aspire_employee` row).
 - Tests add people with `TestData.employee` (or write the real tables); never `INSERT INTO employee`.
   `dev/dev-seed.sql` types people into a work table `seed_people` and copies them over. Local `aspirelocal` was
   moved in place (9,940 people, numbers kept).
@@ -230,6 +239,17 @@ and ADMIN see all and record new-hire training sessions; QUALITY no.
    ID within `LOGIN_COOLDOWN_MINUTES` (15), that ID waits; counted from `audit_log`.
 4. Server-side `HttpSession` only. Regenerate the session ID on login. Cookies HttpOnly +
    Secure (`web.xml`). Idle timeout `IDLE_TIMEOUT_MINUTES` (shared floor tablets).
+   **"Remember me for 1 day"** (owner, 2026-12-21): tick box on the sign-in page (hint "Don’t tick this on a
+   shared tablet"). A random 32-byte token in cookie `ASPIRE_REMEMBER` (HttpOnly, Secure, SameSite=Lax, path
+   /aspire, 24 h; `web.RememberCookie`); only its SHA-256 hash in table `remember_token` (`RememberDao`,
+   `AuthService.remember/signInRemembered/forget`, `REMEMBER_SECONDS`). With no session, `AuthFilter` (and the
+   sign-in page) start a new session from it, same checks as every request (ACTIVE, signing role, password);
+   audited LOGIN_REMEMBERED (not LOGIN_OK: the cooldown count is untouched). Forgotten at sign-out (`/signout`
+   is public now and runs even after the session timed out), when the password is set or removed
+   (`EmployeeDao.setPasswordHash`; a password changed in AJIN Connect does NOT clear them), and when unusable.
+   A form sent after the idle timeout still gets "form expired" (new session = new CSRF token); pages open fine.
+   Local DB: `dev\migrate-local-2026-12-21.sql` (backup `aspirelocal-2026-12-21-before-remember-me.zip`).
+   276 unit tests + Tomcat check.
 5. Every SQL statement uses `PreparedStatement` parameters. No string-built SQL.
 6. Never trust hidden fields, cookies, or the URL to decide who the user is or what they may do.
 7. Escape all output in JSPs (`<c:out>` / `fn:escapeXml`). CSRF token on every POST.
@@ -368,6 +388,20 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
     roster edit in due diligence (it counts under manual absences).
   - Local DB: `dev\migrate-local-2026-12-10.sql` (backup `aspiredb-2026-12-10-before-daily-attendance.zip`).
     243 unit tests + Tomcat page check.
+- **Pending at 6:45 = absent** (owner, 2026-12-21): `ShiftStartJob` calls `RosterService.markPendingAbsent`
+  every minute; from `ATTENDANCE_ABSENT_MINUTES` (new ADMIN setting, seeded 15, range 1-240, group Rosters,
+  example "6:30 AM shift → still pending at 6:45 AM = absent") after the running shift's start until it ends,
+  everyone placed on a running roster (sections REGULAR not overtime / swap, or forklift; `AttendanceDao.
+  pendingPlaced`) with no mark gets ABSENT through `markPlant`, source **AUTO** (new value of
+  `attendance_mark.source`, check `ck_am_src`), by nobody; audit ATTENDANCE_MARK "(still pending after the
+  attendance deadline)". TL / SV can still mark them present; a clock-in import still overrides it (only MANUAL
+  marks are kept); due diligence's "marked absent" counts MANUAL only. Real time (and the dev slider, which runs
+  the same job). Local DB: `dev\migrate-local-2026-12-21b.sql` (backup
+  `aspirelocal-2026-12-21-before-auto-absent.zip`); the first run marked 16 people of 2026-12-21 DAY.
+- **Roster strip** (owner, 2026-12-21): "People: actual / required" (`RosterView.getActualCount` = different
+  people present now on the roster's sections, `getRequiredCount` = active non-optional sections; drivers in
+  neither; tooltip `roster.peopleActualTip`); the "Yellow flags: n" count is gone (the per-person "Not
+  certified" / "needs supervision" tags stay). 277 unit tests + Tomcat check.
 - **Only "Clear roster" empties a roster** (owner, 2026-12-10). "Line won’t start now" (NOT_RUN,
   also from the weekend plan / Cancel production) KEEPS the roster's people and drivers; the paused
   card says so (`roster.pausedKept`). While paused they count as on NO roster
@@ -632,6 +666,20 @@ Statuses: PENDING → ACTIVE, or PENDING → REJECTED; ACTIVE → VOIDED or SUPE
     **Hidden on screen since 2026-12-05** (owner: "deprecated", keep the logic): the line page no
     longer shows the "Roster group" box; the code (servlet action, service, groups already set,
     the group roster) is unchanged.
+    **One line of a group "Won’t run today"** (owner, 2026-12-21: MVa RAIL ROOF and MVa SUNROOF will be
+    critical, share MQ4a RAIL ROOF's roster, and some days only 1 or 2 of the three run; table
+    `roster_line_off` (roster, main line), `RosterService.setLineRunning`, action `lineOff` with `partLine` /
+    `value` Y|N on `/roster/line`): on a group roster each main line's part shows a bar (`.line-off-bar`,
+    the line's head kept visible by `js/roster-view.js` only for it) with "Won’t run today" (asks first) /
+    "Runs today". A line off (`RosterSection.isLineOff`, its sublines too): not checked (no empty spot,
+    critical, unplaced; `isNeeded()` replaces "active and not optional" in coverage %, People required and
+    the empty-roster count), sections greyed, no add box, and every way of placing refuses it
+    (`requireQualified` / `mayWork`, `roster.lineOffNoPlacing`). Refused while anyone is placed on it
+    (`roster.lineOffHasPeople`, names listed: move or remove them first; my choice, not asked) and for the
+    last line running (`roster.lineOffLast`: that is "Line won’t start now"). TL/SV of the roster or
+    ADMIN; per roster (date + shift), never carried to the next day; audited ROSTER_LINE_OFF. The group's one
+    forklift card is unchanged. Local DB: `dev\migrate-local-2026-12-21c.sql` (backup
+    `aspirelocal-2026-12-21-before-roster-line-off.zip`). 283 unit tests + Tomcat check.
   - **Several rosters at once:** REGULAR slots clash on the SAME roster only (`busy()`); COVER
     slots still clash on any roster. Look-ups list people on another line's roster as
     pickable with "Also on the X roster" (`PickPerson.alsoLine`, JSON `also`,
@@ -878,7 +926,10 @@ Warnings; home "People" group (last) gets "New hires" with "n follow-ups waiting
 (`HireService.dueForMe`, TL/SV). Who sees (owner): TL, SV (own shift or no-shift people only),
 Training Manager, HR, ADMIN; QUALITY and operators no. Nobody sees their own entry.
 - **List** = ACTIVE operators/TLs hired within `NEW_EMPLOYEE_DAYS` (90), plus up to 30 days more
-  while a follow-up is still open; filters search, shift, show (all / follow-up due / no training);
+  while a follow-up is still open; **only AM Assembly or PM Assembly hires** (owner, 2026-12-21; ADP
+  department, case and extra spaces ignored, `AdpEmployeeParser.shiftFromDepartment` in
+  `HireService.list`, so also the report, follow-ups due, home card and training attendee picker; one
+  person's page still opens, e.g. from a past training session); filters search, shift, show (all / follow-up due / no training);
   columns 30 / 60 / 90-day follow-up state and initial training (number of sessions).
   **Sortable headings** (owner, 2026-12-07; `?sort=&dir=`, `NewHiresServlet.SORT_KEYS` name, hired
   (default, newest first), shift (no shift last), f30 / f60 / f90 (most urgent first: overdue, due,
@@ -1027,6 +1078,10 @@ in "Training & qualifications" ("n defects need your signature").
 - **Factory photos + Picture list** (owner, 2026-12-11): the 3D pictures sit on a light rounded tile (rows
   without a picture get the same tile around their line icon) and the texts are bigger (titles 24 px, lines
   18 px, headings 28 px; smaller below 1100 px). Last blocks of `css/app.css`.
+- **Picture list, every background and look** (owner, 2026-12-21): each 3D picture (home rows, Daily roster,
+  Shift attendance, Shift overview, follow-ups due) sits on a faint white rounded tile (white 60 %, no more
+  "multiply") that hides what is left of a cut-away background; a row with a line icon gets the same tile.
+  Factory photos keeps its stronger tile; Simple icons is unchanged. Last block of `css/app.css`.
 
 ## Coverage finder
 
@@ -1100,6 +1155,21 @@ Column names live only in the parser classes.
   GREY list (`jspf/clock-ins.jspf`, roster list + roster page): ACTIVE OPERATORs clocked in
   but on no roster that date + shift. Sample: `dev\sample-clock-ins.csv`. Deck note: clock-in
   data could also come from the ADP API (cost; management decides).
+- **ADP "Daily Attendance Total" (owner's sample 2026-12-21, `db/Daily Attendance Total -1day.xls`, real
+  people: kept out of git by `.gitignore` `db/*.xls`):** an Excel .xls, one row per clock-in, columns Position ID,
+  File Number (blank for temps), Payroll Name, Work Department, Department Description, Shift (630a-315p ...),
+  Date, Time In, Time Out, Total Hours, Pay Class, Position Status. **No Associate ID.** Owner's decisions:
+  (1) people are found by the **ADP Position ID**: the employee report gets an optional `Position ID` column
+  (`AdpEmployeeParser.COL_POSITION_ID`), stored in `aspire_employee.position_id` (unique; blank keeps what is on
+  file; a Position ID moving to someone else is taken from the first person, with a note; twice in one file =
+  the second row skipped); `AdpPunchParser` uses the Associate ID column when present and filled, else Position
+  ID (`EmployeeDao.findByPositionId`); File Number only in the old layout without either. (2) It comes **twice a
+  day, same day** (06:40 / 18:40), as planned. (3) **Apache POI 5.2.5** (poi + poi-ooxml, Apache 2.0, licenses in
+  `WEB-INF/licenses`) reads .xls / .xlsx: `util/ReportFile` turns the first sheet into CSV text (cells as Excel
+  shows them), so both ADP imports (upload pages and drop folder) take .csv, .xls, .xlsx and nothing else
+  changed; an unreadable Excel file = `import.badExcel` (folder: `.failed`). `log4j2.component.properties`
+  keeps POI's logging quiet. All 384 rows of the sample read, every one by Position ID. Open: the employee
+  report must get the Position ID column before clock-ins match anyone.
 
 ## Audit log screen (owner, 2026-12-11; built, 268 unit tests + Tomcat page check)
 
@@ -1205,6 +1275,8 @@ Record ("ROSTER #3") | Details (English, the record). Test `AuditDaoTest`.
   `ck_station_buff_weld_critical`; on screen Critical is ticked and greyed out,
   `js/station-form.js`). Any OTHER critical station needs a reason
   (`station.critical_reason`, `structure.criticalReasonRequired`), shown as "Critical: …".
+- (Plain look, owner 2026-12-21: on the solid pills the badge uses `img/critical-plain.svg`, a white gear with the
+  "!" in its hole; the colour mark made all white was a blob.)
 - **Critical is shown ORANGE with a gear + red "!" mark** (owner, 2026-12-03; `img/critical.svg`,
   drawn for ASPIRE): badge class `badge critical` (icon added by CSS), `.critical-mark` span,
   orange station boxes on layout pictures (icon before the name). Red stays for alarms only:
@@ -2000,7 +2072,23 @@ TLs 9003 + 9020 (day), 9021 (night), all reporting to SV 9002.
   attendance"** card (`.att-home`, after the two cards, also when nothing needs attention): big
   `user-check` icon | "17 pending" (or "All marked", green), "3 of 20 marked on your rosters", a
   progress bar (`data-progress`, `js/progress-bar.js`) | blue "Mark attendance" (white "Open
-  attendance list" when all are marked) -> `/roster/attendance`. The Daily roster card is light
+  attendance list" when all are marked) -> `/roster/attendance`. **Owner, 2026-12-21:** the bar of the
+  Shift overview card (`home-overview.jspf`, `.ov-att`) is in parts (`data-parts`, same script):
+  green present, red absent (`AttendanceList.getAbsent`, people only), grey empty spots (sections of
+  empty rosters); the bare track = still pending. A key with the three numbers sits under it
+  (`.ov-bar-key`, texts `home.barPresent` / `barAbsent` / `barEmpty`), so lists "complete" only
+  through absences no longer look all good. CSS: block "Shift attendance bar in parts" at the end of `app.css`.
+  **Owner, 2026-12-21 (later):** the Daily roster tiles take the owner's picture colours (overdue pale red,
+  dark red icon / number / label; unfilled pale yellow, absent pale blue, both navy; glass backgrounds a
+  red / yellow tint). Each card ends with a solid full-width button (`a.ov-cta`, arrow on the right):
+  "Check roster" (`home.checkRoster`; TL / SV with overdue rosters: "Review overdue rosters",
+  `home.checkOverdue`, to the roster list) and "Review attendance" (`home.reviewAttendance`), which
+  replaced the "n of m attendance lists complete" line and its menu. The button colour follows the home
+  background (`--ov-btn` / `--ov-btn-ink`): navy by default and Sky, Sunrise orange, Sparky and Factory
+  photos logo yellow with navy text, Golden hour coral, Iridescent violet, Sky glass white with blue text,
+  Plain look: a deep shade of the page colour picked in the look menu (white = black, Cloud gray slate,
+  Sky blue, Lavender violet, Sage green, Warm sand brown). CSS: block "Shift overview buttons" at the end of `app.css`.
+  (Older:) The Daily roster card is light
   blue with a white outline "Open roster". In home styles 2 and 3 the overdue, staffing and
   shift attendance cards show the owner's 3D pictures (`img/home/overdue.png`, `absent.png`,
   `attendance-list.png`, originals in `design/img-originals/home/`, replaced by the owner's new

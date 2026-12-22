@@ -28,7 +28,7 @@
 <form method="post" enctype="multipart/form-data" class="form narrow" action="<c:url value='/admin/import'/>">
     <input type="hidden" name="csrf" value="<c:out value='${csrfToken}'/>">
     <label for="file"><c:out value="${t['adp.file']}"/></label>
-    <input id="file" name="file" type="file" accept=".csv,text/csv" required>
+    <input id="file" name="file" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
     <button type="submit" class="button"><ic:icon name="users"/><c:out value="${t['import.upload']}"/></button>
 </form>
 

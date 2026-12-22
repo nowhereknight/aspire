@@ -112,6 +112,11 @@ public class HireService {
             List<NewHire> out = new ArrayList<NewHire>();
             for (NewHire h : all) {
                 h.markDates(today);
+                // Owner, 2026-12-21: only AM Assembly or PM Assembly hires (the departments the ADP
+                // import reads as day / night shift; case and extra spaces ignored).
+                if (AdpEmployeeParser.shiftFromDepartment(h.getDepartment()) == null) {
+                    continue;
+                }
                 if (h.getEmployeeId() == user.getEmployeeId() || !covers(user, mine, h.getShiftCode())
                         || (h.getDaysSince() > days && !h.isOpen())) {
                     continue;

@@ -20,7 +20,7 @@ import com.ajinusa.aspire.service.AdpEmployeeImportService;
 import com.ajinusa.aspire.service.AdpEmployeeParser;
 import com.ajinusa.aspire.util.AppConfig;
 import com.ajinusa.aspire.util.Msg;
-import com.ajinusa.aspire.util.TextDecoding;
+import com.ajinusa.aspire.util.ReportFile;
 
 /**
  * ADP employee import at /admin/import (ADMIN): upload the ADP employee report
@@ -66,11 +66,18 @@ public class AdpImportServlet extends BaseServlet {
             return;
         }
         String fileName = cleanFileName(part.getSubmittedFileName());
-        if (!fileName.toLowerCase().endsWith(".csv")) {
-            showPage(req, resp, null, Msg.of("import.mustBeCsv"));
+        // CSV or Excel (owner, 2026-12-21: ADP sends some reports as .xls); Excel becomes CSV text.
+        if (!ReportFile.isAccepted(fileName)) {
+            showPage(req, resp, null, Msg.of("import.mustBeReport"));
             return;
         }
-        String text = TextDecoding.decode(readAll(part.getInputStream()));
+        String text;
+        try {
+            text = ReportFile.text(fileName, readAll(part.getInputStream()));
+        } catch (IOException e) {
+            showPage(req, resp, null, Msg.of("import.badExcel"));
+            return;
+        }
         try {
             EmployeeImportResult result = new AdpEmployeeImportService(dataSource())
                     .importCsv(new StringReader(text), fileName, user(req).getEmployeeId(), "UPLOAD");
